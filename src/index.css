@@ -1,0 +1,365 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-urdu: "Noto Nastaliq Urdu", serif;
+}
+
+:root {
+  --bg: #FFFFFF;
+  --surface: #F7F7F8;
+  --surface-2: #FFFFFF;
+  --border: #E8E8E8;
+  --text: #1F2937;
+  --muted: #6B7280;
+  --accent: #1F2937;
+  --success: #15803D;
+  --danger: #DC2626;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color-scheme: light;
+    background-color: var(--bg);
+    color: var(--text);
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    letter-spacing: 0.005em;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-sans);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.keep-round {
+  border-radius: 9999px !important;
+}
+
+.chat-bubble-user {
+  border-radius: 16px 16px 4px 16px !important;
+}
+
+.chat-bubble-ai {
+  border-radius: 16px 16px 16px 4px !important;
+}
+
+@keyframes aiTypingBounce {
+  0%, 80%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.ai-typing-dot {
+  animation: aiTypingBounce 1.2s infinite ease-in-out;
+}
+
+/* Light clean thin scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #D1D5DB #F7F7F8;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F7F7F8;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D1D5DB;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9CA3AF;
+}
+
+@keyframes heroSlowZoom {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.04);
+  }
+}
+
+.hero-slow-zoom {
+  animation: heroSlowZoom 8s ease-out forwards;
+  will-change: transform;
+}
+
+@keyframes heroSlideFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-slide-enter {
+  animation: heroSlideFadeUp 0.35s ease-out forwards;
+}
+
+@keyframes showcaseGentleSway {
+  0% {
+    transform: rotate(-1.6deg);
+  }
+  100% {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes showcaseBagBounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.18) translateY(-4px);
+  }
+  65% {
+    transform: scale(0.95) translateY(0);
+  }
+  85% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.showcase-sway {
+  transform-origin: top center;
+  animation: showcaseGentleSway 4.8s ease-in-out infinite alternate;
+}
+
+.showcase-bag-bounce {
+  animation: showcaseBagBounce 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes shoeInfoFadeSlide {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.shoe-info-fade {
+  animation: shoeInfoFadeSlide 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes showcaseBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes showcaseDrawerSlideRight {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes showcaseDrawerSlideUp {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.showcase-drawer-backdrop {
+  animation: showcaseBackdropFade 220ms ease-out both;
+}
+
+.showcase-drawer-panel {
+  animation: showcaseDrawerSlideUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 768px) {
+  .showcase-drawer-panel {
+    animation: showcaseDrawerSlideRight 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.showcase-slot {
+  will-change: transform;
+}
+
+.showcase-outer-3d {
+  perspective: 1000px;
+}
+
+.showcase-inner-3d {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.showcase-details-inner-3d {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 550ms cubic-bezier(0.42, 0, 0.58, 1);
+}
+
+.showcase-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.showcase-face-front {
+  transform: rotateY(0deg);
+}
+
+.showcase-face-back {
+  transform: rotateY(180deg);
+}
+
+.showcase-rack-stage {
+  touch-action: pan-y;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .showcase-rack-stage {
+    cursor: grab;
+  }
+  .showcase-rack-stage.is-dragging {
+    cursor: grabbing;
+  }
+}
+
+@media (min-width: 768px) {
+  .collection-desktop-tablet-img {
+    object-fit: cover !important;
+    object-position: center top !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .brand-name {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+  .bag-btn span.label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hero-slow-zoom,
+  .showcase-bag-bounce {
+    animation: none !important;
+  }
+  .showcase-inner-3d,
+  .showcase-details-inner-3d {
+    transform-style: flat !important;
+  }
+  .showcase-face-back {
+    transform: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
+
+@keyframes adminFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.admin-fade-in {
+  animation: adminFadeIn 180ms ease-out both;
+}
+
+/* Unified clean white boutique theme for Admin Console & AI Editor */
+.admin-theme {
+  color-scheme: light;
+  background-color: #F7F7F8;
+  color: #1F2937;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.admin-theme h1,
+.admin-theme h2,
+.admin-theme h3,
+.admin-theme .font-display {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.admin-theme input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+.admin-theme select,
+.admin-theme textarea {
+  background-color: #FFFFFF;
+  border-color: #E8E8E8;
+  color: #1F2937;
+}
+
+.admin-theme input::placeholder,
+.admin-theme textarea::placeholder {
+  color: #9CA3AF;
+}
+
+.admin-theme input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
+.admin-theme select:focus,
+.admin-theme textarea:focus {
+  border-color: #1F2937;
+  outline: none;
+}

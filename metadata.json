@@ -1,0 +1,8 @@
+{
+  "name": "Remix OutfitsByKD",
+  "description": "Imported from GitHub: mansoorhussa6277-crypto/Outfits-By-KD",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

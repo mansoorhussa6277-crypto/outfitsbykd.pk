@@ -1,0 +1,495 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { apiFetch, setCustomerMemoryToken } from '../utils/api';
+import { trackAnalyticsEvent, TRANSLATIONS } from '../utils/format';
+import type {
+  CartItem,
+  Collection,
+  CurrencyCode,
+  CustomerUser,
+  HomepageSection,
+  LangCode,
+  MenuItem,
+  Product,
+  ProductVariant,
+  ShippingZone,
+  SiteSettings,
+} from '../types/store';
+
+export interface ToastItem {
+  id: string;
+  message: string;
+  tone?: 'neutral' | 'success' | 'error';
+}
+
+interface StoreContextValue {
+  routePath: string;
+  navigate: (to: string) => void;
+  loadingBootstrap: boolean;
+  refreshBootstrap: () => Promise<void>;
+  settings: SiteSettings | null;
+  menus: { header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] };
+  homepageSections: HomepageSection[];
+  collections: Collection[];
+  shippingZones: ShippingZone[];
+  customer: CustomerUser | null;
+  guestSessionId: string;
+  setCustomer: (c: CustomerUser | null, token?: string | null) => void;
+  logoutCustomer: () => Promise<void>;
+  cart: CartItem[];
+  cartCount: number;
+  cartSubtotal: number;
+  cartNote: string;
+  setCartNote: (note: string) => void;
+  appliedDiscountCode: string;
+  setAppliedDiscountCode: (code: string) => void;
+  addToCart: (product: Product, variant: ProductVariant, quantity?: number, openDrawer?: boolean) => Promise<void>;
+  updateCartQuantity: (variantId: number, quantity: number) => void;
+  removeFromCart: (variantId: number) => void;
+  clearCart: () => void;
+  cartDrawerOpen: boolean;
+  setCartDrawerOpen: (open: boolean) => void;
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
+  quickViewProduct: Product | null;
+  setQuickViewProduct: (p: Product | null) => void;
+  wishlistIds: number[];
+  toggleWishlist: (productId: number) => Promise<void>;
+  recentlyViewedIds: number[];
+  recordProductView: (product: Product) => void;
+  currency: CurrencyCode;
+  setCurrency: (c: CurrencyCode) => void;
+  lang: LangCode;
+  setLang: (l: LangCode) => void;
+  t: (key: string) => string;
+  toasts: ToastItem[];
+  showToast: (message: string, tone?: 'neutral' | 'success' | 'error') => void;
+  dismissToast: (id: string) => void;
+}
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [routePath, setRoutePath] = useState<string>(() => {
+    const pathname = window.location.pathname || '/';
+    if (window.location.hash) {
+      window.history.replaceState({}, '', pathname + window.location.search);
+    }
+    return pathname + window.location.search;
+  });
+  const [loadingBootstrap, setLoadingBootstrap] = useState(true);
+  const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [menus, setMenus] = useState<{ header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] }>({
+    header: [],
+    footerShop: [],
+    footerHelp: [],
+  });
+  const [homepageSections, setHomepageSections] = useState<HomepageSection[]>([]);
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [shippingZones, setShippingZones] = useState<ShippingZone[]>([]);
+  const [customer, setCustomerState] = useState<CustomerUser | null>(null);
+  const [guestSessionId, setGuestSessionId] = useState<string>('');
+  const guestSidRef = useRef<string>('');
+
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartNote, setCartNoteState] = useState('');
+  const [appliedDiscountCode, setAppliedDiscountCodeState] = useState('');
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+
+  const [wishlistIds, setWishlistIds] = useState<number[]>([]);
+  const [recentlyViewedIds, setRecentlyViewedIds] = useState<number[]>([]);
+
+  const [currency, setCurrency] = useState<CurrencyCode>('PKR');
+  const [lang, setLangState] = useState<LangCode>('en');
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const showToast = useCallback((message: string, tone: 'neutral' | 'success' | 'error' = 'neutral') => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const setLang = useCallback((nextLang: LangCode) => {
+    setLangState(nextLang);
+    document.documentElement.dir = nextLang === 'ur' ? 'rtl' : 'ltr';
+    document.documentElement.lang = nextLang;
+  }, []);
+
+  const t = useCallback((key: string) => TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en[key] || key, [lang]);
+
+  const scrollToTopInstant = useCallback(() => {
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, []);
+
+  useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    scrollToTopInstant();
+  }, [scrollToTopInstant]);
+
+  useEffect(() => {
+    scrollToTopInstant();
+  }, [routePath, scrollToTopInstant]);
+
+  const navigate = useCallback(
+    (to: string) => {
+      if (to === window.location.pathname + window.location.search) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+        return;
+      }
+      window.history.pushState({}, '', to);
+      setRoutePath(to);
+      scrollToTopInstant();
+    },
+    [scrollToTopInstant]
+  );
+
+  useEffect(() => {
+    const onPop = () => {
+      setRoutePath(window.location.pathname + window.location.search);
+      scrollToTopInstant();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [scrollToTopInstant]);
+
+  const syncCartToServer = useCallback(
+    (patch: {
+      items?: CartItem[];
+      wishlist_ids?: number[];
+      recently_viewed?: number[];
+      discount_code?: string | null;
+      note?: string;
+    }) => {
+      apiFetch('/api/cart/sync', {
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: guestSidRef.current || undefined,
+          ...patch,
+        }),
+      }).catch(() => {});
+    },
+    []
+  );
+
+  const refreshBootstrap = useCallback(async (usePrefetch = false) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        let data: any = null;
+        if (attempt === 0 && usePrefetch && (window as any).__OBKD_PREFETCH__?.bootstrap) {
+          const prefetchedPromise = (window as any).__OBKD_PREFETCH__.bootstrap;
+          (window as any).__OBKD_PREFETCH__.bootstrap = null;
+          data = await prefetchedPromise;
+        }
+        if (!data) {
+          data = await apiFetch<any>('/api/bootstrap');
+        }
+        if (data && data.settings) {
+          const nextMenus = data.menus || { header: [], footerShop: [], footerHelp: [] };
+          const nextSections = Array.isArray(data.homepageSections) ? data.homepageSections : [];
+          const nextCollections = Array.isArray(data.collections) ? data.collections : [];
+          const nextZones = Array.isArray(data.shippingZones) ? data.shippingZones : [];
+          setSettings(data.settings);
+          setMenus(nextMenus);
+          setHomepageSections(nextSections);
+          setCollections(nextCollections);
+          setShippingZones(nextZones);
+          if (typeof data.guestSessionId === 'string' && data.guestSessionId) {
+            guestSidRef.current = data.guestSessionId;
+            setGuestSessionId(data.guestSessionId);
+          }
+          setCustomerState(data.customer || null);
+          if (Array.isArray(data.cart)) {
+            setCart(data.cart);
+          }
+          if (Array.isArray(data.wishlistIds)) {
+            setWishlistIds(data.wishlistIds);
+          }
+          if (Array.isArray(data.recentlyViewedIds)) {
+            setRecentlyViewedIds(data.recentlyViewedIds);
+          }
+          if (typeof data.cartNote === 'string') {
+            setCartNoteState(data.cartNote);
+          }
+          if (data.appliedDiscountCode !== undefined) {
+            setAppliedDiscountCodeState(data.appliedDiscountCode || '');
+          }
+          setLoadingBootstrap(false);
+          return;
+        }
+      } catch {
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        }
+      }
+    }
+    setLoadingBootstrap(false);
+  }, []);
+
+  useEffect(() => {
+    refreshBootstrap(true);
+  }, [refreshBootstrap]);
+
+  // Verify cart prices & stock against server when opening bag or navigating
+  useEffect(() => {
+    if (cart.length === 0) return;
+    const dbItems = cart.filter((c) => c.variant_id > 0);
+    if (dbItems.length === 0) return;
+    apiFetch<{ items: CartItem[] }>('/api/cart/verify', {
+      method: 'POST',
+      body: JSON.stringify({ items: dbItems.map((c) => ({ variant_id: c.variant_id, quantity: c.quantity })) }),
+    })
+      .then((res) => {
+        if (Array.isArray(res.items)) {
+          const customItems = cart.filter((c) => c.variant_id <= 0);
+          const merged = [...res.items, ...customItems];
+          const changed =
+            merged.length !== cart.length ||
+            merged.some((item, idx) => item.price !== cart[idx]?.price || item.quantity !== cart[idx]?.quantity);
+          if (changed) {
+            setCart(merged);
+            syncCartToServer({ items: merged });
+          }
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartDrawerOpen, routePath]);
+
+  const setCartNote = useCallback(
+    (note: string) => {
+      setCartNoteState(note);
+      syncCartToServer({ note });
+    },
+    [syncCartToServer]
+  );
+
+  const setAppliedDiscountCode = useCallback(
+    (code: string) => {
+      setAppliedDiscountCodeState(code);
+      syncCartToServer({ discount_code: code || null });
+    },
+    [syncCartToServer]
+  );
+
+  const setCustomer = useCallback(
+    (c: CustomerUser | null, token?: string | null) => {
+      if (token !== undefined) setCustomerMemoryToken(token);
+      setCustomerState(c);
+      if (c) {
+        apiFetch<{ wishlistIds: number[] }>('/api/account/wishlist/sync', {
+          method: 'POST',
+          body: JSON.stringify({ productIds: wishlistIds }),
+        })
+          .then((res) => {
+            if (Array.isArray(res.wishlistIds)) setWishlistIds(res.wishlistIds);
+          })
+          .catch(() => {});
+
+        syncCartToServer({
+          items: cart,
+          wishlist_ids: wishlistIds,
+          recently_viewed: recentlyViewedIds,
+          discount_code: appliedDiscountCode || null,
+          note: cartNote,
+        });
+      }
+    },
+    [appliedDiscountCode, cart, cartNote, recentlyViewedIds, syncCartToServer, wishlistIds]
+  );
+
+  const logoutCustomer = useCallback(async () => {
+    await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setCustomerMemoryToken(null);
+    setCustomerState(null);
+    await refreshBootstrap();
+    showToast('Signed out of your account');
+  }, [refreshBootstrap, showToast]);
+
+  const addToCart = useCallback(
+    async (product: Product, variant: ProductVariant, quantity = 1, openDrawer = true) => {
+      if (variant.track_inventory && !variant.allow_backorder && variant.stock_quantity <= 0) {
+        showToast('This variant is currently sold out', 'error');
+        return;
+      }
+
+      const existing = cart.find((i) => i.variant_id === variant.id);
+      const nextQty = (existing?.quantity || 0) + quantity;
+      if (variant.track_inventory && !variant.allow_backorder && nextQty > variant.stock_quantity) {
+        showToast(`Only ${variant.stock_quantity} unit(s) available in stock`, 'error');
+        return;
+      }
+
+      const variantTitle = [variant.option1, variant.option2, variant.option3].filter(Boolean).join(' / ');
+      const image = product.images[0]?.url || '/src/assets/images/garment_charcoal_tunic_1796932376341.jpg';
+
+      const newItem: CartItem = {
+        product_id: product.id,
+        variant_id: variant.id,
+        slug: product.slug,
+        title: product.title,
+        variant_title: variantTitle,
+        sku: variant.sku,
+        price: variant.price,
+        compare_at_price: variant.compare_at_price,
+        quantity: nextQty,
+        weight: variant.weight || 0.5,
+        image,
+      };
+
+      const nextCart = existing ? cart.map((i) => (i.variant_id === variant.id ? newItem : i)) : [...cart, newItem];
+      setCart(nextCart);
+
+      trackAnalyticsEvent('add_to_cart', {
+        currency: 'PKR',
+        value: variant.price * quantity,
+        items: [{ item_id: variant.sku, item_name: product.title, price: variant.price, quantity }],
+      });
+
+      if (openDrawer) setCartDrawerOpen(true);
+      else showToast(`Added ${product.title} to bag`, 'success');
+
+      syncCartToServer({ items: nextCart });
+    },
+    [cart, showToast, syncCartToServer]
+  );
+
+  const updateCartQuantity = useCallback(
+    (variantId: number, quantity: number) => {
+      setCart((prev) => {
+        const next =
+          quantity <= 0
+            ? prev.filter((i) => i.variant_id !== variantId)
+            : prev.map((i) => (i.variant_id === variantId ? { ...i, quantity } : i));
+        syncCartToServer({ items: next });
+        return next;
+      });
+    },
+    [syncCartToServer]
+  );
+
+  const removeFromCart = useCallback(
+    (variantId: number) => {
+      setCart((prev) => {
+        const next = prev.filter((i) => i.variant_id !== variantId);
+        syncCartToServer({ items: next });
+        return next;
+      });
+    },
+    [syncCartToServer]
+  );
+
+  const clearCart = useCallback(() => {
+    setCart([]);
+    setAppliedDiscountCodeState('');
+    setCartNoteState('');
+    syncCartToServer({ items: [], discount_code: null, note: '' });
+  }, [syncCartToServer]);
+
+  const toggleWishlist = useCallback(
+    async (productId: number) => {
+      const exists = wishlistIds.includes(productId);
+      const next = exists ? wishlistIds.filter((id) => id !== productId) : [...wishlistIds, productId];
+      setWishlistIds(next);
+      showToast(exists ? 'Removed from wishlist' : 'Saved to wishlist', 'success');
+      syncCartToServer({ wishlist_ids: next });
+      if (customer) {
+        apiFetch('/api/account/wishlist/toggle', {
+          method: 'POST',
+          body: JSON.stringify({ product_id: productId }),
+        }).catch(() => {});
+      }
+    },
+    [customer, showToast, syncCartToServer, wishlistIds]
+  );
+
+  const recordProductView = useCallback(
+    (product: Product) => {
+      trackAnalyticsEvent('view_item', {
+        currency: 'PKR',
+        value: product.variants[0]?.price || 0,
+        items: [{ item_id: product.variants[0]?.sku || product.id, item_name: product.title }],
+      });
+      setRecentlyViewedIds((prev) => {
+        const next = [product.id, ...prev.filter((id) => id !== product.id)].slice(0, 8);
+        syncCartToServer({ recently_viewed: next });
+        return next;
+      });
+    },
+    [syncCartToServer]
+  );
+
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  return (
+    <StoreContext.Provider
+      value={{
+        routePath,
+        navigate,
+        loadingBootstrap,
+        refreshBootstrap,
+        settings,
+        menus,
+        homepageSections,
+        collections,
+        shippingZones,
+        customer,
+        guestSessionId,
+        setCustomer,
+        logoutCustomer,
+        cart,
+        cartCount,
+        cartSubtotal,
+        cartNote,
+        setCartNote,
+        appliedDiscountCode,
+        setAppliedDiscountCode,
+        addToCart,
+        updateCartQuantity,
+        removeFromCart,
+        clearCart,
+        cartDrawerOpen,
+        setCartDrawerOpen,
+        searchOpen,
+        setSearchOpen,
+        quickViewProduct,
+        setQuickViewProduct,
+        wishlistIds,
+        toggleWishlist,
+        recentlyViewedIds,
+        recordProductView,
+        currency,
+        setCurrency,
+        lang,
+        setLang,
+        t,
+        toasts,
+        showToast,
+        dismissToast,
+      }}
+    >
+      {children}
+    </StoreContext.Provider>
+  );
+}
+
+export function useStore() {
+  const ctx = useContext(StoreContext);
+  if (!ctx) throw new Error('useStore must be used inside StoreProvider');
+  return ctx;
+}

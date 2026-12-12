@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <title>Outfits By KD — Contemporary Pakistani Apparel & Footwear</title>
+    <meta name="description" content="Shop contemporary tailored kurtas, linen overshirts, handwoven shawls, and artisanal leather footwear with delivery all over Pakistan." />
+    <meta property="og:title" content="Outfits By KD — Contemporary Pakistani Apparel & Footwear" />
+    <meta property="og:description" content="Shop contemporary tailored kurtas, linen overshirts, handwoven shawls, and artisanal leather footwear with delivery all over Pakistan." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'" />
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
+    </noscript>
+    <style>
+      html, body {
+        background-color: #FFFFFF;
+        color: #1F2937;
+        margin: 0;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var p = window.location.pathname || '/';
+          if (p !== '/admin' && p.indexOf('/admin/') !== 0) {
+            var opts = { credentials: 'include', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+            window.__OBKD_PREFETCH__ = {
+              bootstrap: fetch('/api/bootstrap', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+              home: (p === '/' || p === '' || p === '/index.html')
+                ? fetch('/api/home', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+                : null
+            };
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-white text-[#1F2937] antialiased selection:bg-[#1F2937] selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
