@@ -616,6 +616,7 @@ app.get(
       };
     });
 
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({
       featuredProducts,
       newArrivals,
@@ -673,6 +674,7 @@ app.get(
     }));
 
     const centerIdx = dresses.findIndex((d) => d.isCenter);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({
       dresses,
       defaultCenterIndex: centerIdx >= 0 ? centerIdx : Math.min(3, Math.max(0, dresses.length - 1)),
@@ -770,6 +772,7 @@ app.get(
     const totalPages = Math.max(1, Math.ceil(totalCount / limit));
     const paginated = filtered.slice((page - 1) * limit, page * limit);
 
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({
       collection: data.collection,
       products: paginated,

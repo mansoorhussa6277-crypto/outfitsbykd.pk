@@ -4,6 +4,7 @@ import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
 import { normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
 import { getReturnDays } from '../utils/returnPolicy';
+import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs } from '../components/ui/DesignSystem';
 import type { BlogPost, HeroSlide, HomepageSection, Product, Review } from '../types/store';
 
@@ -174,7 +175,9 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
       {displayDesktop ? (
         <img
           key={`desktop-${current.id}-${displayDesktop}`}
-          src={displayDesktop}
+          src={optimizeImageUrl(displayDesktop, 1440)}
+          srcSet={buildImageSrcSet(displayDesktop, [768, 1024, 1280, 1440, 1920])}
+          sizes="100vw"
           alt={current.heading || section.title}
           loading="eager"
           decoding="sync"
@@ -194,7 +197,9 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
       {displayMobile ? (
         <img
           key={`mobile-${current.id}-${displayMobile}`}
-          src={displayMobile}
+          src={optimizeImageUrl(displayMobile, 768)}
+          srcSet={buildImageSrcSet(displayMobile, [400, 640, 768, 960])}
+          sizes="100vw"
           alt={current.heading || section.title}
           loading="eager"
           decoding="sync"

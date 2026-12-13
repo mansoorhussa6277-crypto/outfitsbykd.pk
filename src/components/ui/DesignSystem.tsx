@@ -260,6 +260,7 @@ export function ProductImage({
   eager = false,
   width,
   height,
+  sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw',
 }: {
   src?: string | null;
   alt: string;
@@ -270,6 +271,7 @@ export function ProductImage({
   eager?: boolean;
   width?: number;
   height?: number;
+  sizes?: string;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const failed = Boolean(src && failedSrc === src);
@@ -292,6 +294,7 @@ export function ProductImage({
           height={height}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
+          fetchPriority={eager ? 'high' : 'auto'}
           referrerPolicy="no-referrer"
           className={`h-full w-full ${fit === 'contain' ? 'object-contain p-2' : 'object-cover'} ${imgClassName}`}
         />
@@ -308,7 +311,7 @@ export function ProductImage({
   }
 
   return (
-    <div className={`relative overflow-hidden bg-[#F7F7F8] ${className}`}>
+    <div className={`relative overflow-hidden bg-[#F3F4F6] ${className}`}>
       <img
         src={src}
         alt={alt}
@@ -316,6 +319,7 @@ export function ProductImage({
         height={height}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
+        fetchPriority={eager ? 'high' : 'auto'}
         referrerPolicy="no-referrer"
         onError={() => setFailedSrc(src)}
         style={fit === 'cover' ? { objectPosition } : undefined}
@@ -325,7 +329,7 @@ export function ProductImage({
   );
 }
 
-export function ProductCard({ product }: { product: Product }) {
+export const ProductCard = React.memo(function ProductCard({ product }: { product: Product }) {
   const { navigate, currency, wishlistIds, toggleWishlist, addToCart, settings } = useStore();
   const [hovered, setHovered] = useState(false);
 
@@ -446,4 +450,4 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
     </article>
   );
-}
+});
