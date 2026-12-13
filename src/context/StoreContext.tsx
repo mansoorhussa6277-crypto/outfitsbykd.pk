@@ -1,6 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiFetch, setCustomerMemoryToken } from '../utils/api';
 import { trackAnalyticsEvent, TRANSLATIONS } from '../utils/format';
+import {
+  SEED_COLLECTIONS,
+  SEED_HOMEPAGE_SECTIONS,
+  SEED_MENUS,
+  SEED_SETTINGS,
+  SEED_SHIPPING_ZONES,
+} from '../data/seedCatalog';
 import type {
   CartItem,
   Collection,
@@ -199,11 +206,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           data = await apiFetch<any>('/api/bootstrap');
         }
         if (data && data.settings) {
-          const nextMenus = data.menus || { header: [], footerShop: [], footerHelp: [] };
-          const nextSections = Array.isArray(data.homepageSections) ? data.homepageSections : [];
-          const nextCollections = Array.isArray(data.collections) ? data.collections : [];
-          const nextZones = Array.isArray(data.shippingZones) ? data.shippingZones : [];
-          setSettings(data.settings);
+          const rawMenus = data.menus || {};
+          const nextMenus = {
+            header: Array.isArray(rawMenus.header) && rawMenus.header.length > 0 ? rawMenus.header : SEED_MENUS.header,
+            footerShop:
+              Array.isArray(rawMenus.footerShop) && rawMenus.footerShop.length > 0
+                ? rawMenus.footerShop
+                : SEED_MENUS.footerShop,
+            footerHelp:
+              Array.isArray(rawMenus.footerHelp) && rawMenus.footerHelp.length > 0
+                ? rawMenus.footerHelp
+                : SEED_MENUS.footerHelp,
+          };
+          const rawSections = Array.isArray(data.homepageSections) ? data.homepageSections : [];
+          const rawCollections = Array.isArray(data.collections) ? data.collections : [];
+          const rawZones = Array.isArray(data.shippingZones) ? data.shippingZones : [];
+          const nextSections = rawSections.length > 0 ? rawSections : SEED_HOMEPAGE_SECTIONS;
+          const nextCollections = rawCollections.length > 0 ? rawCollections : SEED_COLLECTIONS;
+          const nextZones = rawZones.length > 0 ? rawZones : SEED_SHIPPING_ZONES;
+          setSettings(Object.keys(data.settings).length > 0 ? { ...SEED_SETTINGS, ...data.settings } : SEED_SETTINGS);
           setMenus(nextMenus);
           setHomepageSections(nextSections);
           setCollections(nextCollections);
@@ -233,10 +254,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       } catch {
         if (attempt < 2) {
-          await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
         }
       }
     }
+    setSettings((prev) => prev || SEED_SETTINGS);
+    setMenus((prev) => (prev.header.length > 0 ? prev : SEED_MENUS));
+    setHomepageSections((prev) => (prev.length > 0 ? prev : SEED_HOMEPAGE_SECTIONS));
+    setCollections((prev) => (prev.length > 0 ? prev : SEED_COLLECTIONS));
+    setShippingZones((prev) => (prev.length > 0 ? prev : SEED_SHIPPING_ZONES));
     setLoadingBootstrap(false);
   }, []);
 

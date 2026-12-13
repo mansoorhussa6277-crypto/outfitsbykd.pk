@@ -1,0 +1,14 @@
+name = "outfits-by-kd"
+compatibility_date = "2025-12-01"
+pages_build_output_dir = "dist"
+
+# Configure secrets in Cloudflare Dashboard:
+# Workers & Pages > outfits-by-kd > Settings > Variables and Secrets
+# Required variables (Production & Preview):
+# - SUPABASE_URL
+# - SUPABASE_SERVICE_ROLE_KEY
+# Optional variables:
+# - SUPABASE_ANON_KEY
+# - SESSION_SECRET
+# - ADMIN_PASSCODE
+# - APP_URL

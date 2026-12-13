@@ -1,13 +1,39 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
-import {defineConfig} from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+
+/**
+ * Copies src/assets/images into dist/src/assets/images during production build
+ * so runtime string URLs like /src/assets/images/*.png work on Cloudflare Pages.
+ */
+function copyShowcaseAssetsPlugin(): Plugin {
+  return {
+    name: 'copy-showcase-assets',
+    apply: 'build',
+    closeBundle() {
+      const srcDir = path.resolve(import.meta.dirname, 'src/assets/images');
+      const outDir = path.resolve(import.meta.dirname, 'dist/src/assets/images');
+      if (!fs.existsSync(srcDir)) return;
+      fs.mkdirSync(outDir, { recursive: true });
+      for (const entry of fs.readdirSync(srcDir)) {
+        const from = path.join(srcDir, entry);
+        const to = path.join(outDir, entry);
+        if (fs.statSync(from).isFile()) {
+          fs.copyFileSync(from, to);
+        }
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      copyShowcaseAssetsPlugin(),
     ],
     resolve: {
       alias: {
@@ -17,6 +43,7 @@ export default defineConfig(() => {
     build: {
       target: 'es2020',
       cssCodeSplit: true,
+      outDir: 'dist',
       rollupOptions: {
         output: {
           manualChunks(id) {
@@ -34,10 +61,9 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
+      port: 3000,
+      host: '0.0.0.0',
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

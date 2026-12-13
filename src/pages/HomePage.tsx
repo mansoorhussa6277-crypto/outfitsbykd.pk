@@ -8,6 +8,13 @@ import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs } from '../components/ui/DesignSystem';
 import { CollectionShowcase } from '../components/storefront/CollectionShowcase';
 import { ShoeShowcase3D } from '../components/showcase/ShoeShowcase3D';
+import {
+  SEED_BLOG_POSTS,
+  SEED_REVIEWS,
+  getSeedBestSellers,
+  getSeedFeaturedProducts,
+  getSeedNewArrivals,
+} from '../data/seedCatalog';
 import type { BlogPost, HeroSlide, HomepageSection, Product, Review } from '../types/store';
 
 function RevealSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -174,25 +181,35 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
         />
       )}
 
+      {/* Soft readability scrim so hero text stays crisp over any banner photo */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-white/95 via-white/75 to-white/15 md:bg-gradient-to-r md:from-white/92 md:via-white/65 md:to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none hidden md:block absolute inset-x-0 bottom-0 h-2/3 z-[1] bg-gradient-to-t from-white/80 via-white/30 to-transparent"
+      />
+
       {/* Slide Content: small label, heading, short line, solid charcoal button */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
         <div
           key={current.id}
-          className={`${hasInteractedRef.current ? 'hero-slide-enter ' : ''}flex flex-col gap-4 max-w-2xl ${alignWrapperClass}`}
+          className={`${hasInteractedRef.current ? 'hero-slide-enter ' : ''}flex flex-col gap-3.5 sm:gap-4 max-w-2xl ${alignWrapperClass}`}
           style={{ color: effectiveTextColor }}
         >
           {current.eyebrow && (
-            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#4B5563]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#374151]">
               {current.eyebrow}
             </p>
           )}
           <h1
-            className={`${HEADING_SIZE_CLASS[current.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
+            className={`${HEADING_SIZE_CLASS[current.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight text-[#111827] [text-wrap:balance]`}
           >
             {current.heading}
           </h1>
           {current.subheading && (
-            <p className="text-[clamp(0.95rem,1.4vw,1.1rem)] opacity-85 max-w-xl leading-relaxed">
+            <p className="text-[clamp(0.95rem,1.4vw,1.1rem)] font-medium text-[#1F2937]/90 max-w-xl leading-relaxed">
               {current.subheading}
             </p>
           )}
@@ -297,16 +314,37 @@ export function HomePage() {
           res = await apiFetch<any>('/api/home');
         }
         if (!cancelled && res && typeof res === 'object') {
+          const featured = Array.isArray(res.featuredProducts) ? res.featuredProducts : [];
+          const arrivals = Array.isArray(res.newArrivals) ? res.newArrivals : [];
+          const best = Array.isArray(res.bestSellers) ? res.bestSellers : [];
+          const reviews = Array.isArray(res.reviews) ? res.reviews : [];
+          const blogs = Array.isArray(res.blogPosts) ? res.blogPosts : [];
           setData({
-            featuredProducts: Array.isArray(res.featuredProducts) ? res.featuredProducts : [],
-            newArrivals: Array.isArray(res.newArrivals) ? res.newArrivals : [],
-            bestSellers: Array.isArray(res.bestSellers) ? res.bestSellers : [],
-            reviews: Array.isArray(res.reviews) ? res.reviews : [],
-            blogPosts: Array.isArray(res.blogPosts) ? res.blogPosts : [],
+            featuredProducts: featured.length > 0 ? featured : getSeedFeaturedProducts(),
+            newArrivals: arrivals.length > 0 ? arrivals : getSeedNewArrivals(),
+            bestSellers: best.length > 0 ? best : getSeedBestSellers(),
+            reviews: reviews.length > 0 ? reviews : SEED_REVIEWS,
+            blogPosts: blogs.length > 0 ? blogs : SEED_BLOG_POSTS,
+          });
+        } else if (!cancelled) {
+          setData({
+            featuredProducts: getSeedFeaturedProducts(),
+            newArrivals: getSeedNewArrivals(),
+            bestSellers: getSeedBestSellers(),
+            reviews: SEED_REVIEWS,
+            blogPosts: SEED_BLOG_POSTS,
           });
         }
       } catch {
-        // keep empty fallback
+        if (!cancelled) {
+          setData({
+            featuredProducts: getSeedFeaturedProducts(),
+            newArrivals: getSeedNewArrivals(),
+            bestSellers: getSeedBestSellers(),
+            reviews: SEED_REVIEWS,
+            blogPosts: SEED_BLOG_POSTS,
+          });
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }

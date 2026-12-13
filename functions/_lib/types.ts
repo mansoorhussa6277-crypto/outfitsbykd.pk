@@ -1,0 +1,33 @@
+export interface Env {
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SUPABASE_ANON_KEY?: string;
+  VITE_SUPABASE_URL?: string;
+  VITE_SUPABASE_ANON_KEY?: string;
+  SESSION_SECRET?: string;
+  ADMIN_PASSCODE?: string;
+  APP_URL?: string;
+}
+
+export interface StaffUser {
+  id: number;
+  email: string;
+  name: string;
+  role: 'owner' | 'manager' | 'staff';
+  permissions: string[];
+}
+
+export interface CustomerUser {
+  id: number;
+  email: string;
+  name: string;
+}
+
+export interface PagesContext<P extends Record<string, string | string[]> = Record<string, string>> {
+  request: Request;
+  env: Env;
+  params: P;
+  waitUntil: (promise: Promise<unknown>) => void;
+  next: (input?: Request | string, init?: RequestInit) => Promise<Response>;
+  data: Record<string, unknown>;
+}
