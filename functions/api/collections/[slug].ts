@@ -2,7 +2,7 @@ import { hydrateProducts } from '../../_lib/catalog';
 import { errorJson, json, withErrorHandling } from '../../_lib/http';
 import { getSupabaseAdmin, isSupabaseConfigured, mustMaybe } from '../../_lib/supabase';
 import type { PagesContext } from '../../_lib/types';
-import { getSeedCollectionProducts } from '../../seed/products';
+import { getSeedCollectionProducts } from '../../_lib/seed';
 
 function sortAndFilter(products: any[], q: string, sort: string, page: number, limit: number) {
   let list = [...products];

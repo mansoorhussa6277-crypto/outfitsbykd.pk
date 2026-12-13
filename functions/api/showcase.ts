@@ -2,7 +2,7 @@ import { loadShowcaseSideMap, resolveShowcaseSideImage } from '../_lib/catalog';
 import { json, safeJsonParse, withErrorHandling } from '../_lib/http';
 import { getSupabaseAdmin, isSupabaseConfigured } from '../_lib/supabase';
 import type { PagesContext } from '../_lib/types';
-import { SEED_SHOWCASE_DRESSES } from '../seed/products';
+import { SEED_SHOWCASE_DRESSES } from '../_lib/seed';
 
 function buildSeedShowcase() {
   const centerIdx = SEED_SHOWCASE_DRESSES.findIndex((d) => d.isDefaultCenter);

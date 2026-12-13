@@ -9,7 +9,7 @@ import {
   SEED_MENUS,
   SEED_SETTINGS,
   SEED_SHIPPING_ZONES,
-} from '../seed/products';
+} from '../_lib/seed';
 
 function buildSeedBootstrap(customer: unknown = null, configured = false) {
   return {

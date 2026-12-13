@@ -8,7 +8,7 @@ import {
   getSeedBestSellers,
   getSeedFeaturedProducts,
   getSeedNewArrivals,
-} from '../seed/products';
+} from '../_lib/seed';
 
 function buildSeedHome() {
   return {

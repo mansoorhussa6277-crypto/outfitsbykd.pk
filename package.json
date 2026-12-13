@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "deploy": "npx wrangler deploy",
     "clean": "rm -rf dist dist-server",
     "lint": "tsc --noEmit"
   },

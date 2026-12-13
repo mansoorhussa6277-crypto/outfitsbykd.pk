@@ -7,6 +7,9 @@ export interface Env {
   SESSION_SECRET?: string;
   ADMIN_PASSCODE?: string;
   APP_URL?: string;
+  ASSETS?: {
+    fetch: (request: Request | string | URL) => Promise<Response>;
+  };
 }
 
 export interface StaffUser {

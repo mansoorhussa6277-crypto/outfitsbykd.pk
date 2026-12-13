@@ -9,7 +9,7 @@ import {
   SEED_PRODUCTS,
   SEED_SHIPPING_ZONES,
   SEED_SHOWCASE_DRESSES,
-} from '../../seed/products';
+} from '../../_lib/seed';
 
 const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
 const ALLOWED_MIME = new Map<string, string>([

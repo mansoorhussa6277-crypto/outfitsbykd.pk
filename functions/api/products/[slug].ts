@@ -2,7 +2,7 @@ import { hydrateProducts } from '../../_lib/catalog';
 import { errorJson, json, withErrorHandling } from '../../_lib/http';
 import { getSupabaseAdmin, isSupabaseConfigured, mustMaybe } from '../../_lib/supabase';
 import type { PagesContext } from '../../_lib/types';
-import { SEED_PRODUCTS, SEED_REVIEWS } from '../../seed/products';
+import { SEED_PRODUCTS, SEED_REVIEWS } from '../../_lib/seed';
 
 function findSeedProduct(slug: string) {
   const product = SEED_PRODUCTS.find((p) => p.slug === slug);
