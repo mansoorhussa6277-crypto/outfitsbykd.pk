@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, MessageCircle, RotateCcw, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
@@ -6,53 +6,12 @@ import { normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDef
 import { getReturnDays } from '../utils/returnPolicy';
 import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs } from '../components/ui/DesignSystem';
+import { CollectionShowcase } from '../components/storefront/CollectionShowcase';
+import { ShoeShowcase3D } from '../components/showcase/ShoeShowcase3D';
 import type { BlogPost, HeroSlide, HomepageSection, Product, Review } from '../types/store';
-
-const CollectionShowcase = lazy(() =>
-  import('../components/storefront/CollectionShowcase').then((m) => ({ default: m.CollectionShowcase }))
-);
-
-const ShoeShowcase3D = lazy(() =>
-  import('../components/showcase/ShoeShowcase3D').then((m) => ({ default: m.ShoeShowcase3D }))
-);
 
 function RevealSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <div className={className}>{children}</div>;
-}
-
-function LazyViewportSection({
-  children,
-  fallback,
-  rootMargin = '350px 0px',
-}: {
-  children: React.ReactNode;
-  fallback: React.ReactNode;
-  rootMargin?: string;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (visible) return;
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisible(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [visible, rootMargin]);
-
-  return <div ref={ref}>{visible ? children : fallback}</div>;
 }
 
 function CountdownClock({ targetIso }: { targetIso: string }) {
@@ -459,31 +418,8 @@ export function HomePage() {
                     </a>
                   </div>
                 </div>
-                <Suspense fallback={<div className="h-[520px] w-full bg-white border-y border-[#E8E8E8]" aria-hidden="true" />}>
-                  <CollectionShowcase embedded />
-                </Suspense>
-                <LazyViewportSection
-                  rootMargin="350px 0px"
-                  fallback={
-                    <div
-                      className="min-h-[56svh] lg:min-h-[62svh] w-full flex items-center justify-center bg-[#141319]"
-                      aria-hidden="true"
-                    />
-                  }
-                >
-                  <Suspense
-                    fallback={
-                      <div
-                        className="min-h-[56svh] lg:min-h-[62svh] w-full flex items-center justify-center bg-[#141319]"
-                        aria-hidden="true"
-                      >
-                        <div className="h-9 w-9 rounded-full border-2 border-white/20 border-t-white/75 animate-spin" />
-                      </div>
-                    }
-                  >
-                    <ShoeShowcase3D />
-                  </Suspense>
-                </LazyViewportSection>
+                <CollectionShowcase embedded />
+                <ShoeShowcase3D />
               </React.Fragment>
             );
 

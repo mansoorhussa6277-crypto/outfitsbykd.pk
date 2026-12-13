@@ -219,6 +219,8 @@ interface BuySnapshot {
   reducedMotion: boolean;
 }
 
+let cachedShowcasePayload: { dresses: ShowcaseDress[]; defaultCenterIndex?: number } | null = null;
+
 export function CollectionShowcase({
   dresses: dressesProp,
   defaultCenterIndex,
@@ -227,8 +229,12 @@ export function CollectionShowcase({
 }: CollectionShowcaseProps) {
   const { settings, currency, addToCart, cartCount } = useStore();
 
-  const [liveDresses, setLiveDresses] = useState<ShowcaseDress[]>(() => dressesProp || []);
-  const [loading, setLoading] = useState<boolean>(() => dressesProp === undefined);
+  const [liveDresses, setLiveDresses] = useState<ShowcaseDress[]>(
+    () => dressesProp || cachedShowcasePayload?.dresses || []
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => dressesProp === undefined && !cachedShowcasePayload
+  );
   const [loadError, setLoadError] = useState(false);
 
   const dresses = useMemo<ShowcaseDress[]>(() => {
@@ -319,7 +325,7 @@ export function CollectionShowcase({
     };
   }, []);
 
-  // Load dresses from API when uncontrolled
+  // Load dresses from prefetch / cache / API when uncontrolled
   useEffect(() => {
     if (dressesProp !== undefined) {
       setLoading(false);
@@ -327,27 +333,49 @@ export function CollectionShowcase({
       return;
     }
     let cancelled = false;
-    setLoading(true);
-    setLoadError(false);
-    fetch('/api/showcase')
-      .then((res) => {
-        if (!res.ok) throw new Error('Failed to load showcase');
-        return res.json();
-      })
-      .then((data) => {
+    if (cachedShowcasePayload && cachedShowcasePayload.dresses.length > 0) {
+      setLiveDresses(cachedShowcasePayload.dresses);
+      if (typeof cachedShowcasePayload.defaultCenterIndex === 'number') {
+        setSelectedIndex(
+          Math.max(0, Math.min(cachedShowcasePayload.defaultCenterIndex, cachedShowcasePayload.dresses.length - 1))
+        );
+      }
+      setLoading(false);
+      setLoadError(false);
+    } else {
+      setLoading(true);
+      setLoadError(false);
+    }
+
+    (async () => {
+      try {
+        let data: any = null;
+        const win = window as any;
+        if (win.__OBKD_PREFETCH__?.showcase) {
+          const p = win.__OBKD_PREFETCH__.showcase;
+          win.__OBKD_PREFETCH__.showcase = null;
+          data = await p;
+        }
+        if (!data) {
+          const res = await fetch('/api/showcase', { cache: 'no-store' });
+          if (!res.ok) throw new Error('Failed to load showcase');
+          data = await res.json();
+        }
         if (cancelled) return;
         const list = Array.isArray(data?.dresses) ? data.dresses : [];
+        const centerIdx = typeof data?.defaultCenterIndex === 'number' ? data.defaultCenterIndex : undefined;
+        cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx };
         setLiveDresses(list);
-        if (typeof data?.defaultCenterIndex === 'number' && list.length > 0) {
-          setSelectedIndex(Math.max(0, Math.min(data.defaultCenterIndex, list.length - 1)));
+        if (centerIdx !== undefined && list.length > 0) {
+          setSelectedIndex(Math.max(0, Math.min(centerIdx, list.length - 1)));
         }
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError(true);
-      })
-      .finally(() => {
+      } catch {
+        if (!cancelled && !cachedShowcasePayload) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    })();
+
     return () => {
       cancelled = true;
     };
@@ -1212,6 +1240,10 @@ export function CollectionShowcase({
   const buyTimersRef = useRef<number[]>([]);
   const buyAnimsRef = useRef<Animation[]>([]);
 
+  const commitDressToCartRef = useRef(commitDressToCart);
+  commitDressToCartRef.current = commitDressToCart;
+  const lastRunIdRef = useRef<number>(0);
+
   const resetBuyState = useCallback(() => {
     buyTimersRef.current.forEach((id) => window.clearTimeout(id));
     buyTimersRef.current = [];
@@ -1230,6 +1262,10 @@ export function CollectionShowcase({
       resetBuyState();
       return;
     }
+    if (lastRunIdRef.current === buySnapshot.runId) {
+      return;
+    }
+    lastRunIdRef.current = buySnapshot.runId;
     resetBuyState();
 
     const bagAnchor = bagAnchorRef.current;
@@ -1353,7 +1389,7 @@ export function CollectionShowcase({
           itemEl.style.visibility = 'hidden';
           itemEl.style.opacity = '0';
           setBuyAnimPhase('packed');
-          commitDressToCart(buySnapshot.dress, buySnapshot.size);
+          commitDressToCartRef.current(buySnapshot.dress, buySnapshot.size);
           track(
             packedBadge.animate(
               [
@@ -1372,61 +1408,87 @@ export function CollectionShowcase({
       }
 
       const flightScale = buySnapshot.tier === 'mobile' ? 0.44 : 0.48;
-      const foldedHalfH = (startH * 0.5 * flightScale) / 2;
       const targetBagX = bagCenterX - startCenterX;
-      const hoverCenterY = bagTop - bagDims.mouthHeight - foldedHalfH - 20;
+      const hoverCenterY = bagTop - bagDims.mouthHeight - 62;
       const hoverTranslateY = hoverCenterY - startCenterY;
-      const dropCenterY = bagTop + bagDims.boxHeight * 0.56;
+      const dropCenterY = bagTop + bagDims.boxHeight * 0.46;
       const dropTranslateY = dropCenterY - startCenterY;
-      const arcPeakY = Math.min(-42, hoverTranslateY * 0.35 - 42);
-      const arcPeakX = targetBagX * 0.46;
 
-      boxBack.style.opacity = '1';
-      boxBack.style.transform = 'translate3d(0px, 0px, 0)';
-      boxFront.style.opacity = '1';
-      boxFront.style.transform = 'translate3d(0px, 0px, 0)';
-      bagShadow.style.opacity = '0.8';
+      boxBack.style.opacity = '0';
+      boxBack.style.transform = 'translate3d(0px, 28px, 0)';
+      boxFront.style.opacity = '0';
+      boxFront.style.transform = 'translate3d(0px, 28px, 0)';
+      bagShadow.style.opacity = '0';
       itemShadow.style.opacity = '0';
       backFlap.style.transform = 'scaleY(0)';
       frontFlap.style.transform = 'scaleY(0)';
       tape.style.opacity = '0';
       handleEl.style.transform = 'rotate(0deg)';
+      itemEl.style.transformOrigin = 'center center';
+      itemEl.style.willChange = '';
+
+      track(
+        boxBack.animate(
+          [
+            { offset: 0, opacity: 0, transform: 'translate3d(0px, 28px, 0)' },
+            { offset: 0.72, opacity: 1, transform: 'translate3d(0px, -4px, 0)' },
+            { offset: 1, opacity: 1, transform: 'translate3d(0px, 0px, 0)' },
+          ],
+          { delay: 80, duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+        )
+      );
+      track(
+        boxFront.animate(
+          [
+            { offset: 0, opacity: 0, transform: 'translate3d(0px, 28px, 0)' },
+            { offset: 0.72, opacity: 1, transform: 'translate3d(0px, -4px, 0)' },
+            { offset: 1, opacity: 1, transform: 'translate3d(0px, 0px, 0)' },
+          ],
+          { delay: 80, duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+        )
+      );
+      track(
+        bagShadow.animate(
+          [
+            { offset: 0, opacity: 0, transform: 'scale(0.86)' },
+            { offset: 1, opacity: 0.85, transform: 'scale(1)' },
+          ],
+          { delay: 140, duration: 480, easing: 'ease-out', fill: 'forwards' }
+        )
+      );
 
       const tLeaveHanger = window.setTimeout(() => {
         setRemovedFromHanger(true);
         itemEl.style.opacity = '1';
-      }, 120);
+      }, 640);
 
       track(
         itemEl.animate(
           [
-            { offset: 0, transform: 'translate3d(0px, 0px, 0) scale(1, 1)', easing: 'ease-in-out' },
-            { offset: 0.14, transform: 'translate3d(0px, -18px, 0) scale(0.95, 0.95)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-            { offset: 0.48, transform: `translate3d(${Math.round(arcPeakX)}px, ${Math.round(arcPeakY)}px, 0) scale(0.76, 0.76)`, easing: 'ease-in-out' },
-            { offset: 0.84, transform: `translate3d(${Math.round(targetBagX * 0.92)}px, ${Math.round(hoverTranslateY * 0.88)}px, 0) scale(0.56, 0.56)`, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-            { offset: 1, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(hoverTranslateY)}px, 0) scale(${flightScale}, ${flightScale})` },
+            { offset: 0, transform: 'translate3d(0px, 0px, 0) scale(1)', easing: 'ease-out' },
+            { offset: 0.25, transform: 'translate3d(0px, -18px, 0) scale(1.03)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+            { offset: 1, transform: `translate3d(${targetBagX}px, ${hoverTranslateY}px, 0) scale(${flightScale})` },
           ],
-          { delay: 120, duration: 1300, fill: 'forwards' }
+          { delay: 640, duration: 760, fill: 'forwards' }
         )
       );
 
       track(
         itemShadow.animate(
           [
-            { offset: 0, opacity: 0.2, transform: 'translate3d(0px, 0px, 0) scale(0.9)', easing: 'ease-out' },
-            { offset: 0.5, opacity: 0.1, transform: `translate3d(${Math.round(arcPeakX)}px, ${Math.round((bagTop + bagDims.boxHeight - shadowBaseY) * 0.45)}px, 0) scale(0.55)`, easing: 'ease-in-out' },
-            { offset: 1, opacity: 0.18, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(bagTop + bagDims.boxHeight - shadowBaseY)}px, 0) scale(0.68)` },
+            { offset: 0, opacity: 0.26, transform: 'translate3d(0px, 0px, 0) scale(1)', easing: 'ease-out' },
+            { offset: 1, opacity: 0.16, transform: `translate3d(${targetBagX}px, ${bagTop + bagDims.boxHeight - shadowBaseY}px, 0) scale(0.7)` },
           ],
-          { delay: 120, duration: 1300, fill: 'forwards' }
+          { delay: 640, duration: 760, fill: 'forwards' }
         )
       );
 
       track(
         foldHalfY.animate(
           [
-            { offset: 0, transform: 'scaleY(1)', easing: 'ease-in' },
-            { offset: 0.55, transform: 'scaleY(0.18)', easing: 'ease-out' },
-            { offset: 1, transform: 'scaleY(0.52)' },
+            { offset: 0, transform: 'scaleY(1)', easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+            { offset: 0.5, transform: 'scaleY(0.46)', easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+            { offset: 1, transform: 'scaleY(0.56)' },
           ],
           { delay: 1420, duration: 460, fill: 'forwards' }
         )
@@ -1435,9 +1497,9 @@ export function CollectionShowcase({
       track(
         foldQuarterX.animate(
           [
-            { offset: 0, transform: 'scaleX(1)', easing: 'ease-in' },
-            { offset: 0.55, transform: 'scaleX(0.18)', easing: 'ease-out' },
-            { offset: 1, transform: 'scaleX(0.48)' },
+            { offset: 0, transform: 'scaleX(1)', easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+            { offset: 0.5, transform: 'scaleX(0.48)', easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+            { offset: 1, transform: 'scaleX(0.62)' },
           ],
           { delay: 1880, duration: 460, fill: 'forwards' }
         )
@@ -1446,22 +1508,9 @@ export function CollectionShowcase({
       track(
         itemEl.animate(
           [
-            { offset: 0, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(hoverTranslateY)}px, 0) scale(${flightScale}, ${flightScale})`, easing: 'ease-in-out' },
-            { offset: 0.5, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(hoverTranslateY - 6)}px, 0) scale(${flightScale}, ${flightScale})`, easing: 'ease-in-out' },
-            { offset: 1, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(hoverTranslateY)}px, 0) scale(${(flightScale * 0.94).toFixed(3)}, ${(flightScale * 0.94).toFixed(3)})` },
-          ],
-          { delay: 1420, duration: 940, fill: 'forwards' }
-        )
-      );
-
-      const dropScale = Number((flightScale * 0.86).toFixed(3));
-      track(
-        itemEl.animate(
-          [
-            { offset: 0, opacity: 1, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(hoverTranslateY)}px, 0) scale(${(flightScale * 0.94).toFixed(3)}, ${(flightScale * 0.94).toFixed(3)})`, easing: 'cubic-bezier(0.32, 0, 0.67, 0)' },
-            { offset: 0.55, opacity: 1, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(dropTranslateY + 4)}px, 0) scale(${dropScale}, ${(dropScale * 0.9).toFixed(3)})`, easing: 'ease-out' },
-            { offset: 0.8, opacity: 0.92, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(dropTranslateY - 5)}px, 0) scale(${dropScale}, ${dropScale})`, easing: 'ease-in' },
-            { offset: 1, opacity: 0, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(dropTranslateY)}px, 0) scale(${dropScale}, ${dropScale})` },
+            { offset: 0, opacity: 1, transform: `translate3d(${targetBagX}px, ${hoverTranslateY}px, 0) scale(${flightScale})`, easing: 'cubic-bezier(0.32, 0, 0.67, 0)' },
+            { offset: 0.65, opacity: 1, transform: `translate3d(${targetBagX}px, ${dropTranslateY}px, 0) scale(${flightScale})`, easing: 'ease-in' },
+            { offset: 1, opacity: 0, transform: `translate3d(${targetBagX}px, ${dropTranslateY + 28}px, 0) scale(${flightScale * 0.96})` },
           ],
           { delay: 2360, duration: 800, fill: 'forwards' }
         )
@@ -1470,30 +1519,29 @@ export function CollectionShowcase({
       track(
         itemShadow.animate(
           [
-            { offset: 0, opacity: 0.18, easing: 'ease-in' },
-            { offset: 0.5, opacity: 0.28, easing: 'ease-out' },
+            { offset: 0, opacity: 0.16 },
             { offset: 1, opacity: 0 },
           ],
-          { delay: 2360, duration: 520, fill: 'forwards' }
+          { delay: 2360, duration: 480, fill: 'forwards' }
         )
       );
 
       const impactKeyframes: Keyframe[] = [
         { offset: 0, transform: 'translate3d(0, 0px, 0) scale(1, 1)', easing: 'ease-out' },
-        { offset: 0.35, transform: 'translate3d(0, 2px, 0) scale(1.02, 0.97)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        { offset: 0.35, transform: 'translate3d(0, 3px, 0) scale(1.03, 0.96)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
         { offset: 1, transform: 'translate3d(0, 0px, 0) scale(1, 1)' },
       ];
-      track(boxBack.animate(impactKeyframes, { delay: 2780, duration: 340, fill: 'forwards' }));
-      track(boxFront.animate(impactKeyframes, { delay: 2780, duration: 340, fill: 'forwards' }));
+      track(boxBack.animate(impactKeyframes, { delay: 2780, duration: 360, fill: 'forwards' }));
+      track(boxFront.animate(impactKeyframes, { delay: 2780, duration: 360, fill: 'forwards' }));
       track(
         handleEl.animate(
           [
             { offset: 0, transform: 'rotate(0deg)', easing: 'ease-out' },
-            { offset: 0.3, transform: 'rotate(-5deg)', easing: 'ease-in-out' },
-            { offset: 0.65, transform: 'rotate(3.5deg)', easing: 'ease-in-out' },
+            { offset: 0.3, transform: 'rotate(-7deg)', easing: 'ease-in-out' },
+            { offset: 0.65, transform: 'rotate(5deg)', easing: 'ease-in-out' },
             { offset: 1, transform: 'rotate(0deg)' },
           ],
-          { delay: 2780, duration: 520, fill: 'forwards' }
+          { delay: 2780, duration: 540, fill: 'forwards' }
         )
       );
 
@@ -1502,8 +1550,8 @@ export function CollectionShowcase({
         itemEl.style.visibility = 'hidden';
       }, 3160);
 
-      track(backFlap.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { delay: 3160, duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
-      track(frontFlap.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { delay: 3160, duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
+      track(backFlap.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { delay: 3160, duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
+      track(frontFlap.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { delay: 3160, duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
       track(tape.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 3460, duration: 220, easing: 'ease-out', fill: 'forwards' }));
 
       const bounceKeyframes: Keyframe[] = [
@@ -1517,9 +1565,9 @@ export function CollectionShowcase({
       track(
         bagShadow.animate(
           [
-            { offset: 0, opacity: 0.8, transform: 'scale(1)', easing: 'ease-out' },
-            { offset: 0.4, opacity: 0.52, transform: 'scale(0.86)', easing: 'ease-in' },
-            { offset: 1, opacity: 0.8, transform: 'scale(1)' },
+            { offset: 0, opacity: 0.85, transform: 'scale(1)', easing: 'ease-out' },
+            { offset: 0.4, opacity: 0.55, transform: 'scale(0.86)', easing: 'ease-in' },
+            { offset: 1, opacity: 0.85, transform: 'scale(1)' },
           ],
           { delay: 3620, duration: 420, fill: 'forwards' }
         )
@@ -1527,7 +1575,7 @@ export function CollectionShowcase({
 
       const tPacked = window.setTimeout(() => {
         setBuyAnimPhase('packed');
-        commitDressToCart(buySnapshot.dress, buySnapshot.size);
+        commitDressToCartRef.current(buySnapshot.dress, buySnapshot.size);
         track(
           packedBadge.animate(
             [
@@ -1535,7 +1583,7 @@ export function CollectionShowcase({
               { offset: 0.65, opacity: 1, transform: 'translate3d(0, -2px, 0) scale(1.04)', easing: 'ease-out' },
               { offset: 1, opacity: 1, transform: 'translate3d(0, 0px, 0) scale(1)' },
             ],
-            { duration: 320, fill: 'forwards' }
+            { duration: 300, fill: 'forwards' }
           )
         );
       }, 3980);
@@ -1549,7 +1597,7 @@ export function CollectionShowcase({
       window.cancelAnimationFrame(rafId);
       resetBuyState();
     };
-  }, [buySnapshot, commitDressToCart, resetBuyState]);
+  }, [buySnapshot, resetBuyState]);
 
   const handleBuyNow = () => {
     if (!activeDress || buyAnimPhase !== 'idle') return;
@@ -1742,19 +1790,7 @@ export function CollectionShowcase({
         style={{ backgroundImage: GRAIN_SVG_URI, backgroundRepeat: 'repeat' }}
       />
 
-      {/* Smooth seamless top & bottom edge fades into the white page */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-12 sm:h-16"
-        style={{ background: 'linear-gradient(to bottom, #FFFFFF 0%, rgba(255,255,255,0) 100%)' }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-12 sm:h-16"
-        style={{ background: 'linear-gradient(to top, #FFFFFF 0%, rgba(255,255,255,0) 100%)' }}
-      />
-
-      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-14 md:pt-16 pb-2 text-center">
+      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-10 md:pt-12 pb-2 text-center">
         <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-white/60">
           Outfits By KD · Atelier Lineup
         </p>
@@ -1908,7 +1944,7 @@ export function CollectionShowcase({
 
       {/* Active Dress Price */}
       {activeDress && (
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-5 sm:pt-7 pb-14 sm:pb-16 flex justify-center pointer-events-none select-none">
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-5 sm:pt-7 pb-10 sm:pb-12 flex justify-center pointer-events-none select-none">
           <div className="inline-flex items-baseline gap-2 tabular-nums">
             <span className="text-base sm:text-lg font-semibold text-white">
               {formatMoney(activeEffectivePrice, currency)}

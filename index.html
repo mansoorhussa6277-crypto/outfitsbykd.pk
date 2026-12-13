@@ -29,11 +29,14 @@
         try {
           var p = window.location.pathname || '/';
           if (p !== '/admin' && p.indexOf('/admin/') !== 0) {
-            var opts = { credentials: 'include', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+            var opts = { credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
             window.__OBKD_PREFETCH__ = {
               bootstrap: fetch('/api/bootstrap', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
               home: (p === '/' || p === '' || p === '/index.html')
                 ? fetch('/api/home', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+                : null,
+              showcase: (p === '/' || p === '' || p === '/index.html')
+                ? fetch('/api/showcase', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
                 : null
             };
           }

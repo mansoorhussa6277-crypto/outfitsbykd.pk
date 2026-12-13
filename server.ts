@@ -632,6 +632,7 @@ app.get(
   '/api/showcase',
   asyncHandler(async (_req, res) => {
     if (!isSupabaseServerConfigured()) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       return res.json(getPreviewShowcasePayload());
     }
     const supabase = getDb();
@@ -3243,7 +3244,7 @@ async function startServer() {
           etag: true,
           lastModified: true,
           setHeaders: (res) => {
-            res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
           },
         })
       );
