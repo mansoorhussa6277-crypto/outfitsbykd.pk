@@ -23,10 +23,16 @@ Optional (recommended):
 - `ADMIN_PASSCODE` — optional emergency owner passcode for admin login
 - `APP_URL` — your public Pages URL (e.g. `https://outfits-by-kd.pages.dev`)
 
-## 4. Redeploy
+## 4. Database setup & seed (Supabase)
+1. Open your **Supabase Dashboard** → **SQL Editor**.
+2. Run `supabase_setup.sql` (if tables are not created yet).
+3. Run `supabase_seed.sql` to insert the starter products, collections, showcase items, homepage sections, shipping zones, and blog posts. It uses `ON CONFLICT DO NOTHING` / `WHERE NOT EXISTS` so it never deletes or overwrites existing data.
+4. *(Alternative)* After logging into the admin panel, you can call `POST /api/admin/seed` — it only inserts seed rows into empty tables.
+
+## 5. Redeploy
 After saving the variables, trigger a **Retry deployment** (or push a new commit) so the Functions pick up the new secrets.
 
-## 5. Local preview
+## 6. Local preview
 - Frontend only: `npm run dev`
 - Full-stack (frontend + Pages Functions):
   1. Copy `.dev.vars.example` to `.dev.vars` and fill in your Supabase keys.
