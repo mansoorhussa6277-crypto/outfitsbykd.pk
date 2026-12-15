@@ -27,14 +27,17 @@ export function slugify(input: string): string {
 }
 
 export function corsHeaders(request?: Request): HeadersInit {
-  const origin = request?.headers.get('origin') || '*';
-  return {
-    'Access-Control-Allow-Origin': origin,
+  const origin = request?.headers.get('origin');
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
-    'Access-Control-Allow-Credentials': 'true',
     'Vary': 'Origin',
   };
+  if (origin) {
+    headers['Access-Control-Allow-Credentials'] = 'true';
+  }
+  return headers;
 }
 
 export function json(
