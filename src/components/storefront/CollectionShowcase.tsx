@@ -4,6 +4,7 @@ import { useStore } from '../../context/StoreContext';
 import { formatMoney } from '../../utils/format';
 import { DetailDrawerShell } from '../showcase/DetailDrawerShell';
 import { SEED_SHOWCASE_DRESSES } from '../../data/seedCatalog';
+import { AutoFitGarmentFace } from './AutoFitGarmentHanger';
 import type { Product, ProductVariant, ShowcaseDress } from '../../types/store';
 
 interface CollectionShowcaseProps {
@@ -17,16 +18,16 @@ type ViewportTier = 'mobile' | 'tablet' | 'desktop';
 type DetailsView = 'side' | 'front' | 'back';
 type BuyAnimPhase = 'idle' | 'playing' | 'packed';
 
-const EMPTY_HANGER_URL = '/src/assets/images/cutout_hanger_empty.png';
+const EMPTY_HANGER_URL = '/src/assets/images/cutout_hanger_empty.webp';
 
 const FALLBACK_FRONT_BY_TOKEN: Record<string, string> = {
-  charcoal: '/src/assets/images/cutout_charcoal_front.png',
-  espresso: '/src/assets/images/cutout_espresso_front.png',
-  ivory: '/src/assets/images/cutout_ivory_front.png',
-  champagne: '/src/assets/images/cutout_champagne_front.png',
-  olive: '/src/assets/images/cutout_olive_front.png',
-  sandstone: '/src/assets/images/cutout_champagne_front.png',
-  slate: '/src/assets/images/cutout_slate_front.png',
+  charcoal: '/src/assets/images/cutout_charcoal_front.webp',
+  espresso: '/src/assets/images/cutout_espresso_front.webp',
+  ivory: '/src/assets/images/cutout_ivory_front.webp',
+  champagne: '/src/assets/images/cutout_champagne_front.webp',
+  olive: '/src/assets/images/cutout_olive_front.webp',
+  sandstone: '/src/assets/images/cutout_champagne_front.webp',
+  slate: '/src/assets/images/cutout_slate_front.webp',
 };
 
 const DRESS_DROP_SHADOW = 'drop-shadow(0 16px 22px rgba(0,0,0,0.58))';
@@ -220,7 +221,8 @@ interface BuySnapshot {
   reducedMotion: boolean;
 }
 
-let cachedShowcasePayload: { dresses: ShowcaseDress[]; defaultCenterIndex?: number } | null = null;
+const SHOWCASE_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedShowcasePayload: { dresses: ShowcaseDress[]; defaultCenterIndex?: number; fetchedAt: number } | null = null;
 
 export function CollectionShowcase({
   dresses: dressesProp,
@@ -272,6 +274,11 @@ export function CollectionShowcase({
   const [selectedIndex, setSelectedIndex] = useState<number>(computedInitialIdx);
   const [touchActiveKey, setTouchActiveKey] = useState<string | null>(null);
   const [hasInteracted, setHasInteracted] = useState(false);
+
+  // Track which front images are permitted to load (deferred after side images or prioritized on hover)
+  const [readyFrontIds, setReadyFrontIds] = useState<Record<string, boolean>>({});
+  const sideLoadedCountRef = useRef(0);
+  const frontQueueStartedRef = useRef(false);
 
   // Color-reactive room glow state (two stacked layers cross-fading smoothly)
   const colorCacheRef = useRef<Map<string, string>>(new Map());
@@ -334,6 +341,11 @@ export function CollectionShowcase({
       return;
     }
     let cancelled = false;
+    const isCacheFresh =
+      cachedShowcasePayload &&
+      cachedShowcasePayload.dresses.length > 0 &&
+      Date.now() - cachedShowcasePayload.fetchedAt < SHOWCASE_CACHE_TTL_MS;
+
     if (cachedShowcasePayload && cachedShowcasePayload.dresses.length > 0) {
       setLiveDresses(cachedShowcasePayload.dresses);
       if (typeof cachedShowcasePayload.defaultCenterIndex === 'number') {
@@ -343,6 +355,7 @@ export function CollectionShowcase({
       }
       setLoading(false);
       setLoadError(false);
+      if (isCacheFresh) return;
     } else {
       setLoading(true);
       setLoadError(false);
@@ -358,24 +371,25 @@ export function CollectionShowcase({
           data = await p;
         }
         if (!data) {
-          const res = await fetch('/api/showcase', { cache: 'no-store' });
+          const res = await fetch('/api/showcase');
           if (!res.ok) throw new Error('Failed to load showcase');
           data = await res.json();
         }
         if (cancelled) return;
-        const list = Array.isArray(data?.dresses) ? data.dresses : [];
+        const list = Array.isArray(data?.dresses) ? data.dresses.slice(0, 7) : [];
         if (list.length > 0) {
           const centerIdx = typeof data?.defaultCenterIndex === 'number' ? data.defaultCenterIndex : undefined;
-          cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx };
+          cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx, fetchedAt: Date.now() };
           setLiveDresses(list);
           if (centerIdx !== undefined) {
             setSelectedIndex(Math.max(0, Math.min(centerIdx, list.length - 1)));
           }
         } else {
-          const seedCenter = SEED_SHOWCASE_DRESSES.findIndex((d) => d.isDefaultCenter);
-          const idx = seedCenter >= 0 ? seedCenter : Math.min(3, Math.max(0, SEED_SHOWCASE_DRESSES.length - 1));
-          cachedShowcasePayload = { dresses: SEED_SHOWCASE_DRESSES, defaultCenterIndex: idx };
-          setLiveDresses(SEED_SHOWCASE_DRESSES);
+          const seedList = SEED_SHOWCASE_DRESSES.slice(0, 7);
+          const seedCenter = seedList.findIndex((d) => d.isDefaultCenter);
+          const idx = seedCenter >= 0 ? seedCenter : Math.min(3, Math.max(0, seedList.length - 1));
+          cachedShowcasePayload = { dresses: seedList, defaultCenterIndex: idx, fetchedAt: Date.now() };
+          setLiveDresses(seedList);
           setSelectedIndex(idx);
         }
       } catch {
@@ -396,30 +410,90 @@ export function CollectionShowcase({
     };
   }, [dressesProp]);
 
-  // Preload & decode dress images + empty hanger
+  // Sequenced preload: side images load first; front/back images load 2 at a time after idle
+  const startFrontQueue = useCallback(() => {
+    if (typeof window === 'undefined' || frontQueueStartedRef.current || dresses.length === 0) return;
+    if ((navigator as any)?.connection?.saveData) return;
+    frontQueueStartedRef.current = true;
+
+    const ordered = [...dresses].sort(
+      (a, b) =>
+        Math.abs(dresses.indexOf(a) - computedInitialIdx) -
+        Math.abs(dresses.indexOf(b) - computedInitialIdx)
+    );
+
+    let idx = 0;
+    const loadNextBatch = () => {
+      if (idx >= ordered.length) {
+        // Finally warm the empty hanger asset
+        const emptyImg = new Image();
+        emptyImg.decoding = 'async';
+        emptyImg.src = EMPTY_HANGER_URL;
+        return;
+      }
+      const batch = ordered.slice(idx, idx + 2);
+      idx += 2;
+      let pending = batch.length;
+      const done = () => {
+        pending -= 1;
+        if (pending <= 0) {
+          const w = window as any;
+          if (typeof w.requestIdleCallback === 'function') {
+            w.requestIdleCallback(loadNextBatch, { timeout: 1200 });
+          } else {
+            window.setTimeout(loadNextBatch, 250);
+          }
+        }
+      };
+
+      batch.forEach((d) => {
+        const src = d.frontImage;
+        if (!src) {
+          done();
+          return;
+        }
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
+        img.onload = () => {
+          setReadyFrontIds((prev) => (prev[d.id] ? prev : { ...prev, [d.id]: true }));
+          done();
+        };
+        img.onerror = done;
+        img.src = src;
+      });
+    };
+
+    const w = window as any;
+    if (typeof w.requestIdleCallback === 'function') {
+      w.requestIdleCallback(loadNextBatch, { timeout: 1000 });
+    } else {
+      window.setTimeout(loadNextBatch, 300);
+    }
+  }, [dresses, computedInitialIdx]);
+
+  // Fallback timer so front images still queue even if side images are cached or slow
   useEffect(() => {
     if (typeof window === 'undefined' || dresses.length === 0) return;
-    const urls = new Set<string>([EMPTY_HANGER_URL]);
-    dresses.forEach((d) => {
-      if (d.sideImage) urls.add(d.sideImage);
-      if (d.frontImage) urls.add(d.frontImage);
-      if (d.backImage) urls.add(d.backImage);
-    });
-    const imgs: HTMLImageElement[] = [];
-    urls.forEach((src) => {
-      const img = new Image();
-      img.referrerPolicy = 'no-referrer';
-      img.decoding = 'async';
-      img.src = src;
-      if (typeof img.decode === 'function') {
-        img.decode().catch(() => {});
-      }
-      imgs.push(img);
-    });
-    return () => {
-      imgs.length = 0;
-    };
-  }, [dresses]);
+    sideLoadedCountRef.current = 0;
+    frontQueueStartedRef.current = false;
+    const w = window as any;
+    let timer = 0;
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(() => startFrontQueue(), { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    timer = window.setTimeout(() => startFrontQueue(), 600);
+    return () => window.clearTimeout(timer);
+  }, [dresses, startFrontQueue]);
+
+  // Immediately prioritize front image when a dress is hovered or selected on touch
+  useEffect(() => {
+    if (hoveredDressIdx === null) return;
+    const d = dresses[hoveredDressIdx];
+    if (!d) return;
+    setReadyFrontIds((prev) => (prev[d.id] ? prev : { ...prev, [d.id]: true }));
+  }, [hoveredDressIdx, dresses]);
 
   // Extract & cache dominant color per garment for color-reactive room glow
   const resolveDressGlowColor = useCallback(async (dress: ShowcaseDress | undefined): Promise<string> => {
@@ -441,7 +515,7 @@ export function CollectionShowcase({
       dresses.forEach((d) => {
         if (colorCacheRef.current.has(d.id)) return;
         const fallback = getFallbackDressColor(d);
-        extractDominantColor(d.frontImage || d.sideImage || '', fallback).then((hex) => {
+        extractDominantColor(d.sideImage || d.frontImage || '', fallback).then((hex) => {
           if (!cancelled) colorCacheRef.current.set(d.id, hex);
         });
       });
@@ -498,10 +572,10 @@ export function CollectionShowcase({
     };
   }, [activeGlowIdx, dresses, resolveDressGlowColor]);
 
-  // Silent product catalog prefetch so Buy Now links to DB variants
+  // Lazy product catalog cache populated on demand when details drawer opens or Buy Now is clicked
   const catalogCacheRef = useRef<Product[] | null>(null);
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || !detailsOpen || catalogCacheRef.current) return;
     let cancelled = false;
     fetch('/api/collections/all?limit=48')
       .then((res) => (res.ok ? res.json() : null))
@@ -514,7 +588,7 @@ export function CollectionShowcase({
     return () => {
       cancelled = true;
     };
-  }, [previewMode]);
+  }, [previewMode, detailsOpen]);
 
   const cardWidth = CARD_WIDTH[viewportTier];
   const cardHeight = Math.round((cardWidth * 4) / 3);
@@ -1864,15 +1938,23 @@ export function CollectionShowcase({
                         }}
                         className="showcase-face flex items-center justify-center pointer-events-none"
                       >
-                        <img
+                        <AutoFitGarmentFace
+                          productId={dress.id}
+                          name={dress.name}
+                          view="side"
                           src={sideSrc}
-                          alt={`${dress.name} side view`}
-                          loading={Math.abs(dressIdx - computedInitialIdx) > 5 ? 'lazy' : 'eager'}
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          style={{ filter: DRESS_DROP_SHADOW }}
-                          className="h-full w-full object-contain select-none pointer-events-none"
+                          frontSrc={frontSrc}
+                          cardWidth={cardWidth}
+                          cardHeight={cardHeight}
+                          hookOffsetY={hookOffsetY}
+                          eager={Math.abs(dressIdx - computedInitialIdx) <= 1}
+                          dropShadow={DRESS_DROP_SHADOW}
+                          onImageLoad={() => {
+                            sideLoadedCountRef.current += 1;
+                            if (sideLoadedCountRef.current >= Math.min(3, dresses.length)) {
+                              startFrontQueue();
+                            }
+                          }}
                         />
                       </div>
                       <div
@@ -1882,15 +1964,22 @@ export function CollectionShowcase({
                         style={{ visibility: 'hidden' }}
                         className="showcase-face flex items-center justify-center pointer-events-none"
                       >
-                        <img
+                        <AutoFitGarmentFace
+                          productId={dress.id}
+                          name={dress.name}
+                          view="front"
                           src={frontSrc}
-                          alt={`${dress.name} front view`}
-                          loading={Math.abs(dressIdx - computedInitialIdx) > 5 ? 'lazy' : 'eager'}
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          style={{ filter: DRESS_DROP_SHADOW }}
-                          className="h-full w-full object-contain select-none pointer-events-none"
+                          frontSrc={frontSrc}
+                          cardWidth={cardWidth}
+                          cardHeight={cardHeight}
+                          hookOffsetY={hookOffsetY}
+                          eager={hoveredDressIdx === dressIdx || touchActiveKey === slotKey}
+                          shouldLoad={
+                            Boolean(readyFrontIds[dress.id]) ||
+                            hoveredDressIdx === dressIdx ||
+                            touchActiveKey === slotKey
+                          }
+                          dropShadow={DRESS_DROP_SHADOW}
                         />
                       </div>
                     </>

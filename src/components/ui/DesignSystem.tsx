@@ -380,7 +380,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
 
         {statusTag && (
           <span
-            className={`pointer-events-none absolute top-2.5 left-2.5 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] border shadow-xs ${
+            className={`pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] border shadow-xs ${
               statusTag === 'SALE'
                 ? 'border-[#BBF7D0] bg-[#ECFDF5] text-[#15803D]'
                 : statusTag === 'SOLD OUT'
@@ -396,7 +396,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
           type="button"
           onClick={() => toggleWishlist(product.id)}
           aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
-          className="keep-round absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center bg-white/95 border border-[#E8E8E8] text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] shadow-xs transition-colors cursor-pointer"
+          className="keep-round absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center bg-white/95 border border-[#E8E8E8] text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] shadow-xs transition-colors cursor-pointer"
         >
           <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#1F2937] text-[#1F2937]' : ''}`} strokeWidth={1.75} />
         </button>

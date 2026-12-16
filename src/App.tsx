@@ -86,6 +86,32 @@ function StoreRouter() {
   }, []);
 
   const pathname = routePath.split('?')[0];
+  const isHomeRoute = pathname === '/' || pathname === '' || pathname === '/index.html';
+  const isCollectionRoute = pathname.startsWith('/collections/') || pathname === '/search';
+  const isProductRoute = pathname.startsWith('/products/');
+
+  const [hasVisitedHome, setHasVisitedHome] = useState(isHomeRoute);
+  const [cachedCollection, setCachedCollection] = useState<{ slug: string; isSearch: boolean } | null>(() => {
+    if (pathname.startsWith('/collections/')) {
+      return { slug: pathname.replace('/collections/', '').split('/')[0] || 'all', isSearch: false };
+    }
+    if (pathname === '/search') {
+      return { slug: 'all', isSearch: true };
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    if (isHomeRoute && !hasVisitedHome) {
+      setHasVisitedHome(true);
+    }
+    if (pathname.startsWith('/collections/')) {
+      const slug = pathname.replace('/collections/', '').split('/')[0] || 'all';
+      setCachedCollection({ slug, isSearch: false });
+    } else if (pathname === '/search') {
+      setCachedCollection({ slug: 'all', isSearch: true });
+    }
+  }, [isHomeRoute, hasVisitedHome, pathname]);
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return (
@@ -96,17 +122,12 @@ function StoreRouter() {
     );
   }
 
-  let content: React.ReactNode;
-  if (pathname === '/' || pathname === '' || pathname === '/index.html') {
-    content = <HomePage />;
+  let content: React.ReactNode = null;
+  if (isHomeRoute || isCollectionRoute) {
+    content = null;
   } else if (pathname === '/collection' || pathname === '/collection/') {
     content = <CollectionShowcasePage />;
-  } else if (pathname.startsWith('/collections/')) {
-    const slug = pathname.replace('/collections/', '').split('/')[0] || 'all';
-    content = <CollectionPage slug={slug} />;
-  } else if (pathname === '/search') {
-    content = <CollectionPage slug="all" isSearch />;
-  } else if (pathname.startsWith('/products/')) {
+  } else if (isProductRoute) {
     const slug = pathname.replace('/products/', '').split('/')[0];
     content = <ProductPage slug={slug} />;
   } else if (pathname === '/cart') {
@@ -147,7 +168,19 @@ function StoreRouter() {
       )}
       <StoreHeader />
       <main className="relative z-10 flex-1">
-        <Suspense fallback={<RouteFallback />}>{content}</Suspense>
+        {hasVisitedHome && (
+          <div style={{ display: isHomeRoute ? 'block' : 'none' }} aria-hidden={!isHomeRoute}>
+            <HomePage />
+          </div>
+        )}
+        {cachedCollection && (
+          <div style={{ display: isCollectionRoute ? 'block' : 'none' }} aria-hidden={!isCollectionRoute}>
+            <Suspense fallback={<RouteFallback />}>
+              <CollectionPage slug={cachedCollection.slug} isSearch={cachedCollection.isSearch} isActive={isCollectionRoute} />
+            </Suspense>
+          </div>
+        )}
+        {content && <Suspense fallback={<RouteFallback />}>{content}</Suspense>}
       </main>
       <div className="relative z-10">
         <StoreFooter />

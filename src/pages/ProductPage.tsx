@@ -37,6 +37,7 @@ const COLOR_MAP: Record<string, string> = {
 export function ProductPage({ slug }: { slug: string }) {
   const {
     navigate,
+    goBack,
     addToCart,
     setAppliedDiscountCode,
     wishlistIds,
@@ -210,7 +211,7 @@ export function ProductPage({ slug }: { slug: string }) {
       <div className="mx-auto max-w-xl px-4 py-24 text-center space-y-4">
         <h1 className="text-3xl font-semibold text-[#1F2937]">Piece Not Found</h1>
         <p className="text-sm text-[#6B7280]">This garment may have been archived or moved.</p>
-        <Button onClick={() => navigate('/collections/all')}>Return to Catalog</Button>
+        <Button onClick={() => goBack('/collections/all')}>Return to Catalog</Button>
       </div>
     );
   }
@@ -289,11 +290,11 @@ export function ProductPage({ slug }: { slug: string }) {
     <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 py-8 pb-28 space-y-14 lg:space-y-[80px]">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-2 text-xs text-[#6B7280]" aria-label="Breadcrumb">
-        <button type="button" onClick={() => navigate('/')} className="hover:text-[#1F2937] cursor-pointer">
+        <button type="button" onClick={() => goBack('/')} className="hover:text-[#1F2937] cursor-pointer">
           Home
         </button>
         <span>/</span>
-        <button type="button" onClick={() => navigate('/collections/all')} className="hover:text-[#1F2937] cursor-pointer">
+        <button type="button" onClick={() => goBack('/collections/all')} className="hover:text-[#1F2937] cursor-pointer">
           {product.product_type}
         </button>
         <span>/</span>

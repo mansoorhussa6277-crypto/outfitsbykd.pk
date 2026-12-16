@@ -5,13 +5,13 @@ import { safeJsonParse } from './http';
 const SIDE_MAP_OBJECT = 'showcase-meta/side-images.json';
 
 export const STARTER_SHOWCASE_SIDE_BY_KEY: Record<string, string> = {
-  'kd-charcoal-sherwani-01': '/src/assets/images/cutout_charcoal_side.png',
-  'kd-espresso-waistcoat-02': '/src/assets/images/cutout_espresso_side.png',
-  'kd-olive-egyptian-05': '/src/assets/images/cutout_olive_side.png',
-  'kd-champagne-silk-04': '/src/assets/images/cutout_champagne_side.png',
-  'kd-ivory-linen-03': '/src/assets/images/cutout_ivory_side.png',
-  'kd-slate-indigo-07': '/src/assets/images/cutout_slate_side.png',
-  'kd-sandstone-kaftan-06': '/src/assets/images/cutout_espresso_side.png',
+  'kd-charcoal-sherwani-01': '/src/assets/images/cutout_charcoal_side.webp',
+  'kd-espresso-waistcoat-02': '/src/assets/images/cutout_espresso_side.webp',
+  'kd-olive-egyptian-05': '/src/assets/images/cutout_olive_side.webp',
+  'kd-champagne-silk-04': '/src/assets/images/cutout_champagne_side.webp',
+  'kd-ivory-linen-03': '/src/assets/images/cutout_ivory_side.webp',
+  'kd-slate-indigo-07': '/src/assets/images/cutout_slate_side.webp',
+  'kd-sandstone-kaftan-06': '/src/assets/images/cutout_espresso_side.webp',
 };
 
 export async function loadShowcaseSideMap(env: Env): Promise<Record<string, string>> {

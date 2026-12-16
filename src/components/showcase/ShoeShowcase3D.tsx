@@ -154,20 +154,36 @@ export function ShoeShowcase3D({
     };
   }, []);
 
-  // Preload shoe cutouts softly (skip on Save-Data)
+  // Preload remaining shoe cutouts softly after idle (skip on Save-Data)
   useEffect(() => {
     if (typeof window === 'undefined' || shoes.length === 0) return;
     if ((navigator as any)?.connection?.saveData) return;
+    let cancelled = false;
     const imgs: HTMLImageElement[] = [];
-    shoes.forEach((s) => {
-      if (!s.image) return;
-      const img = new Image();
-      img.decoding = 'async';
-      img.referrerPolicy = 'no-referrer';
-      img.src = s.image;
-      imgs.push(img);
-    });
+    const run = () => {
+      if (cancelled) return;
+      shoes.forEach((s, idx) => {
+        if (idx === 0 || idx === 1 || idx === shoes.length - 1 || !s.image) return;
+        const img = new Image();
+        img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
+        img.src = s.image;
+        imgs.push(img);
+      });
+    };
+    const w = window as any;
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(run, { timeout: 2000 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+        imgs.length = 0;
+      };
+    }
+    const timer = window.setTimeout(run, 300);
     return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
       imgs.length = 0;
     };
   }, [shoes]);
@@ -618,6 +634,8 @@ export function ShoeShowcase3D({
                     <img
                       src={shoe.image}
                       alt={shoe.name}
+                      width={shoeW}
+                      height={shoeH}
                       draggable={false}
                       loading={isNearby ? 'eager' : 'lazy'}
                       decoding="async"

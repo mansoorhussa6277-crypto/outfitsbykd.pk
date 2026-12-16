@@ -22,7 +22,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     color-scheme: light;
     background-color: var(--bg);
     color: var(--text);

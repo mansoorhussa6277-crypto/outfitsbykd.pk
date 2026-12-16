@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, MessageCircle, RotateCcw, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
@@ -6,8 +6,6 @@ import { normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDef
 import { getReturnDays } from '../utils/returnPolicy';
 import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs } from '../components/ui/DesignSystem';
-import { CollectionShowcase } from '../components/storefront/CollectionShowcase';
-import { ShoeShowcase3D } from '../components/showcase/ShoeShowcase3D';
 import {
   SEED_BLOG_POSTS,
   SEED_REVIEWS,
@@ -16,6 +14,87 @@ import {
   getSeedNewArrivals,
 } from '../data/seedCatalog';
 import type { BlogPost, HeroSlide, HomepageSection, Product, Review } from '../types/store';
+
+const CollectionShowcase = lazy(() =>
+  import('../components/storefront/CollectionShowcase').then((m) => ({ default: m.CollectionShowcase }))
+);
+const ShoeShowcase3D = lazy(() =>
+  import('../components/showcase/ShoeShowcase3D').then((m) => ({ default: m.ShoeShowcase3D }))
+);
+
+function ShowcaseSkeleton({ heightClass, label }: { heightClass: string; label: string }) {
+  return (
+    <section
+      aria-label={`Loading ${label}`}
+      className={`relative w-full overflow-hidden bg-[#141318] ${heightClass} flex flex-col items-center justify-center gap-6 px-4`}
+    >
+      <div className="flex flex-col items-center gap-2.5 animate-pulse">
+        <div className="h-3 w-28 rounded bg-white/10" />
+        <div className="h-7 w-56 rounded bg-white/10" />
+      </div>
+      <div className="flex items-end justify-center gap-5 sm:gap-8 w-full max-w-[1100px] animate-pulse">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            className={`${i === 0 || i === 4 ? 'hidden sm:block h-44 w-28 opacity-40' : i === 2 ? 'h-56 w-40 opacity-75' : 'h-48 w-32 opacity-55'} rounded-xl bg-white/[0.06]`}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const seenShowcases = new Set<string>();
+
+function LazyShowcaseMount({
+  heightClass,
+  label,
+  children,
+}: {
+  heightClass: string;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [shouldMount, setShouldMount] = useState(() => seenShowcases.has(label));
+
+  useEffect(() => {
+    if (shouldMount) {
+      seenShowcases.add(label);
+      return;
+    }
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      seenShowcases.add(label);
+      setShouldMount(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          seenShowcases.add(label);
+          setShouldMount(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shouldMount, label]);
+
+  return (
+    <div ref={ref}>
+      {shouldMount ? (
+        <Suspense fallback={<ShowcaseSkeleton heightClass={heightClass} label={label} />}>
+          {children}
+        </Suspense>
+      ) : (
+        <ShowcaseSkeleton heightClass={heightClass} label={label} />
+      )}
+    </div>
+  );
+}
 
 function RevealSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <div className={className}>{children}</div>;
@@ -287,20 +366,34 @@ type HomeDataPayload = {
   blogPosts: BlogPost[];
 };
 
+const HOME_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedHomePayload: { data: HomeDataPayload; fetchedAt: number } | null = null;
+
 export function HomePage() {
   const { homepageSections, loadingBootstrap, collections, settings, navigate, showToast } = useStore();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<HomeDataPayload>({
-    featuredProducts: [],
-    newArrivals: [],
-    bestSellers: [],
-    reviews: [],
-    blogPosts: [],
-  });
+  const [loading, setLoading] = useState<boolean>(
+    () => !(cachedHomePayload && Date.now() - cachedHomePayload.fetchedAt < HOME_CACHE_TTL_MS)
+  );
+  const [data, setData] = useState<HomeDataPayload>(() =>
+    cachedHomePayload
+      ? cachedHomePayload.data
+      : {
+          featuredProducts: [],
+          newArrivals: [],
+          bestSellers: [],
+          reviews: [],
+          blogPosts: [],
+        }
+  );
   const [catalogTab, setCatalogTab] = useState<'new' | 'best'>('new');
   const [newsletterEmail, setNewsletterEmail] = useState('');
 
   useEffect(() => {
+    if (cachedHomePayload && Date.now() - cachedHomePayload.fetchedAt < HOME_CACHE_TTL_MS) {
+      setData(cachedHomePayload.data);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -319,31 +412,37 @@ export function HomePage() {
           const best = Array.isArray(res.bestSellers) ? res.bestSellers : [];
           const reviews = Array.isArray(res.reviews) ? res.reviews : [];
           const blogs = Array.isArray(res.blogPosts) ? res.blogPosts : [];
-          setData({
+          const nextData: HomeDataPayload = {
             featuredProducts: featured.length > 0 ? featured : getSeedFeaturedProducts(),
             newArrivals: arrivals.length > 0 ? arrivals : getSeedNewArrivals(),
             bestSellers: best.length > 0 ? best : getSeedBestSellers(),
             reviews: reviews.length > 0 ? reviews : SEED_REVIEWS,
             blogPosts: blogs.length > 0 ? blogs : SEED_BLOG_POSTS,
-          });
+          };
+          cachedHomePayload = { data: nextData, fetchedAt: Date.now() };
+          setData(nextData);
         } else if (!cancelled) {
-          setData({
+          const fallbackData: HomeDataPayload = {
             featuredProducts: getSeedFeaturedProducts(),
             newArrivals: getSeedNewArrivals(),
             bestSellers: getSeedBestSellers(),
             reviews: SEED_REVIEWS,
             blogPosts: SEED_BLOG_POSTS,
-          });
+          };
+          cachedHomePayload = { data: fallbackData, fetchedAt: Date.now() };
+          setData(fallbackData);
         }
       } catch {
         if (!cancelled) {
-          setData({
+          const fallbackData: HomeDataPayload = {
             featuredProducts: getSeedFeaturedProducts(),
             newArrivals: getSeedNewArrivals(),
             bestSellers: getSeedBestSellers(),
             reviews: SEED_REVIEWS,
             blogPosts: SEED_BLOG_POSTS,
-          });
+          };
+          cachedHomePayload = { data: fallbackData, fetchedAt: Date.now() };
+          setData(fallbackData);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -456,8 +555,12 @@ export function HomePage() {
                     </a>
                   </div>
                 </div>
-                <CollectionShowcase embedded />
-                <ShoeShowcase3D />
+                <LazyShowcaseMount heightClass="min-h-[540px] sm:min-h-[600px]" label="Collection Showcase">
+                  <CollectionShowcase embedded />
+                </LazyShowcaseMount>
+                <LazyShowcaseMount heightClass="min-h-[500px] sm:min-h-[560px]" label="Footwear Showcase">
+                  <ShoeShowcase3D />
+                </LazyShowcaseMount>
               </React.Fragment>
             );
 

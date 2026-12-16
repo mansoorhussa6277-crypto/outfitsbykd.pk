@@ -25,7 +25,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
     const [showcaseRes, sideMap] = await Promise.all([
       db
         .from('showcase_items')
-        .select('*, products(status, deleted_at)')
+        .select('id, key, title, front_image, back_image, side_image, price, sale_price, fabric, sizes, description, is_center, product_id, sort_order, is_active, products(status, deleted_at)')
         .eq('is_active', 1)
         .order('sort_order', { ascending: true })
         .order('id', { ascending: true }),
@@ -39,10 +39,10 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
         if (!r.product_id) return true;
         return r.products && r.products.status === 'active' && !r.products.deleted_at;
       })
-      .slice(0, 15);
+      .slice(0, 7);
 
     if (activeRows.length === 0) {
-      return json(buildSeedShowcase(), 200, {}, ctx.request);
+      return json(buildSeedShowcase(), 200, { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }, ctx.request);
     }
 
     const dresses = activeRows.map((r: any) => ({
@@ -70,10 +70,10 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
         defaultCenterIndex: centerIdx >= 0 ? centerIdx : Math.min(3, Math.max(0, dresses.length - 1)),
       },
       200,
-      {},
+      { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' },
       ctx.request
     );
   } catch {
-    return json(buildSeedShowcase(), 200, {}, ctx.request);
+    return json(buildSeedShowcase(), 200, { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }, ctx.request);
   }
 });

@@ -34,9 +34,6 @@
               bootstrap: fetch('/api/bootstrap', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
               home: (p === '/' || p === '' || p === '/index.html')
                 ? fetch('/api/home', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-                : null,
-              showcase: (p === '/' || p === '' || p === '/index.html')
-                ? fetch('/api/showcase', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
                 : null
             };
           }

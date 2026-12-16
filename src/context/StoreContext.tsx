@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { apiFetch, setCustomerMemoryToken } from '../utils/api';
 import { trackAnalyticsEvent, TRANSLATIONS } from '../utils/format';
 import {
@@ -31,6 +31,7 @@ export interface ToastItem {
 interface StoreContextValue {
   routePath: string;
   navigate: (to: string) => void;
+  goBack: (fallback?: string) => void;
   loadingBootstrap: boolean;
   refreshBootstrap: () => Promise<void>;
   settings: SiteSettings | null;
@@ -75,14 +76,96 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
+const SCROLL_STORAGE_KEY = 'obkd_scroll_positions_v1';
+const SCROLL_KEY_FIELD = '__obkdScrollKey';
+const MAX_SCROLL_ENTRIES = 80;
+const memoryScrollMap = new Map<string, number>();
+
+function generateHistoryKey(): string {
+  return `k_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function readScrollMap(): Record<string, number> {
+  try {
+    const raw = window.sessionStorage.getItem(SCROLL_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeScrollEntry(key: string, y: number): void {
+  if (!key) return;
+  const clamped = Math.max(0, Math.round(y));
+  memoryScrollMap.set(key, clamped);
+  try {
+    const map = readScrollMap();
+    map[key] = clamped;
+    const keys = Object.keys(map);
+    if (keys.length > MAX_SCROLL_ENTRIES) {
+      for (const oldKey of keys.slice(0, keys.length - MAX_SCROLL_ENTRIES)) {
+        delete map[oldKey];
+        memoryScrollMap.delete(oldKey);
+      }
+    }
+    window.sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function readScrollEntry(key: string | null | undefined): number | null {
+  if (!key) return null;
+  if (memoryScrollMap.has(key)) {
+    return memoryScrollMap.get(key)!;
+  }
+  const map = readScrollMap();
+  const val = map[key];
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    const clamped = Math.max(0, val);
+    memoryScrollMap.set(key, clamped);
+    return clamped;
+  }
+  return null;
+}
+
+function getOrEnsureHistoryKey(): string {
+  const existing = window.history.state && typeof window.history.state === 'object'
+    ? (window.history.state as Record<string, unknown>)[SCROLL_KEY_FIELD]
+    : undefined;
+  if (typeof existing === 'string' && existing) {
+    return existing;
+  }
+  const key = generateHistoryKey();
+  const nextState = {
+    ...(window.history.state && typeof window.history.state === 'object' ? window.history.state : {}),
+    [SCROLL_KEY_FIELD]: key,
+  };
+  window.history.replaceState(nextState, '', window.location.pathname + window.location.search);
+  return key;
+}
+
+type PendingScrollAction = { type: 'top' } | { type: 'restore'; y: number } | null;
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [routePath, setRoutePath] = useState<string>(() => {
     const pathname = window.location.pathname || '/';
-    if (window.location.hash) {
-      window.history.replaceState({}, '', pathname + window.location.search);
+    const existingState =
+      window.history.state && typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : {};
+    const key = typeof existingState[SCROLL_KEY_FIELD] === 'string' && existingState[SCROLL_KEY_FIELD]
+      ? (existingState[SCROLL_KEY_FIELD] as string)
+      : generateHistoryKey();
+    if (window.location.hash || !existingState[SCROLL_KEY_FIELD]) {
+      window.history.replaceState({ ...existingState, [SCROLL_KEY_FIELD]: key }, '', pathname + window.location.search);
     }
     return pathname + window.location.search;
   });
+  const historyKeyRef = useRef<string>(getOrEnsureHistoryKey());
+  const pendingScrollRef = useRef<PendingScrollAction>(null);
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [menus, setMenus] = useState<{ header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] }>({
@@ -131,26 +214,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback((key: string) => TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en[key] || key, [lang]);
 
-  const scrollToTopInstant = useCallback(() => {
+  const scrollToInstant = useCallback((y: number) => {
+    const clamped = Math.max(0, Math.round(y));
     try {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      window.scrollTo({ top: clamped, left: 0, behavior: 'instant' as ScrollBehavior });
     } catch {
-      window.scrollTo(0, 0);
+      window.scrollTo(0, clamped);
     }
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
+    document.documentElement.scrollTop = clamped;
+    document.body.scrollTop = clamped;
   }, []);
 
+  // Apply scroll synchronously BEFORE the browser paints on every route change
+  useLayoutEffect(() => {
+    const action = pendingScrollRef.current;
+    if (!action) return;
+    pendingScrollRef.current = null;
+    if (action.type === 'top') {
+      scrollToInstant(0);
+    } else if (action.type === 'restore') {
+      scrollToInstant(action.y);
+    }
+  }, [routePath, scrollToInstant]);
+
+  // Set manual scroll restoration once and persist current scroll on pagehide (backup for refresh/tab switch)
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
-    scrollToTopInstant();
-  }, [scrollToTopInstant]);
-
-  useEffect(() => {
-    scrollToTopInstant();
-  }, [routePath, scrollToTopInstant]);
+    const onPageHide = () => {
+      writeScrollEntry(historyKeyRef.current, window.scrollY);
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, []);
 
   const navigate = useCallback(
     (to: string) => {
@@ -158,21 +257,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
         return;
       }
-      window.history.pushState({}, '', to);
+      // Save exact position synchronously right before leaving this page
+      writeScrollEntry(historyKeyRef.current, window.scrollY);
+      const nextKey = generateHistoryKey();
+      historyKeyRef.current = nextKey;
+      window.history.pushState({ [SCROLL_KEY_FIELD]: nextKey }, '', to);
+      pendingScrollRef.current = { type: 'top' };
       setRoutePath(to);
-      scrollToTopInstant();
     },
-    [scrollToTopInstant]
+    []
+  );
+
+  const goBack = useCallback(
+    (fallback = '/') => {
+      if (window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      navigate(fallback);
+    },
+    [navigate]
   );
 
   useEffect(() => {
-    const onPop = () => {
+    const onPop = (event: PopStateEvent) => {
+      const stateKey =
+        event.state && typeof event.state === 'object'
+          ? (event.state as Record<string, unknown>)[SCROLL_KEY_FIELD]
+          : undefined;
+      const targetKey = typeof stateKey === 'string' && stateKey ? stateKey : getOrEnsureHistoryKey();
+      historyKeyRef.current = targetKey;
+      const savedY = readScrollEntry(targetKey);
+      pendingScrollRef.current = savedY !== null ? { type: 'restore', y: savedY } : null;
       setRoutePath(window.location.pathname + window.location.search);
-      scrollToTopInstant();
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [scrollToTopInstant]);
+  }, []);
 
   const syncCartToServer = useCallback(
     (patch: {
@@ -467,6 +588,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         routePath,
         navigate,
+        goBack,
         loadingBootstrap,
         refreshBootstrap,
         settings,

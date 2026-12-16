@@ -6,20 +6,43 @@ import { formatMoney } from '../utils/format';
 import { Button, Drawer, ProductCard, ProductCardSkeleton, ProductImage, Skeleton } from '../components/ui/DesignSystem';
 import type { Collection, Product } from '../types/store';
 
-export function CollectionPage({ slug, isSearch = false }: { slug: string; isSearch?: boolean }) {
-  const { navigate, routePath, currency } = useStore();
-  const [loading, setLoading] = useState(true);
-  const [collection, setCollection] = useState<Collection | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [facets, setFacets] = useState<{
+interface CachedCollectionEntry {
+  collection: Collection | null;
+  products: Product[];
+  totalCount: number;
+  totalPages: number;
+  facets: {
     sizes: Record<string, number>;
     colors: Record<string, number>;
     vendors: Record<string, number>;
     tags: Record<string, number>;
     priceRange: { min: number; max: number };
-  }>({ sizes: {}, colors: {}, vendors: {}, tags: {}, priceRange: { min: 0, max: 20000 } });
+  };
+  fetchedAt: number;
+}
+
+const COLLECTION_CACHE_TTL_MS = 5 * 60 * 1000;
+const collectionCache = new Map<string, CachedCollectionEntry>();
+
+export function CollectionPage({ slug, isSearch = false, isActive = true }: { slug: string; isSearch?: boolean; isActive?: boolean }) {
+  const { navigate, routePath, currency } = useStore();
+  const [activeQuery, setActiveQuery] = useState<string>(() => (routePath.includes('?') ? routePath.split('?')[1] : ''));
+  useEffect(() => {
+    if (!isActive) return;
+    setActiveQuery(routePath.includes('?') ? routePath.split('?')[1] : '');
+  }, [isActive, routePath]);
+  const cacheKey = `${isSearch ? 'search' : 'col'}:${slug}:${activeQuery}`;
+  const cachedInitial = collectionCache.get(cacheKey);
+  const isInitialFresh = Boolean(cachedInitial && Date.now() - cachedInitial.fetchedAt < COLLECTION_CACHE_TTL_MS);
+
+  const [loading, setLoading] = useState(!isInitialFresh);
+  const [collection, setCollection] = useState<Collection | null>(() => cachedInitial?.collection ?? null);
+  const [products, setProducts] = useState<Product[]>(() => cachedInitial?.products ?? []);
+  const [totalCount, setTotalCount] = useState(() => cachedInitial?.totalCount ?? 0);
+  const [totalPages, setTotalPages] = useState(() => cachedInitial?.totalPages ?? 1);
+  const [facets, setFacets] = useState<CachedCollectionEntry['facets']>(
+    () => cachedInitial?.facets ?? { sizes: {}, colors: {}, vendors: {}, tags: {}, priceRange: { min: 0, max: 20000 } }
+  );
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
@@ -52,6 +75,18 @@ export function CollectionPage({ slug, isSearch = false }: { slug: string; isSea
   const ITEMS_PER_PAGE = 12;
 
   useEffect(() => {
+    if (!isActive) return;
+    const hit = collectionCache.get(cacheKey);
+    if (hit && Date.now() - hit.fetchedAt < COLLECTION_CACHE_TTL_MS) {
+      setCollection(hit.collection);
+      setProducts(hit.products);
+      setTotalCount(hit.totalCount);
+      setTotalPages(hit.totalPages);
+      setFacets(hit.facets);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     if (isSearch) {
       apiFetch<{ products?: Product[] }>(`/api/search?q=${encodeURIComponent(q)}`)
@@ -65,7 +100,7 @@ export function CollectionPage({ slug, isSearch = false }: { slug: string; isSea
           if (sort === 'price_desc') list.sort((a, b) => (b.variants?.[0]?.price || 0) - (a.variants?.[0]?.price || 0));
           const computedPages = Math.max(1, Math.ceil(list.length / ITEMS_PER_PAGE));
           const safePage = Math.min(Math.max(1, page), computedPages);
-          setCollection({
+          const colObj: Collection = {
             id: 0,
             title: q ? `Search Results for "${q}"` : 'Search Catalog',
             slug: 'search',
@@ -74,10 +109,21 @@ export function CollectionPage({ slug, isSearch = false }: { slug: string; isSea
             type: 'automatic',
             rules: [],
             sort_order: 0,
+          };
+          const paged = list.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE);
+          const emptyFacets = { sizes: {}, colors: {}, vendors: {}, tags: {}, priceRange: { min: 0, max: 20000 } };
+          collectionCache.set(cacheKey, {
+            collection: colObj,
+            products: paged,
+            totalCount: list.length,
+            totalPages: computedPages,
+            facets: emptyFacets,
+            fetchedAt: Date.now(),
           });
+          setCollection(colObj);
           setTotalCount(list.length);
           setTotalPages(computedPages);
-          setProducts(list.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE));
+          setProducts(paged);
         })
         .catch(() => {
           setProducts([]);
@@ -94,17 +140,30 @@ export function CollectionPage({ slug, isSearch = false }: { slug: string; isSea
     }
     apiFetch<any>(`/api/collections/${slug}?${reqParams.toString()}`)
       .then((res) => {
-        setCollection(res?.collection ?? null);
-        setProducts(Array.isArray(res?.products) ? res.products : []);
-        setTotalCount(Number(res?.totalCount ?? 0));
-        setTotalPages(Math.max(1, Number(res?.totalPages ?? 1)));
-        setFacets({
+        const nextCol = res?.collection ?? null;
+        const nextProducts = Array.isArray(res?.products) ? res.products : [];
+        const nextTotal = Number(res?.totalCount ?? 0);
+        const nextPages = Math.max(1, Number(res?.totalPages ?? 1));
+        const nextFacets = {
           sizes: res?.facets?.sizes || {},
           colors: res?.facets?.colors || {},
           vendors: res?.facets?.vendors || {},
           tags: res?.facets?.tags || {},
           priceRange: res?.facets?.priceRange || { min: 0, max: 20000 },
+        };
+        collectionCache.set(cacheKey, {
+          collection: nextCol,
+          products: nextProducts,
+          totalCount: nextTotal,
+          totalPages: nextPages,
+          facets: nextFacets,
+          fetchedAt: Date.now(),
         });
+        setCollection(nextCol);
+        setProducts(nextProducts);
+        setTotalCount(nextTotal);
+        setTotalPages(nextPages);
+        setFacets(nextFacets);
       })
       .catch(() => {
         setCollection(null);
@@ -114,7 +173,7 @@ export function CollectionPage({ slug, isSearch = false }: { slug: string; isSea
         setFacets({ sizes: {}, colors: {}, vendors: {}, tags: {}, priceRange: { min: 0, max: 20000 } });
       })
       .finally(() => setLoading(false));
-  }, [slug, routePath, isSearch, q, size, color, inStock, priceMax, sort, page]);
+  }, [isActive, slug, activeQuery, cacheKey, isSearch, q, size, color, inStock, priceMax, sort, page]);
 
   const FilterPanel = () => (
     <div className="space-y-6 text-sm text-[#1F2937] rounded-xl border border-[#E8E8E8] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
