@@ -5,6 +5,28 @@ import { useStore } from '../../context/StoreContext';
 import { formatMoney } from '../../utils/format';
 import { optimizeImageUrl } from '../../utils/imageOptimize';
 
+const SHOE_CLEAN_SHADOW =
+  'drop-shadow(6px 12px 16px rgba(0, 0, 0, 0.14)) drop-shadow(2px 4px 8px rgba(0, 0, 0, 0.08))';
+
+export function resolveCleanProductImageUrl(src?: string | null): string {
+  const raw = String(src || '').trim();
+  if (!raw) return '';
+  // Automatically swap legacy black-background shoe photos to clean transparent studio cutouts
+  const blackShoeMatch = raw.match(/\/src\/assets\/images\/(shoe_[a-z_]+)_\d+\.(?:webp|jpg|jpeg|png)/i);
+  if (blackShoeMatch) {
+    return `/src/assets/images/${blackShoeMatch[1]}_cutout.webp?v=2`;
+  }
+  return raw;
+}
+
+export function isFootwearImageUrl(src?: string | null): boolean {
+  return /\/shoe_[a-z_]+/i.test(String(src || ''));
+}
+
+export function isWhiteStudioGarmentImageUrl(src?: string | null): boolean {
+  return /\/(?:garment_|showcase_)[a-z0-9_]+/i.test(String(src || ''));
+}
+
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
@@ -277,7 +299,11 @@ export function ProductImage({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const failed = Boolean(src && failedSrc === src);
 
-  const resolvedSrc = optimizeImageUrl(src, width || 800);
+  const cleanedSrc = resolveCleanProductImageUrl(src);
+  const resolvedSrc = optimizeImageUrl(cleanedSrc, width || 800);
+  const isShoe = isFootwearImageUrl(cleanedSrc);
+  const isWhiteStudio = !isShoe && isWhiteStudioGarmentImageUrl(cleanedSrc);
+  const effectiveFit = isShoe ? 'contain' : fit;
 
   if (resolvedSrc && resolvedSrc.startsWith('svg:')) {
     const kind = resolvedSrc.replace('svg:', '').toLowerCase();
@@ -314,7 +340,7 @@ export function ProductImage({
   }
 
   return (
-    <div className={`relative overflow-hidden bg-[#F3F4F6] ${className}`}>
+    <div className={`relative isolate overflow-hidden ${isShoe ? 'flex items-center justify-center ' : ''}bg-[#EFEFF2] ${className}`}>
       <img
         src={resolvedSrc}
         alt={alt}
@@ -325,15 +351,21 @@ export function ProductImage({
         fetchPriority={eager ? 'high' : 'auto'}
         referrerPolicy="no-referrer"
         onError={() => setFailedSrc(src || null)}
-        style={fit === 'cover' ? { objectPosition } : undefined}
-        className={`h-full w-full ${fit === 'contain' ? 'object-contain p-2' : 'object-cover'} ${imgClassName}`}
+        style={
+          effectiveFit === 'cover'
+            ? { objectPosition }
+            : isShoe
+            ? { filter: SHOE_CLEAN_SHADOW }
+            : undefined
+        }
+        className={`h-full w-full ${effectiveFit === 'contain' ? (isShoe ? 'object-contain object-center p-[14%]' : 'object-contain p-2') : 'object-cover'} ${isWhiteStudio ? 'mix-blend-multiply' : ''} ${imgClassName}`}
       />
     </div>
   );
 }
 
 export const ProductCard = React.memo(function ProductCard({ product }: { product: Product }) {
-  const { navigate, currency, wishlistIds, toggleWishlist, addToCart, settings } = useStore();
+  const { currency, wishlistIds, toggleWishlist, setQuickViewProduct, settings } = useStore();
   const [hovered, setHovered] = useState(false);
 
   const primaryVariant = product.variants.find((v) => v.stock_quantity > 0) || product.variants[0];
@@ -346,12 +378,14 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
   const primaryObj = product.images[0];
   const secondaryObj = product.images[1];
   const activeImgObj = hovered && secondaryObj ? secondaryObj : primaryObj;
-  const activeUrl = activeImgObj?.url;
-  const cardFit = product.image_fit === 'contain' ? 'contain' : 'cover';
+  const activeUrl = resolveCleanProductImageUrl(activeImgObj?.url);
+  const isFootwear =
+    product.product_type?.toLowerCase() === 'footwear' || isFootwearImageUrl(activeUrl);
+  const cardFit = product.image_fit === 'contain' || isFootwear ? 'contain' : 'cover';
   const objectPosition = `${activeImgObj?.focal_x ?? 50}% ${activeImgObj?.focal_y ?? 0}%`;
 
   const statusTag = !inStock ? 'SOLD OUT' : discountPct > 0 ? 'SALE' : product.is_new ? 'NEW' : null;
-  const whatsappNumber = settings?.whatsapp_number || '923709317114';
+  const whatsappNumber = (settings?.whatsapp_number || '923709317114').replace(/[^0-9]/g, '') || '923709317114';
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     `Assalam-o-Alaikum, I want to order ${product.title} - ${formatMoney(price, 'PKR')}.`
   )}`;
@@ -362,10 +396,10 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-[#F7F7F8]">
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-[#EFEFF2]">
         <button
           type="button"
-          onClick={() => navigate(`/products/${product.slug}`)}
+          onClick={() => setQuickViewProduct(product)}
           className="block h-full w-full text-left cursor-pointer"
           aria-label={`View ${product.title}`}
         >
@@ -404,26 +438,16 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
           <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#1F2937] text-[#1F2937]' : ''}`} strokeWidth={1.75} />
         </button>
 
-        {/* Slide-up Quick Add & WhatsApp Order strip on desktop hover */}
+        {/* Slide-up Order Now (opens showcase-style detail drawer) & WhatsApp strip on desktop hover */}
         <div className="hidden md:grid grid-cols-2 absolute inset-x-0 bottom-0 z-10 translate-y-full group-hover:translate-y-0 transition-transform duration-200 ease-out border-t border-[#E8E8E8] bg-white/95 backdrop-blur-xs">
-          {primaryVariant && inStock ? (
-            <button
-              type="button"
-              onClick={() => addToCart(product, primaryVariant, 1, true)}
-              className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[#1F2937] hover:bg-[#1F2937] hover:text-white border-r border-[#E8E8E8] transition-colors cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Quick Add</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => navigate(`/products/${product.slug}`)}
-              className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[#6B7280] hover:text-[#1F2937] border-r border-[#E8E8E8] transition-colors cursor-pointer"
-            >
-              <span>View Piece</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setQuickViewProduct(product)}
+            className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[#1F2937] hover:bg-[#1F2937] hover:text-white border-r border-[#E8E8E8] transition-colors cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>{inStock ? 'Order Now' : 'View Details'}</span>
+          </button>
           <a
             href={whatsappUrl}
             target="_blank"
@@ -439,7 +463,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
       <div className="mt-2.5 px-1 pb-0.5 flex flex-col gap-1">
         <button
           type="button"
-          onClick={() => navigate(`/products/${product.slug}`)}
+          onClick={() => setQuickViewProduct(product)}
           className="text-left text-xs font-medium text-[#1F2937] hover:text-[#4B5563] transition-colors line-clamp-1 cursor-pointer"
         >
           {product.title}

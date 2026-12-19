@@ -325,17 +325,18 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] py-8 space-y-8">
+    <div className="w-full bg-[#F4F5F7] min-h-[70vh]">
+      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] py-8 space-y-8">
       {/* Collection Banner */}
       {loading && !collection ? (
-        <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] p-6 sm:p-10 space-y-3">
+        <div className="rounded-2xl border border-[#E2E4E8] bg-[#EFEFF2] p-6 sm:p-10 space-y-3">
           <Skeleton className="h-3 w-28" />
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-4 w-full max-w-xl" />
         </div>
       ) : (
         collection && (
-          <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] overflow-hidden grid grid-cols-1 md:grid-cols-12">
+          <div className="rounded-2xl border border-[#E2E4E8] bg-[#EFEFF2] overflow-hidden grid grid-cols-1 md:grid-cols-12">
             <div className="md:col-span-8 p-6 sm:p-10 flex flex-col justify-center space-y-2">
               <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
                 {collection.type === 'automatic' ? 'Curated Edit' : 'Atelier Collection'}
@@ -344,8 +345,13 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
               <p className="text-sm text-[#6B7280] max-w-2xl leading-relaxed">{collection.description}</p>
             </div>
             {collection.image && (
-              <div className="md:col-span-4 aspect-[4/3] md:aspect-auto">
-                <ProductImage src={collection.image} alt={collection.title} className="h-full w-full" />
+              <div className="md:col-span-4 aspect-[4/3] md:aspect-auto bg-[#EFEFF2]">
+                <ProductImage
+                  src={collection.image}
+                  alt={collection.title}
+                  fit={collection.slug === 'footwear' ? 'contain' : 'cover'}
+                  className="h-full w-full"
+                />
               </div>
             )}
           </div>
@@ -455,6 +461,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
           </div>
         </div>
       </Drawer>
+      </div>
     </div>
   );
 }

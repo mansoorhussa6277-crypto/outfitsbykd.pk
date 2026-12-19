@@ -1035,6 +1035,28 @@ export function CollectionShowcase({
     [isScrollable, buyAnimPhase, total, stepX, setItemTurnTarget, wakeRaf]
   );
 
+  const goToDressIndex = useCallback(
+    (targetIdx: number) => {
+      if (!isScrollable || buyAnimPhase !== 'idle' || total === 0) return;
+      const sp = physRef.current;
+      const W = renderStateRef.current.stageWidth;
+      const baseTarget = sp.mode === 'target' ? sp.targetX : sp.x;
+      const currentStepIdx = Math.round((baseTarget + W / 2 - stepX / 2) / stepX);
+      const currentDressIdx = ((currentStepIdx % total) + total) % total;
+      let delta = targetIdx - currentDressIdx;
+      if (delta > total / 2) delta -= total;
+      if (delta < -total / 2) delta += total;
+      if (delta === 0) {
+        centerIdxRef.current = targetIdx;
+        setSelectedIndex(targetIdx);
+        return;
+      }
+      setHasInteracted(true);
+      slideByStep(delta);
+    },
+    [isScrollable, buyAnimPhase, total, stepX, slideByStep]
+  );
+
   // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1785,7 +1807,7 @@ export function CollectionShowcase({
       }}
     >
 
-      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-10 md:pt-12 pb-2 text-center">
+      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-8 md:pt-10 pb-2 text-center">
         <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
           Outfits By KD · Atelier Lineup
         </p>
@@ -1944,10 +1966,10 @@ export function CollectionShowcase({
         })}
       </div>
 
-      {/* Active Dress Price */}
+      {/* Active Dress Price + Dots (matches Footwear Showcase count indicator) */}
       {activeDress && (
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-3 sm:pt-4 pb-5 sm:pb-6 flex justify-center pointer-events-none select-none">
-          <div className="inline-flex items-baseline gap-2 tabular-nums">
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-3 sm:pt-4 pb-5 sm:pb-6 flex flex-col items-center gap-3.5 select-none">
+          <div className="inline-flex items-baseline gap-2 tabular-nums pointer-events-none">
             <span className="text-base sm:text-lg font-semibold text-[#1F2937]">
               {formatMoney(activeEffectivePrice, currency)}
             </span>
@@ -1957,6 +1979,24 @@ export function CollectionShowcase({
               </span>
             )}
           </div>
+
+          {total > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 max-w-full" data-no-drag="true">
+              {dresses.map((d, idx) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  aria-label={`View ${d.name}`}
+                  onClick={() => goToDressIndex(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                    idx === selectedIndex
+                      ? 'w-7 bg-[#1F2937]'
+                      : 'w-2 bg-[#D1D5DB] hover:bg-[#6B7280]'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
 

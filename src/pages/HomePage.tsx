@@ -5,7 +5,7 @@ import { apiFetch } from '../utils/api';
 import { normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
 import { getReturnDays } from '../utils/returnPolicy';
 import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
-import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs } from '../components/ui/DesignSystem';
+import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isFootwearImageUrl, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
 import { CollectionShowcase } from '../components/storefront/CollectionShowcase';
 import { ShoeShowcase3D } from '../components/showcase/ShoeShowcase3D';
 import {
@@ -454,7 +454,7 @@ export function HomePage() {
         switch (section.type) {
           case 'hero':
             return (
-              <React.Fragment key={section.id}>
+              <div key={section.id} className="w-full">
                 <HeroBannerSlider section={section} navigate={navigate} />
                 <div className="w-full border-b border-[#E8E8E8] bg-[#F7F7F8]">
                   <div className="mx-auto max-w-[1440px] px-2.5 sm:px-[24px] py-2.5 sm:py-3.5 flex flex-nowrap items-center justify-between sm:justify-center gap-1.5 sm:gap-8 md:gap-14">
@@ -486,94 +486,111 @@ export function HomePage() {
                   </div>
                 </div>
                 <CollectionShowcase embedded />
-                <ShoeShowcase3D />
-              </React.Fragment>
+                <div className="mt-2 md:mt-4">
+                  <ShoeShowcase3D />
+                </div>
+              </div>
             );
 
           case 'collections':
             return (
               <RevealSection key={section.id}>
-                {/* Intro Text Block Between Banner and Collections */}
-                <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] pt-[24px] pb-[24px] md:pt-[48px] md:pb-[32px] lg:pt-[64px] lg:pb-[40px] text-center">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
-                    Outfits By KD Atelier
-                  </p>
-                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#1F2937] mt-2.5 [text-wrap:balance]">
-                    {section.title || 'Tailored Silhouettes for Every Season'}
-                  </h2>
-                  <span className="block mx-auto my-3.5 h-[1px] w-[40px] bg-[#E5E7EB]" aria-hidden="true" />
-                  <p className="text-sm text-[#6B7280] max-w-xl mx-auto">
-                    Quality fabrics crafted for comfort, quiet refinement, and everyday wear.
-                  </p>
-                </div>
-
-                {/* Seamless 4-Column Collections Strip (Desktop & Tablet) / Mobile 2-Col */}
-                <section className="mx-auto max-w-[1440px] px-4 md:px-[24px]">
-                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-                    {collections
-                      .filter((c) => c.slug !== 'all' && c.slug !== 'new-arrivals')
-                      .slice(0, 4)
-                      .map((col) => (
-                        <button
-                          key={col.id}
-                          type="button"
-                          onClick={() => navigate(`/collections/${col.slug}`)}
-                          className="group flex flex-col overflow-hidden rounded-xl border border-[#E8E8E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#D1D5DB] hover:shadow-[0_6px_18px_rgba(0,0,0,0.05)] transition-all"
-                        >
-                          <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F7F7F8]">
-                            <ProductImage
-                              src={col.image}
-                              alt={col.title}
-                              objectPosition="50% 0%"
-                              eager
-                              className="h-full w-full"
-                              imgClassName="collection-desktop-tablet-img transition-transform duration-700 ease-out group-hover:scale-105"
-                            />
-                          </div>
-                          <div className="flex flex-1 flex-col justify-between gap-1.5 border-t border-[#E8E8E8] bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
-                            <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.08em] text-[#1F2937] leading-snug line-clamp-2 break-words">
-                              {col.title}
-                            </p>
-                            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#6B7280] group-hover:text-[#1F2937] transition-colors">
-                              Shop Now →
-                            </p>
-                          </div>
-                        </button>
-                      ))}
+                <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-14">
+                  {/* Intro Text Block Between Showcases and Collections */}
+                  <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] pb-[24px] md:pb-[32px] lg:pb-[40px] text-center">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
+                      Outfits By KD Atelier
+                    </p>
+                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#1F2937] mt-2.5 [text-wrap:balance]">
+                      {section.title || 'Tailored Silhouettes for Every Season'}
+                    </h2>
+                    <span className="block mx-auto my-3.5 h-[1px] w-[40px] bg-[#D1D5DB]" aria-hidden="true" />
+                    <p className="text-sm text-[#6B7280] max-w-xl mx-auto">
+                      Quality fabrics crafted for comfort, quiet refinement, and everyday wear.
+                    </p>
                   </div>
-                </section>
+
+                  {/* Seamless 4-Column Collections Strip (Desktop & Tablet) / Mobile 2-Col */}
+                  <section className="mx-auto max-w-[1440px] px-4 md:px-[24px]">
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+                      {collections
+                        .filter((c) => c.slug !== 'all' && c.slug !== 'new-arrivals')
+                        .slice(0, 4)
+                        .map((col) => {
+                          const isFootwearCol =
+                            col.slug === 'footwear' ||
+                            col.title?.toLowerCase().includes('footwear') ||
+                            isFootwearImageUrl(resolveCleanProductImageUrl(col.image));
+                          return (
+                            <button
+                              key={col.id}
+                              type="button"
+                              onClick={() => navigate(`/collections/${col.slug}`)}
+                              className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E4E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#C7CBD1] hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)] transition-all"
+                            >
+                              <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#EFEFF2]">
+                                <ProductImage
+                                  src={col.image}
+                                  alt={col.title}
+                                  fit={isFootwearCol ? 'contain' : 'cover'}
+                                  objectPosition={isFootwearCol ? '50% 50%' : '50% 0%'}
+                                  eager
+                                  className="h-full w-full"
+                                  imgClassName={
+                                    isFootwearCol
+                                      ? 'transition-transform duration-700 ease-out group-hover:scale-[1.04]'
+                                      : 'collection-desktop-tablet-img transition-transform duration-700 ease-out group-hover:scale-105'
+                                  }
+                                />
+                              </div>
+                              <div className="flex flex-1 flex-col justify-between gap-1.5 border-t border-[#E6E7EB] bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
+                                <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.08em] text-[#1F2937] leading-snug line-clamp-2 break-words">
+                                  {col.title}
+                                </p>
+                                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#6B7280] group-hover:text-[#1F2937] transition-colors">
+                                  Shop Now →
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </section>
+                </div>
               </RevealSection>
             );
 
           case 'featured_products':
             return (
               <RevealSection key={section.id}>
-                <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E8E8E8] pb-4">
-                    <div>
-                      <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                      <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-12">
+                  <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E4E8] pb-4">
+                      <div>
+                        <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
+                        <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/collections/all')}
+                        className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:text-[#4B5563] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                      >
+                        Shop All Pieces →
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/collections/all')}
-                      className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:text-[#4B5563] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
-                    >
-                      Shop All Pieces →
-                    </button>
-                  </div>
-                  {data.featuredProducts.length === 0 ? (
-                    <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-8 text-center text-sm text-[#6B7280]">
-                      New seasonal pieces are being added soon.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-[12px] md:gap-[20px]">
-                      {data.featuredProducts.slice(0, 4).map((product) => (
-                        <ProductCard key={product.id} product={product} />
-                      ))}
-                    </div>
-                  )}
-                </section>
+                    {data.featuredProducts.length === 0 ? (
+                      <div className="rounded-xl border border-[#E2E4E8] bg-[#EFEFF2] p-8 text-center text-sm text-[#6B7280]">
+                        New seasonal pieces are being added soon.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-[12px] md:gap-[20px]">
+                        {data.featuredProducts.slice(0, 4).map((product) => (
+                          <ProductCard key={product.id} product={product} />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </div>
               </RevealSection>
             );
 
@@ -605,65 +622,69 @@ export function HomePage() {
           case 'new_arrivals':
             return (
               <RevealSection key={section.id}>
-                <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E8E8E8] pb-4">
-                    <div>
-                      <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                      <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-12">
+                  <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E4E8] pb-4">
+                      <div>
+                        <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
+                        <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                      </div>
+                      <Tabs
+                        tabs={[
+                          { id: 'new', label: 'New Arrivals' },
+                          { id: 'best', label: 'Best Sellers' },
+                        ]}
+                        active={catalogTab}
+                        onChange={(id) => setCatalogTab(id as 'new' | 'best')}
+                      />
                     </div>
-                    <Tabs
-                      tabs={[
-                        { id: 'new', label: 'New Arrivals' },
-                        { id: 'best', label: 'Best Sellers' },
-                      ]}
-                      active={catalogTab}
-                      onChange={(id) => setCatalogTab(id as 'new' | 'best')}
-                    />
-                  </div>
-                  {(catalogTab === 'new' ? data.newArrivals : data.bestSellers).length === 0 ? (
-                    <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-8 text-center text-sm text-[#6B7280]">
-                      No products available in this section yet.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-[12px] md:gap-[20px]">
-                      {(catalogTab === 'new' ? data.newArrivals : data.bestSellers).slice(0, 4).map((product) => (
-                        <ProductCard key={product.id} product={product} />
-                      ))}
-                    </div>
-                  )}
-                </section>
+                    {(catalogTab === 'new' ? data.newArrivals : data.bestSellers).length === 0 ? (
+                      <div className="rounded-xl border border-[#E2E4E8] bg-[#EFEFF2] p-8 text-center text-sm text-[#6B7280]">
+                        No products available in this section yet.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-[12px] md:gap-[20px]">
+                        {(catalogTab === 'new' ? data.newArrivals : data.bestSellers).slice(0, 4).map((product) => (
+                          <ProductCard key={product.id} product={product} />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </div>
               </RevealSection>
             );
 
           case 'best_sellers':
             return (
               <RevealSection key={section.id}>
-                <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E8E8E8] pb-4">
-                    <div>
-                      <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                      <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-12">
+                  <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E4E8] pb-4">
+                      <div>
+                        <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
+                        <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/collections/all?sort=best_selling')}
+                        className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:text-[#4B5563] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                      >
+                        Shop Best Sellers →
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/collections/all?sort=best_selling')}
-                      className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:text-[#4B5563] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
-                    >
-                      Shop Best Sellers →
-                    </button>
-                  </div>
-                  {data.bestSellers.length === 0 ? (
-                    <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-8 text-center text-sm text-[#6B7280]">
-                      Best sellers will appear here as orders arrive.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-[12px] md:gap-[20px]">
-                      {data.bestSellers.slice(0, Number(section.content?.limit || 4)).map((product) => (
-                        <ProductCard key={product.id} product={product} />
-                      ))}
-                    </div>
-                  )}
-                </section>
+                    {data.bestSellers.length === 0 ? (
+                      <div className="rounded-xl border border-[#E2E4E8] bg-[#EFEFF2] p-8 text-center text-sm text-[#6B7280]">
+                        Best sellers will appear here as orders arrive.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-[12px] md:gap-[20px]">
+                        {data.bestSellers.slice(0, Number(section.content?.limit || 4)).map((product) => (
+                          <ProductCard key={product.id} product={product} />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </div>
               </RevealSection>
             );
 

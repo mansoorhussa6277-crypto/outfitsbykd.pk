@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, ChevronLeft, ChevronRight, Heart, MessageCircle, Minus, Plus, Ruler, Share2, Sparkles, Truck, ZoomIn } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Bell, Check, ChevronLeft, ChevronRight, Heart, MessageCircle, Ruler, Share2, ShoppingBag, Sparkles, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
 import { formatMoney } from '../utils/format';
@@ -12,7 +12,12 @@ import {
   ProductImage,
   RatingStars,
   Skeleton,
+  isFootwearImageUrl,
+  isWhiteStudioGarmentImageUrl,
+  resolveCleanProductImageUrl,
 } from '../components/ui/DesignSystem';
+import { ZoomableFrontImage } from '../components/showcase/ZoomableFrontImage';
+import { ShopifyCheckoutModal, type ExpressCheckoutItem } from '../components/showcase/ShopifyCheckoutModal';
 import type { Product, Review } from '../types/store';
 
 const COLOR_MAP: Record<string, string> = {
@@ -49,7 +54,7 @@ export function ProductPage({ slug }: { slug: string }) {
     currency,
     customer,
     showToast,
-    t,
+    guestSessionId,
   } = useStore();
 
   const [loading, setLoading] = useState(true);
@@ -60,12 +65,11 @@ export function ProductPage({ slug }: { slug: string }) {
   const [recentProducts, setRecentProducts] = useState<Product[]>([]);
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
-  const [zoomed, setZoomed] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const touchStartX = useRef<number | null>(null);
   const [selectedOpt1, setSelectedOpt1] = useState('');
   const [selectedOpt2, setSelectedOpt2] = useState('');
   const [quantity, setQuantity] = useState(1);
+  const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
 
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [sizeUnit, setSizeUnit] = useState<'in' | 'cm'>('in');
@@ -303,37 +307,37 @@ export function ProductPage({ slug }: { slug: string }) {
 
       {/* Main Split: Sticky Gallery Left + Contiguous Purchase Module Right */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left: Uncropped Full-Image Gallery with Swipe & Lightbox */}
+        {/* Left: Zoomable Studio Viewer (PC hover-follow zoom, Mobile tap zoom + drag pan) */}
         <div className="lg:col-span-7 lg:sticky lg:top-24 space-y-4">
-          <div
-            className="relative aspect-[3/4] max-h-[82vh] w-full overflow-hidden rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] cursor-zoom-in select-none"
-            onMouseEnter={() => setZoomed(true)}
-            onMouseLeave={() => setZoomed(false)}
-            onTouchStart={(e) => {
-              touchStartX.current = e.touches[0]?.clientX ?? null;
-            }}
-            onTouchEnd={(e) => {
-              if (touchStartX.current === null || product.images.length <= 1) return;
-              const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-              const delta = endX - touchStartX.current;
-              touchStartX.current = null;
-              if (Math.abs(delta) > 40) {
-                setActiveImageIdx((prev) =>
-                  delta < 0 ? (prev + 1) % product.images.length : (prev - 1 + product.images.length) % product.images.length
-                );
-              }
-            }}
-            onClick={() => setLightboxOpen(true)}
-          >
-            <ProductImage
-              src={product.images[activeImageIdx]?.url}
+          <div className="relative">
+            <ZoomableFrontImage
+              src={resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)}
               alt={product.images[activeImageIdx]?.alt_text || product.title}
-              fit="contain"
-              eager
-              width={1200}
-              height={1600}
-              className="h-full w-full"
-              imgClassName={`transition-transform duration-300 ${zoomed ? 'scale-105' : 'scale-100'}`}
+              shadowFilter={
+                isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                  ? 'none'
+                  : 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+              }
+              surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+              paddingClassName={
+                product.product_type?.toLowerCase() === 'footwear' ||
+                isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                  ? 'p-10 sm:p-14'
+                  : 'px-4 py-4'
+              }
+              imgClassName={
+                product.product_type?.toLowerCase() !== 'footwear' &&
+                !isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)) &&
+                isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                  ? 'mix-blend-multiply'
+                  : ''
+              }
+              containerClassName={
+                product.product_type?.toLowerCase() === 'footwear' ||
+                isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                  ? 'aspect-[4/3] max-h-[420px] w-full max-w-[540px]'
+                  : 'aspect-[3/4] max-h-[78vh] w-full max-w-[540px]'
+              }
             />
 
             {product.images.length > 1 && (
@@ -341,35 +345,28 @@ export function ProductPage({ slug }: { slug: string }) {
                 <button
                   type="button"
                   aria-label="Previous product image"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveImageIdx((prev) => (prev - 1 + product.images.length) % product.images.length);
-                  }}
-                  className="keep-round absolute left-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center bg-white/95 border border-[#E8E8E8] text-[#1F2937] hover:border-[#1F2937] shadow-xs cursor-pointer"
+                  onClick={() =>
+                    setActiveImageIdx((prev) => (prev - 1 + product.images.length) % product.images.length)
+                  }
+                  className="keep-round absolute left-3 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center bg-white/95 border border-[#E8E8E8] text-[#1F2937] hover:border-[#1F2937] shadow-xs cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   aria-label="Next product image"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveImageIdx((prev) => (prev + 1) % product.images.length);
-                  }}
-                  className="keep-round absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center bg-white/95 border border-[#E8E8E8] text-[#1F2937] hover:border-[#1F2937] shadow-xs cursor-pointer"
+                  onClick={() =>
+                    setActiveImageIdx((prev) => (prev + 1) % product.images.length)
+                  }
+                  className="keep-round absolute right-3 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center bg-white/95 border border-[#E8E8E8] text-[#1F2937] hover:border-[#1F2937] shadow-xs cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
-                <span className="absolute bottom-3 left-3 rounded-lg bg-white/95 px-2.5 py-1 text-[11px] font-mono text-[#1F2937] border border-[#E8E8E8] tabular-nums shadow-xs">
+                <span className="absolute bottom-3 left-3 z-10 rounded-lg bg-white/95 px-2.5 py-1 text-[11px] font-mono text-[#1F2937] border border-[#E8E8E8] tabular-nums shadow-xs">
                   {activeImageIdx + 1} / {product.images.length}
                 </span>
               </>
             )}
-
-            <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-2.5 py-1 text-[11px] font-medium text-[#1F2937] border border-[#E8E8E8] shadow-xs">
-              <ZoomIn className="h-3.5 w-3.5 text-[#1F2937]" />
-              Click to zoom
-            </span>
           </div>
 
           {product.images.length > 1 && (
@@ -379,8 +376,8 @@ export function ProductPage({ slug }: { slug: string }) {
                   key={img.id || idx}
                   type="button"
                   onClick={() => setActiveImageIdx(idx)}
-                  className={`aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg border cursor-pointer bg-[#F7F7F8] transition-all ${
-                    activeImageIdx === idx ? 'border-[#1F2937] ring-1 ring-[#1F2937]' : 'border-[#E8E8E8]'
+                  className={`aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg border cursor-pointer bg-[#EFEFF2] transition-all ${
+                    activeImageIdx === idx ? 'border-[#1F2937] ring-1 ring-[#1F2937]' : 'border-[#E2E4E8]'
                   }`}
                 >
                   <ProductImage
@@ -511,51 +508,70 @@ export function ProductPage({ slug }: { slug: string }) {
             )}
           </div>
 
-          {/* Quantity + Add to Cart + Buy Now OR Back-In-Stock Notify */}
+          {/* Showcase-Matching Action Order: Shop Now (in-page checkout) + Add to Cart, WhatsApp underneath */}
           {inStock ? (
-            <div className="space-y-3">
-              <div className="flex gap-3">
-                <div className="inline-flex items-center rounded-lg border border-[#E8E8E8] bg-white">
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    aria-label="Decrease quantity"
-                    className="px-3 py-2.5 text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-10 text-center text-sm font-medium text-[#1F2937] tabular-nums">{quantity}</span>
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.min(stockCount || 10, q + 1))}
-                    aria-label="Increase quantity"
-                    className="px-3 py-2.5 text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <Button
-                  className="flex-1"
-                  size="lg"
-                  onClick={() => activeVariant && addToCart(product, activeVariant, quantity, true)}
+            <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!activeVariant) return;
+                    setCheckoutItem({
+                      product_id: product.id,
+                      variant_id: activeVariant.id,
+                      title: product.title,
+                      variant_title: variantLabel || 'Standard',
+                      sku: activeVariant.sku || `KD-${product.id}`,
+                      price,
+                      quantity,
+                      image: resolveCleanProductImageUrl(product.images[activeImageIdx]?.url || product.images[0]?.url),
+                      weight: activeVariant.weight || 0.6,
+                    });
+                  }}
+                  className="w-full min-h-[48px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] transition-colors cursor-pointer"
                 >
-                  {t('addToBag')} — {formatMoney(price * quantity, currency)}
-                </Button>
+                  Shop Now
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!activeVariant) return;
+                    await addToCart(product, activeVariant, quantity, false);
+                    apiFetch('/api/cart/sync', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        session_id: guestSessionId || `guest_${Date.now()}`,
+                        subtotal: price * quantity,
+                        items: [
+                          {
+                            title: product.title,
+                            variant_title: variantLabel,
+                            price,
+                            quantity,
+                            image: resolveCleanProductImageUrl(product.images[0]?.url),
+                          },
+                        ],
+                      }),
+                    }).catch(() => {});
+                    showToast(`${product.title} added to cart`, 'success');
+                  }}
+                  className="w-full min-h-[48px] rounded-lg inline-flex items-center justify-center gap-1.5 border border-[#1F2937] bg-white px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] transition-colors cursor-pointer"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                  <span>Add to Cart</span>
+                </button>
               </div>
 
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                onClick={async () => {
-                  if (!activeVariant) return;
-                  await addToCart(product, activeVariant, quantity, false);
-                  navigate('/checkout');
-                }}
+              <a
+                href={`https://wa.me/${(settings?.whatsapp_number || '923709317114').replace(/[^0-9]/g, '')}?text=${whatsappText}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors"
               >
-                {t('buyNow')}
-              </Button>
+                <MessageCircle className="h-4 w-4 text-[#15803D]" />
+                <span>Order on WhatsApp</span>
+              </a>
             </div>
           ) : (
             <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-4 space-y-3">
@@ -583,7 +599,7 @@ export function ProductPage({ slug }: { slug: string }) {
             </div>
           )}
 
-          {/* Secondary Actions: Wishlist, Share, WhatsApp Order */}
+          {/* Secondary Actions: Wishlist, Share */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
@@ -605,16 +621,6 @@ export function ProductPage({ slug }: { slug: string }) {
               <Share2 className="h-4 w-4" />
               <span>Share</span>
             </button>
-            <span className="text-[#D1D5DB]">·</span>
-            <a
-              href={`https://wa.me/${settings?.whatsapp_number || '923709317114'}?text=${whatsappText}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D] hover:underline"
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span>Order via WhatsApp</span>
-            </a>
           </div>
 
           {/* City Delivery Estimator */}
@@ -894,46 +900,83 @@ export function ProductPage({ slug }: { slug: string }) {
         </section>
       )}
 
-      {/* Sticky Mobile Add-to-Cart Bar */}
+      {/* Sticky Mobile Shop Now / Add to Cart Bar */}
       <div className="fixed bottom-0 inset-x-0 z-30 lg:hidden border-t border-[#E8E8E8] bg-white/95 backdrop-blur-md px-4 py-2.5 flex items-center justify-between gap-3 no-print shadow-sm">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-[#1F2937] truncate">{product.title}</p>
           <p className="text-xs font-mono text-[#1F2937] tabular-nums">{formatMoney(price, currency)}</p>
         </div>
-        <Button
-          size="sm"
-          disabled={!inStock}
-          onClick={() => activeVariant && addToCart(product, activeVariant, quantity, true)}
-        >
-          {inStock ? t('addToBag') : t('soldOut')}
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={!inStock || !activeVariant}
+            onClick={() => {
+              if (!activeVariant) return;
+              setCheckoutItem({
+                product_id: product.id,
+                variant_id: activeVariant.id,
+                title: product.title,
+                variant_title: variantLabel || 'Standard',
+                sku: activeVariant.sku || `KD-${product.id}`,
+                price,
+                quantity,
+                image: resolveCleanProductImageUrl(product.images[activeImageIdx]?.url || product.images[0]?.url),
+                weight: activeVariant.weight || 0.6,
+              });
+            }}
+            className="rounded-lg border border-[#1F2937] bg-[#1F2937] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-white disabled:opacity-50 cursor-pointer"
+          >
+            {inStock ? 'Shop Now' : 'Sold Out'}
+          </button>
+          <button
+            type="button"
+            disabled={!inStock || !activeVariant}
+            onClick={async () => {
+              if (!activeVariant) return;
+              await addToCart(product, activeVariant, quantity, false);
+              showToast(`${product.title} added to cart`, 'success');
+            }}
+            aria-label="Add to Cart"
+            className="rounded-lg border border-[#1F2937] bg-white px-3 py-2 text-[#1F2937] disabled:opacity-50 cursor-pointer"
+          >
+            <ShoppingBag className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Image Lightbox Modal */}
       <Modal open={lightboxOpen} onClose={() => setLightboxOpen(false)} title={product.title} maxWidth="max-w-4xl">
         <div
-          className="relative aspect-[3/4] max-h-[76vh] w-full overflow-hidden rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] select-none"
-          onTouchStart={(e) => {
-            touchStartX.current = e.touches[0]?.clientX ?? null;
-          }}
-          onTouchEnd={(e) => {
-            if (touchStartX.current === null || product.images.length <= 1) return;
-            const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-            const delta = endX - touchStartX.current;
-            touchStartX.current = null;
-            if (Math.abs(delta) > 40) {
-              setActiveImageIdx((prev) =>
-                delta < 0 ? (prev + 1) % product.images.length : (prev - 1 + product.images.length) % product.images.length
-              );
-            }
-          }}
+          className={`relative w-full overflow-hidden rounded-xl border border-[#E2E4E8] bg-[#EFEFF2] select-none ${
+            product.product_type?.toLowerCase() === 'footwear' ||
+            isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+              ? 'aspect-[4/3] max-h-[72vh]'
+              : 'aspect-[3/4] max-h-[76vh]'
+          }`}
         >
-          <ProductImage
-            src={product.images[activeImageIdx]?.url}
+          <ZoomableFrontImage
+            src={resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)}
             alt={product.images[activeImageIdx]?.alt_text || product.title}
-            fit="contain"
-            eager
-            className="h-full w-full"
+            shadowFilter={
+              isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                ? 'none'
+                : 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+            }
+            surfaceClassName="border-0 bg-[#EFEFF2]"
+            paddingClassName={
+              product.product_type?.toLowerCase() === 'footwear' ||
+              isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                ? 'p-10 sm:p-14'
+                : 'px-4 py-4'
+            }
+            imgClassName={
+              product.product_type?.toLowerCase() !== 'footwear' &&
+              !isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)) &&
+              isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                ? 'mix-blend-multiply'
+                : ''
+            }
+            containerClassName="h-full w-full max-w-none"
           />
           {product.images.length > 1 && (
             <>
@@ -1054,6 +1097,13 @@ export function ProductPage({ slug }: { slug: string }) {
           </div>
         )}
       </Modal>
+
+      {/* In-Page Shopify-Style Checkout (no shopping bag animation) */}
+      <ShopifyCheckoutModal
+        open={Boolean(checkoutItem)}
+        item={checkoutItem}
+        onClose={() => setCheckoutItem(null)}
+      />
     </div>
   );
 }

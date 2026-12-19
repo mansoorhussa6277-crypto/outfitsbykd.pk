@@ -6,6 +6,9 @@ export interface ZoomableFrontImageProps {
   alt: string;
   shadowFilter?: string;
   containerClassName?: string;
+  surfaceClassName?: string;
+  paddingClassName?: string;
+  imgClassName?: string;
   zoomScale?: number;
 }
 
@@ -28,6 +31,9 @@ export function ZoomableFrontImage({
   alt,
   shadowFilter = DEFAULT_SHADOW,
   containerClassName = 'h-[260px] sm:h-[300px] max-w-[300px]',
+  surfaceClassName = 'border-[#ECEEF1] bg-[#FAFAFB]',
+  paddingClassName = 'px-4 py-4',
+  imgClassName = '',
   zoomScale = 2.4,
 }: ZoomableFrontImageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -230,7 +236,7 @@ export function ZoomableFrontImage({
       onPointerCancel={handlePointerCancel}
       onDoubleClick={handleDoubleClick}
       style={{ touchAction: touchZoomed ? 'none' : 'pan-y' }}
-      className={`relative mx-auto w-full select-none overflow-hidden rounded-xl border border-[#ECEEF1] bg-[#FAFAFB] px-4 py-4 ${containerClassName} ${
+      className={`relative isolate mx-auto w-full select-none overflow-hidden rounded-xl border ${paddingClassName} ${surfaceClassName} ${containerClassName} ${
         touchZoomed ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
       }`}
     >
@@ -247,7 +253,7 @@ export function ZoomableFrontImage({
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
           style={imgStyle}
-          className="h-full w-full object-contain select-none pointer-events-none will-change-transform"
+          className={`h-full w-full object-contain select-none pointer-events-none will-change-transform ${imgClassName}`}
         />
       )}
 

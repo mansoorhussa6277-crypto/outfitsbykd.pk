@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Minus, Plus, Search, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
+import { MessageCircle, Minus, Plus, Search, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
 import { formatMoney } from '../../utils/format';
-import { Button, Drawer, Modal, ProductImage, RatingStars } from '../ui/DesignSystem';
+import { Button, Drawer, ProductImage, isFootwearImageUrl, isWhiteStudioGarmentImageUrl, resolveCleanProductImageUrl } from '../ui/DesignSystem';
+import { DetailDrawerShell } from '../showcase/DetailDrawerShell';
+import { ZoomableFrontImage } from '../showcase/ZoomableFrontImage';
+import { ShopifyCheckoutModal, type ExpressCheckoutItem } from '../showcase/ShopifyCheckoutModal';
 import type { Product } from '../../types/store';
 
 export function PredictiveSearchOverlay() {
@@ -416,10 +419,47 @@ export function CartSideDrawer() {
   );
 }
 
+const QUICKVIEW_COLOR_MAP: Record<string, string> = {
+  Ivory: '#F5F2E9',
+  Sandstone: '#D6C6B0',
+  'Forest Olive': '#2D4232',
+  Slate: '#475569',
+  'Charcoal Gold': '#2E2D2B',
+  'Deep Umber': '#5C4033',
+  Espresso: '#3B2314',
+  Chestnut: '#7C4327',
+  'Warm Sand': '#DFD3C3',
+  'Forest Pine': '#14452F',
+  'Chalk White': '#FAFAFA',
+  'Deep Navy': '#1E293B',
+  Charcoal: '#27272A',
+  Camel: '#C19A6B',
+  'Natural Ecru': '#EFECE4',
+  'Forest Trim': '#1E4D3B',
+  Obsidian: '#1F2937',
+  Crimson: '#B91C1C',
+  Cobalt: '#1D4ED8',
+  Terracotta: '#C2410C',
+  Sage: '#6B8E78',
+};
+
+const QUICKVIEW_ITEM_SHADOW =
+  'drop-shadow(8px 14px 20px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 9px rgba(0, 0, 0, 0.10))';
+
 export function QuickViewModal() {
-  const { quickViewProduct, setQuickViewProduct, addToCart, currency, navigate, t } = useStore();
+  const {
+    quickViewProduct,
+    setQuickViewProduct,
+    addToCart,
+    currency,
+    navigate,
+    settings,
+    showToast,
+    guestSessionId,
+  } = useStore();
   const [selectedOpt1, setSelectedOpt1] = useState<string>('');
   const [selectedOpt2, setSelectedOpt2] = useState<string>('');
+  const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
 
   useEffect(() => {
     if (!quickViewProduct) return;
@@ -439,108 +479,225 @@ export function QuickViewModal() {
     );
   }, [quickViewProduct, selectedOpt1, selectedOpt2]);
 
-  if (!quickViewProduct) return null;
-
-  const opt1 = quickViewProduct.options[0];
-  const opt2 = quickViewProduct.options[1];
+  const firstValidImageUrl =
+    quickViewProduct?.images?.find((img) => Boolean(img?.url && String(img.url).trim()))?.url || '';
+  const cleanImageUrl = resolveCleanProductImageUrl(firstValidImageUrl);
+  const isFootwearItem =
+    quickViewProduct?.product_type?.toLowerCase() === 'footwear' || isFootwearImageUrl(cleanImageUrl);
+  const price = activeVariant?.price ?? 0;
+  const compareAt = activeVariant?.compare_at_price ?? null;
+  const hasSale = Boolean(compareAt && compareAt > price);
   const inStock = activeVariant ? activeVariant.stock_quantity > 0 || activeVariant.allow_backorder : false;
+  const opt1 = quickViewProduct?.options[0];
+  const opt2 = quickViewProduct?.options[1];
+  const variantLabel = [selectedOpt1, selectedOpt2].filter(Boolean).join(' / ');
+  const whatsappNumber = (settings?.whatsapp_number || '923709317114').replace(/[^0-9]/g, '') || '923709317114';
+  const whatsappUrl = quickViewProduct
+    ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+        `Assalam-o-Alaikum Outfits By KD, I would like to order "${quickViewProduct.title}"${
+          variantLabel ? ` (${variantLabel})` : ''
+        } — ${formatMoney(price, currency)}.`
+      )}`
+    : '#';
+
+  const handleShopNow = () => {
+    if (!quickViewProduct || !activeVariant || !inStock) return;
+    setQuickViewProduct(null);
+    setCheckoutItem({
+      product_id: quickViewProduct.id,
+      variant_id: activeVariant.id,
+      title: quickViewProduct.title,
+      variant_title: variantLabel || 'Standard',
+      sku: activeVariant.sku || `KD-${quickViewProduct.id}`,
+      price,
+      quantity: 1,
+      image: cleanImageUrl,
+      weight: activeVariant.weight || 0.6,
+    });
+  };
+
+  const handleAddToCartOnly = async () => {
+    if (!quickViewProduct || !activeVariant || !inStock) return;
+    await addToCart(quickViewProduct, activeVariant, 1, false);
+    apiFetch('/api/cart/sync', {
+      method: 'POST',
+      body: JSON.stringify({
+        session_id: guestSessionId || `guest_${Date.now()}`,
+        subtotal: price,
+        items: [
+          {
+            title: quickViewProduct.title,
+            variant_title: variantLabel,
+            price,
+            quantity: 1,
+            image: cleanImageUrl,
+          },
+        ],
+      }),
+    }).catch(() => {});
+    showToast(`${quickViewProduct.title} added to cart`, 'success');
+    setQuickViewProduct(null);
+  };
 
   return (
-    <Modal open={Boolean(quickViewProduct)} onClose={() => setQuickViewProduct(null)} title="Quick View" maxWidth="max-w-3xl">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="aspect-[3/4] overflow-hidden rounded-xl border border-[#E8E8E8] bg-[#F7F7F8]">
-          <ProductImage
-            src={quickViewProduct.images[0]?.url}
-            alt={quickViewProduct.title}
-            fit={quickViewProduct.image_fit === 'contain' ? 'contain' : 'cover'}
-            objectPosition={`${quickViewProduct.images[0]?.focal_x ?? 50}% ${quickViewProduct.images[0]?.focal_y ?? 0}%`}
-            className="h-full w-full"
-          />
-        </div>
-        <div className="flex flex-col justify-between space-y-4">
-          <div className="space-y-3">
-            <p className="text-xs uppercase tracking-[0.12em] text-[#6B7280]">{quickViewProduct.vendor}</p>
-            <h3 className="text-2xl font-semibold text-[#1F2937]">{quickViewProduct.title}</h3>
-            <RatingStars rating={quickViewProduct.avg_rating || 0} count={quickViewProduct.review_count} />
-            <div className="flex items-baseline gap-2 tabular-nums">
-              <span className="text-lg font-semibold text-[#1F2937]">
-                {formatMoney(activeVariant?.price ?? 0, currency)}
-              </span>
-              {Boolean(activeVariant?.compare_at_price && activeVariant.compare_at_price > activeVariant.price) && (
-                <span className="text-sm text-[#6B7280] line-through">
-                  {formatMoney(activeVariant!.compare_at_price!, currency)}
+    <>
+      <DetailDrawerShell
+        open={Boolean(quickViewProduct)}
+        onClose={() => setQuickViewProduct(null)}
+        eyebrow={quickViewProduct?.product_type || 'Atelier Piece'}
+        title={quickViewProduct?.title || ''}
+      >
+        {quickViewProduct && (
+          <>
+            {/* Front-only zoomable studio view with soft dull focus surface */}
+            <ZoomableFrontImage
+              src={cleanImageUrl}
+              alt={quickViewProduct.title}
+              shadowFilter={isWhiteStudioGarmentImageUrl(cleanImageUrl) ? 'none' : QUICKVIEW_ITEM_SHADOW}
+              surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+              paddingClassName={isFootwearItem ? 'p-10 sm:p-12' : 'px-4 py-4'}
+              imgClassName={!isFootwearItem && isWhiteStudioGarmentImageUrl(cleanImageUrl) ? 'mix-blend-multiply' : ''}
+              containerClassName="h-[260px] sm:h-[300px] max-w-[320px]"
+            />
+
+            {/* Price */}
+            <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
+              <div className="flex items-baseline gap-3 tabular-nums">
+                <span className="text-2xl font-semibold text-[#1F2937]">
+                  {formatMoney(price, currency)}
+                </span>
+                {hasSale && (
+                  <span className="text-sm text-[#6B7280] line-through">
+                    {formatMoney(compareAt!, currency)}
+                  </span>
+                )}
+              </div>
+              {!inStock && (
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#DC2626]">
+                  Sold Out
                 </span>
               )}
             </div>
-            <p className="text-sm text-[#6B7280] line-clamp-3">{quickViewProduct.description}</p>
 
-            {opt1 && (
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-[#6B7280]">{opt1.name}: <span className="text-[#1F2937]">{selectedOpt1}</span></p>
-                <div className="flex flex-wrap gap-2">
-                  {opt1.values.map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setSelectedOpt1(val)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-medium border cursor-pointer transition-colors ${
-                        selectedOpt1 === val ? 'border-[#1F2937] bg-[#1F2937] text-white' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:bg-[#F7F7F8]'
-                      }`}
-                    >
-                      {val}
-                    </button>
-                  ))}
-                </div>
+            {/* Sizes / Options */}
+            {(opt1 || opt2) && (
+              <div className="space-y-4">
+                {opt1 && (
+                  <div className="space-y-2">
+                    <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
+                      Select {opt1.name} {selectedOpt1 ? `· ${selectedOpt1}` : ''}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {opt1.values.map((val) => {
+                        const active = selectedOpt1 === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setSelectedOpt1(val)}
+                            className={`min-w-[48px] min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                              active
+                                ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                                : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                            }`}
+                          >
+                            {val}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {opt2 && (
+                  <div className="space-y-2">
+                    <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
+                      Select {opt2.name} {selectedOpt2 ? `· ${selectedOpt2}` : ''}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {opt2.values.map((val) => {
+                        const active = selectedOpt2 === val;
+                        const swatch = QUICKVIEW_COLOR_MAP[val] || '#D4D4D8';
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setSelectedOpt2(val)}
+                            className={`inline-flex items-center gap-2 min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[#1F2937] bg-[#F3F4F6] text-[#1F2937] font-semibold'
+                                : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                            }`}
+                          >
+                            <span
+                              className="h-3.5 w-3.5 rounded-sm border border-[#D1D5DB] shrink-0"
+                              style={{ backgroundColor: swatch }}
+                            />
+                            <span>{val}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
-            {opt2 && (
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-[#6B7280]">{opt2.name}: <span className="text-[#1F2937]">{selectedOpt2}</span></p>
-                <div className="flex flex-wrap gap-2">
-                  {opt2.values.map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setSelectedOpt2(val)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-medium border cursor-pointer transition-colors ${
-                        selectedOpt2 === val ? 'border-[#1F2937] bg-[#1F2937] text-white' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:bg-[#F7F7F8]'
-                      }`}
-                    >
-                      {val}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+            {/* Direct Action Buttons: Shop Now (in-page checkout, no bag animation) + Add to Cart, WhatsApp underneath */}
+            <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={!activeVariant || !inStock}
+                  onClick={handleShopNow}
+                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  {inStock ? 'Shop Now' : 'Sold Out'}
+                </button>
 
-          <div className="space-y-2 pt-2">
-            <Button
-              className="w-full"
-              disabled={!activeVariant || !inStock}
-              onClick={() => {
-                if (!activeVariant) return;
-                addToCart(quickViewProduct, activeVariant, 1, true);
-                setQuickViewProduct(null);
-              }}
-            >
-              {inStock ? t('addToBag') : t('soldOut')}
-            </Button>
-            <button
-              type="button"
-              onClick={() => {
-                const slug = quickViewProduct.slug;
-                setQuickViewProduct(null);
-                navigate(`/products/${slug}`);
-              }}
-              className="w-full py-2 text-xs font-medium text-[#6B7280] hover:text-[#1F2937] underline underline-offset-4 cursor-pointer"
-            >
-              View full garment specifications →
-            </button>
-          </div>
-        </div>
-      </div>
-    </Modal>
+                <button
+                  type="button"
+                  disabled={!activeVariant || !inStock}
+                  onClick={handleAddToCartOnly}
+                  className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-1.5 border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                  <span>Add to Cart</span>
+                </button>
+              </div>
+
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors"
+              >
+                <MessageCircle className="h-4 w-4 text-[#15803D]" />
+                <span>Order on WhatsApp</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const targetSlug = quickViewProduct.slug;
+                  setQuickViewProduct(null);
+                  navigate(`/products/${targetSlug}`);
+                }}
+                className="w-full pt-1 text-center text-[11px] font-medium text-[#6B7280] hover:text-[#1F2937] underline underline-offset-4 cursor-pointer"
+              >
+                View full product page →
+              </button>
+            </div>
+          </>
+        )}
+      </DetailDrawerShell>
+
+      {/* In-Page Shopify-Style Checkout (no shopping bag animation) */}
+      <ShopifyCheckoutModal
+        open={Boolean(checkoutItem)}
+        item={checkoutItem}
+        onClose={() => setCheckoutItem(null)}
+      />
+    </>
   );
 }
