@@ -198,6 +198,10 @@ export interface SiteSettings {
     account_title: string;
     account_no: string;
     iban?: string;
+    easypaisa_title?: string;
+    easypaisa_no?: string;
+    jazzcash_title?: string;
+    jazzcash_no?: string;
     instructions?: string;
   };
 }

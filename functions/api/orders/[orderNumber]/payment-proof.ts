@@ -33,7 +33,7 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext<{ orderN
       .update({
         payment_proof_url: storedPath,
         payment_reference: String(formData.get('reference') || '').trim(),
-        payment_status: 'proof_submitted',
+        payment_status: 'awaiting_verification',
       })
       .eq('id', order.id)
   );

@@ -1502,6 +1502,64 @@ export function AdminPage() {
                       placeholder="PK00ALFH..."
                     />
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+                    <AdminInput
+                      label="EasyPaisa Account Title"
+                      value={settingsData.settings.bank_details?.easypaisa_title || ''}
+                      onChange={(e) =>
+                        setSettingsData({
+                          ...settingsData,
+                          settings: {
+                            ...settingsData.settings,
+                            bank_details: { ...settingsData.settings.bank_details, easypaisa_title: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="Outfits By KD"
+                    />
+                    <AdminInput
+                      label="EasyPaisa Mobile Number"
+                      value={settingsData.settings.bank_details?.easypaisa_no || ''}
+                      onChange={(e) =>
+                        setSettingsData({
+                          ...settingsData,
+                          settings: {
+                            ...settingsData.settings,
+                            bank_details: { ...settingsData.settings.bank_details, easypaisa_no: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="03XXXXXXXXX"
+                    />
+                    <AdminInput
+                      label="JazzCash Account Title"
+                      value={settingsData.settings.bank_details?.jazzcash_title || ''}
+                      onChange={(e) =>
+                        setSettingsData({
+                          ...settingsData,
+                          settings: {
+                            ...settingsData.settings,
+                            bank_details: { ...settingsData.settings.bank_details, jazzcash_title: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="Outfits By KD"
+                    />
+                    <AdminInput
+                      label="JazzCash Mobile Number"
+                      value={settingsData.settings.bank_details?.jazzcash_no || ''}
+                      onChange={(e) =>
+                        setSettingsData({
+                          ...settingsData,
+                          settings: {
+                            ...settingsData.settings,
+                            bank_details: { ...settingsData.settings.bank_details, jazzcash_no: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="03XXXXXXXXX"
+                    />
+                  </div>
                   <AdminInput
                     label="Bank Transfer Instructions"
                     value={settingsData.settings.bank_details?.instructions || ''}

@@ -1,19 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  MessageCircle,
-  RotateCcw,
-  RotateCw,
-  ShoppingBag,
-  Truck,
-} from 'lucide-react';
+import { MessageCircle, ShoppingBag } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { apiFetch } from '../../utils/api';
 import { formatMoney } from '../../utils/format';
 import type { Product, ProductVariant } from '../../types/store';
 import { DetailDrawerShell } from './DetailDrawerShell';
+import { ZoomableFrontImage } from './ZoomableFrontImage';
+import { ShopifyCheckoutModal, type ExpressCheckoutItem } from './ShopifyCheckoutModal';
 import { SAMPLE_SHOES, type ShoeItem } from './shoesData';
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
-type ShoeDetailsView = 'side' | 'front' | 'back';
 
 export interface ShoeShowcase3DProps {
   /** Array of shoe items with transparent PNG `image` URLs. Defaults to 6 realistic studio shoes. */
@@ -77,7 +73,7 @@ export function ShoeShowcase3D({
   onAddToCart,
   onViewDetails,
 }: ShoeShowcase3DProps) {
-  const { addToCart, currency, settings, showToast } = useStore();
+  const { addToCart, currency, settings, showToast, guestSessionId } = useStore();
   const total = shoes.length;
 
   const [tier, setTier] = useState<ViewportTier>(() =>
@@ -88,7 +84,7 @@ export function ShoeShowcase3D({
     () => shoes[0]?.sizes?.[2] || shoes[0]?.sizes?.[0] || 42
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [detailsView, setDetailsView] = useState<ShoeDetailsView>('side');
+  const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window === 'undefined' ? false : window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -134,17 +130,6 @@ export function ShoeShowcase3D({
     captured: false,
   });
 
-  // Details drawer interactive rotator refs
-  const detailsRotatorRef = useRef<HTMLDivElement | null>(null);
-  const detailsDragRef = useRef({
-    active: false,
-    dragging: false,
-    pointerId: null as number | null,
-    startX: 0,
-    startAngle: -16,
-    currentAngle: -16,
-  });
-
   const activeShoe = shoes[activeIndex] || shoes[0];
 
   useEffect(() => {
@@ -184,20 +169,6 @@ export function ShoeShowcase3D({
       shoe.sizes.includes(prev) ? prev : shoe.sizes[Math.floor(shoe.sizes.length / 2)] || shoe.sizes[0]
     );
   }, [activeIndex, shoes]);
-
-  // Sync details drawer rotator angle
-  useEffect(() => {
-    if (!detailsOpen) return;
-    const angle = detailsView === 'back' ? 180 : detailsView === 'side' ? -16 : 0;
-    detailsDragRef.current.currentAngle = angle;
-    const el = detailsRotatorRef.current;
-    if (el) {
-      el.style.transition = prefersReducedMotion
-        ? 'none'
-        : 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)';
-      el.style.transform = `rotateY(${angle}deg)`;
-    }
-  }, [detailsOpen, detailsView, activeIndex, prefersReducedMotion]);
 
   // Track viewport visibility to pause rAF loop offscreen
   useEffect(() => {
@@ -432,7 +403,6 @@ export function ShoeShowcase3D({
     const shoe = shoes[idx];
     if (!shoe) return;
     setActiveIndex(idx);
-    setDetailsView('side');
     if (onViewDetails) onViewDetails(shoe);
     setDetailsOpen(true);
   };
@@ -480,7 +450,33 @@ export function ShoeShowcase3D({
     } catch {
       // non-blocking
     }
-    showToast(`${activeShoe.name} (EU ${selectedSize}) added to bag`, 'success');
+    apiFetch('/api/cart/sync', {
+      method: 'POST',
+      body: JSON.stringify({
+        session_id: guestSessionId || `guest_${Date.now()}`,
+        subtotal: activeShoe.price,
+        items: [{ title: activeShoe.name, variant_title: `EU ${selectedSize}`, price: activeShoe.price, quantity: 1, image: activeShoe.image }],
+      }),
+    }).catch(() => {});
+    showToast(`${activeShoe.name} (EU ${selectedSize}) added to cart`, 'success');
+    setDetailsOpen(false);
+  };
+
+  const handleBuyNow = () => {
+    if (!activeShoe) return;
+    const syntheticId = -hashShoeId(`${activeShoe.id}-${selectedSize}`);
+    setDetailsOpen(false);
+    setCheckoutItem({
+      product_id: syntheticId,
+      variant_id: syntheticId,
+      title: activeShoe.name,
+      variant_title: `Size: EU ${selectedSize}`,
+      sku: `KD-SH-${Math.abs(syntheticId)}`,
+      price: activeShoe.price,
+      quantity: 1,
+      image: activeShoe.image,
+      weight: 0.9,
+    });
   };
 
   const whatsappNumber =
@@ -656,136 +652,18 @@ export function ShoeShowcase3D({
       >
         {activeShoe && (
           <>
-            {/* Interactive Side / Front / Back Light Viewer */}
-            <div className="space-y-3">
-              <div
-                className="showcase-outer-3d relative mx-auto w-full h-[220px] sm:h-[245px] max-w-[260px] cursor-grab active:cursor-grabbing select-none rounded-xl border border-[#F0F1F3] bg-[#FAFAF9] px-4 py-3"
-                style={{ touchAction: 'pan-y' }}
-                onPointerDown={(e) => {
-                  detailsDragRef.current = {
-                    active: true,
-                    dragging: false,
-                    pointerId: e.pointerId,
-                    startX: e.clientX,
-                    startAngle: detailsDragRef.current.currentAngle,
-                    currentAngle: detailsDragRef.current.currentAngle,
-                  };
-                  if (detailsRotatorRef.current) detailsRotatorRef.current.style.transition = 'none';
-                  try {
-                    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                  } catch {
-                    // ignore
-                  }
-                }}
-                onPointerMove={(e) => {
-                  const dd = detailsDragRef.current;
-                  if (!dd.active || dd.pointerId !== e.pointerId) return;
-                  const dx = e.clientX - dd.startX;
-                  if (!dd.dragging && Math.abs(dx) < 4) return;
-                  dd.dragging = true;
-                  const nextAngle = dd.startAngle + dx * 0.9;
-                  dd.currentAngle = nextAngle;
-                  if (detailsRotatorRef.current) {
-                    detailsRotatorRef.current.style.transform = `rotateY(${nextAngle.toFixed(2)}deg)`;
-                  }
-                }}
-                onPointerUp={(e) => {
-                  const dd = detailsDragRef.current;
-                  if (!dd.active || dd.pointerId !== e.pointerId) return;
-                  dd.active = false;
-                  try {
-                    (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-                  } catch {
-                    // ignore
-                  }
-                  if (!dd.dragging) {
-                    setDetailsView((v) => (v === 'side' ? 'front' : v === 'front' ? 'back' : 'side'));
-                    return;
-                  }
-                  dd.dragging = false;
-                  const normalized = ((dd.currentAngle % 360) + 360) % 360;
-                  const showBack = normalized > 90 && normalized < 270;
-                  const nextView: ShoeDetailsView = showBack
-                    ? 'back'
-                    : detailsView === 'side'
-                    ? 'side'
-                    : 'front';
-                  const snapAngle = showBack ? 180 : nextView === 'side' ? -16 : 0;
-                  dd.currentAngle = snapAngle;
-                  if (detailsRotatorRef.current) {
-                    detailsRotatorRef.current.style.transition = prefersReducedMotion
-                      ? 'none'
-                      : 'transform 500ms cubic-bezier(0.22, 1, 0.36, 1)';
-                    detailsRotatorRef.current.style.transform = `rotateY(${snapAngle}deg)`;
-                  }
-                  setDetailsView(nextView);
-                }}
-              >
-                {activeShoe.image && !failedImages[activeShoe.id] ? (
-                  <div ref={detailsRotatorRef} className="showcase-details-inner-3d relative h-full w-full">
-                    <div className="showcase-face showcase-face-front flex items-center justify-center">
-                      <img
-                        src={activeShoe.image}
-                        alt={`${activeShoe.name} ${detailsView}`}
-                        draggable={false}
-                        referrerPolicy="no-referrer"
-                        style={{
-                          transform: detailsView === 'front' ? 'scale(0.92)' : 'scale(1)',
-                        }}
-                        className="h-full w-full object-contain select-none pointer-events-none transition-transform duration-300"
-                      />
-                    </div>
-                    <div className="showcase-face showcase-face-back flex items-center justify-center">
-                      <img
-                        src={activeShoe.image}
-                        alt={`${activeShoe.name} back`}
-                        draggable={false}
-                        referrerPolicy="no-referrer"
-                        style={{ transform: 'scaleX(-1)' }}
-                        className="h-full w-full object-contain select-none pointer-events-none"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xs text-[#6B7280]">
-                    {activeShoe.name}
-                  </div>
-                )}
-              </div>
+            {/* Front-only zoomable studio view */}
+            <ZoomableFrontImage
+              src={failedImages[activeShoe.id] ? '' : activeShoe.image}
+              alt={activeShoe.name}
+              shadowFilter={SHOE_DROP_SHADOW}
+              containerClassName="h-[240px] sm:h-[270px] max-w-[300px]"
+            />
 
-              <div className="flex items-center justify-center gap-2">
-                {(['side', 'front', 'back'] as ShoeDetailsView[]).map((view) => (
-                  <button
-                    key={view}
-                    type="button"
-                    onClick={() => setDetailsView(view)}
-                    className={`min-h-[44px] rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      detailsView === view
-                        ? 'border-[#1F2937] bg-[#1F2937] text-white'
-                        : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
-                    }`}
-                  >
-                    {view}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setDetailsView((v) => (v === 'side' ? 'front' : v === 'front' ? 'back' : 'side'))}
-                  aria-label="Rotate shoe angle"
-                  className="min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center border border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937] transition-colors cursor-pointer"
-                >
-                  <RotateCw className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Price & Finish */}
+            {/* Price */}
             <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
               <span className="text-2xl font-semibold tabular-nums text-[#1F2937]">
                 {formatMoney(activeShoe.price, currency)}
-              </span>
-              <span className="text-xs capitalize text-[#6B7280]">
-                {activeShoe.materialFinish || 'leather'}
               </span>
             </div>
 
@@ -815,39 +693,26 @@ export function ShoeShowcase3D({
               </div>
             </div>
 
-            {/* Description */}
-            <p className="text-sm leading-relaxed text-[#4B5563]">
-              {activeShoe.description || activeShoe.tagline}
-            </p>
-
-            {/* Delivery & Return Notes */}
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E8E8E8] bg-[#FAFAF8] px-4 py-3 text-xs">
-              <div className="flex items-start gap-2">
-                <Truck className="h-4 w-4 shrink-0 text-[#1F2937] mt-0.5" strokeWidth={1.6} />
-                <div>
-                  <p className="font-semibold text-[#1F2937]">Delivery</p>
-                  <p className="text-[#6B7280]">3-5 working days</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2">
-                <RotateCcw className="h-4 w-4 shrink-0 text-[#1F2937] mt-0.5" strokeWidth={1.6} />
-                <div>
-                  <p className="font-semibold text-[#1F2937]">Returns</p>
-                  <p className="text-[#6B7280]">7 days</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
+            {/* Action Buttons: compact Buy Now + Add to Cart side by side, WhatsApp underneath */}
             <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
-              <button
-                type="button"
-                onClick={handleAddToCart}
-                className="w-full min-h-[48px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white hover:bg-[#374151] hover:border-[#374151] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <ShoppingBag className="h-4 w-4" />
-                <span>Add to Cart</span>
-              </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] transition-colors cursor-pointer"
+                >
+                  Buy Now
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                  <span>Add to Cart</span>
+                </button>
+              </div>
 
               <a
                 href={whatsappUrl}
@@ -862,6 +727,13 @@ export function ShoeShowcase3D({
           </>
         )}
       </DetailDrawerShell>
+
+      {/* In-Page Shopify-Style Checkout & Billing Dashboard */}
+      <ShopifyCheckoutModal
+        open={Boolean(checkoutItem)}
+        item={checkoutItem}
+        onClose={() => setCheckoutItem(null)}
+      />
     </section>
   );
 }

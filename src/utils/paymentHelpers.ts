@@ -40,12 +40,14 @@ export function getPaymentStatusMeta(
   paymentMethod?: string | undefined
 ): { label: string; tone: 'accent' | 'success' | 'danger' | 'neutral' } {
   const st = String(paymentStatus || 'pending').toLowerCase();
-  if (st === 'paid') return { label: 'Paid', tone: 'success' };
+  if (st === 'paid') return { label: 'Paid & Verified', tone: 'success' };
   if (st === 'cod' || (paymentMethod === 'cod' && st === 'pending')) {
     return { label: 'Confirmed (COD)', tone: 'success' };
   }
-  if (st === 'awaiting_verification') return { label: 'Awaiting Verification', tone: 'accent' };
-  if (st === 'failed') return { label: 'Payment Failed', tone: 'danger' };
+  if (st === 'awaiting_verification' || st === 'proof_submitted') {
+    return { label: 'Paid · Verification Pending', tone: 'accent' };
+  }
+  if (st === 'failed' || st === 'rejected') return { label: 'Payment Failed', tone: 'danger' };
   if (st === 'refunded') return { label: 'Refunded', tone: 'neutral' };
   return { label: 'Pending Payment', tone: 'accent' };
 }

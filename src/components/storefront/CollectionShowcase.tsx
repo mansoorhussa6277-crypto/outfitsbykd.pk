@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, MessageCircle, Package, RotateCcw, RotateCw, ShoppingBag, Truck } from 'lucide-react';
+import { MessageCircle, ShoppingBag } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { apiFetch } from '../../utils/api';
 import { formatMoney } from '../../utils/format';
 import { DetailDrawerShell } from '../showcase/DetailDrawerShell';
+import { ZoomableFrontImage } from '../showcase/ZoomableFrontImage';
+import { ShopifyCheckoutModal, type ExpressCheckoutItem } from '../showcase/ShopifyCheckoutModal';
 import { SEED_SHOWCASE_DRESSES } from '../../data/seedCatalog';
 import { AutoFitGarmentFace } from './AutoFitGarmentHanger';
 import type { Product, ProductVariant, ShowcaseDress } from '../../types/store';
@@ -15,7 +18,6 @@ interface CollectionShowcaseProps {
 }
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
-type DetailsView = 'side' | 'front' | 'back';
 type BuyAnimPhase = 'idle' | 'playing' | 'packed';
 
 const EMPTY_HANGER_URL = '/src/assets/images/cutout_hanger_empty.webp';
@@ -48,9 +50,9 @@ const FALLBACK_GLOW_BY_TOKEN: Record<string, string> = {
 };
 
 const BAG_DIMS = {
-  mobile: { boxWidth: 116, boxHeight: 82, sideWidth: 15, mouthHeight: 14 },
-  tablet: { boxWidth: 148, boxHeight: 102, sideWidth: 20, mouthHeight: 18 },
-  desktop: { boxWidth: 148, boxHeight: 102, sideWidth: 20, mouthHeight: 18 },
+  mobile: { boxWidth: 148, boxHeight: 102, sideWidth: 20, mouthHeight: 12 },
+  tablet: { boxWidth: 178, boxHeight: 122, sideWidth: 24, mouthHeight: 14 },
+  desktop: { boxWidth: 196, boxHeight: 134, sideWidth: 28, mouthHeight: 16 },
 } as const;
 
 const CARD_WIDTH: Record<ViewportTier, number> = { mobile: 152, tablet: 176, desktop: 196 };
@@ -216,6 +218,7 @@ interface TurnState {
 
 interface BuySnapshot {
   runId: number;
+  slotKey: string;
   dress: ShowcaseDress;
   size: string;
   waUrl: string;
@@ -235,7 +238,7 @@ export function CollectionShowcase({
   embedded = false,
   previewMode = false,
 }: CollectionShowcaseProps) {
-  const { settings, currency, addToCart, cartCount } = useStore();
+  const { settings, currency, addToCart, showToast, guestSessionId } = useStore();
 
   const [liveDresses, setLiveDresses] = useState<ShowcaseDress[]>(
     () => dressesProp || cachedShowcasePayload?.dresses || INITIAL_SEED_DRESSES
@@ -291,17 +294,14 @@ export function CollectionShowcase({
 
   // Details & Buy-to-bag state
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [detailsView, setDetailsView] = useState<DetailsView>('front');
-  const [viewerFailed, setViewerFailed] = useState(false);
   const [selectedSize, setSelectedSize] = useState('');
   const [sizePrompt, setSizePrompt] = useState(false);
   const [buyAnimPhase, setBuyAnimPhase] = useState<BuyAnimPhase>('idle');
-  const [bagConfirmText, setBagConfirmText] = useState('');
-  const [pendingWaUrl, setPendingWaUrl] = useState('');
   const [buyingDressId, setBuyingDressId] = useState<string | null>(null);
   const [buyingSlotKey, setBuyingSlotKey] = useState<string | null>(null);
   const [removedFromHanger, setRemovedFromHanger] = useState(false);
   const [buySnapshot, setBuySnapshot] = useState<BuySnapshot | null>(null);
+  const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
 
   const [stageWidth, setStageWidth] = useState<number>(() =>
     typeof window === 'undefined' ? 1280 : window.innerWidth
@@ -579,6 +579,7 @@ export function CollectionShowcase({
 
   const turnStatesRef = useRef<Record<string, TurnState>>({});
   const swingStatesRef = useRef<Record<string, { angle: number; vel: number }>>({});
+  const hangerRecoilRef = useRef<{ slotKey: string; startTime: number } | null>(null);
   const activeHoveredSlotRef = useRef<string | null>(null);
   const touchActiveKeyRef = useRef<string | null>(null);
   touchActiveKeyRef.current = touchActiveKey;
@@ -781,9 +782,30 @@ export function CollectionShowcase({
         }
       }
 
+      // Realistic sharp empty-hanger recoil when the garment lifts off
+      const recoil = hangerRecoilRef.current;
+      const isRecoiling = !reduced && recoil !== null && recoil.slotKey === key;
+      let recoilSwingDeg = 0;
+      let recoilHopY = 0;
+      let recoilYawDeg = 0;
+      if (isRecoiling && recoil) {
+        const recoilT = Math.max(0, (now - recoil.startTime) * 0.001);
+        if (recoilT < 2.35) {
+          // Sharp initial whip + brisk multi-swing damped oscillation (light empty wood hanger)
+          recoilSwingDeg = -28 * Math.exp(-2.15 * recoilT) * Math.sin(18.5 * recoilT);
+          // Crisp upward pop as garment weight unloads from the wire hook
+          recoilHopY = -7.5 * Math.exp(-7.2 * recoilT) * Math.cos(25 * recoilT);
+          // Light organic Y-axis flutter around the chrome hook pivot
+          recoilYawDeg = 18 * Math.exp(-2.3 * recoilT) * Math.sin(13.5 * recoilT);
+          anyTurning = true;
+        } else {
+          hangerRecoilRef.current = null;
+        }
+      }
+
       // Soft, slow organic sway around each garment's hanging hook axis
       const swayPhase = slot.dressIdx * 1.17 + slot.slotIdx * 0.43;
-      const idleSwingDeg = reduced
+      const idleSwingDeg = reduced || isRecoiling
         ? 0
         : (Math.sin(tSec * 0.78 + swayPhase) * 1.15 + Math.sin(tSec * 0.36 + swayPhase * 1.6) * 0.45) *
           (1 - 0.55 * e);
@@ -794,12 +816,12 @@ export function CollectionShowcase({
       const bendYawDeg = reduced ? 0 : sw.angle * 0.28 * (1 - e);
 
       const scaleFactor = 1 + (HOVER_SCALE - 1) * e;
-      const tiltDeg = slopeDeg * (1 - 0.65 * e) + idleSwingDeg + sw.angle;
+      const tiltDeg = slopeDeg * (1 - 0.65 * e) + idleSwingDeg + sw.angle + recoilSwingDeg;
 
       const slotEl = slotRefs.current[key];
       if (slotEl) {
         const tx = centerX - cw / 2;
-        const ty = ropeY - hOffY;
+        const ty = ropeY - hOffY + recoilHopY;
         slotEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scaleFactor.toFixed(4)}) rotate(${tiltDeg.toFixed(2)}deg)`;
 
         const isBuyingSlot = phase !== 'idle' && (buySlotKey ? key === buySlotKey : slot.dress.id === buyId);
@@ -810,7 +832,9 @@ export function CollectionShowcase({
       const innerEl = innerRefs.current[key];
       const sideFaceEl = sideFaceRefs.current[key];
       const frontFaceEl = frontFaceRefs.current[key];
-      if (innerEl && sideFaceEl && frontFaceEl) {
+      if (isRecoiling && innerEl) {
+        innerEl.style.transform = `rotateY(${recoilYawDeg.toFixed(2)}deg)`;
+      } else if (innerEl && sideFaceEl && frontFaceEl) {
         const p = st?.p ?? 0;
         if (reduced) {
           innerEl.style.transform = 'rotateY(0deg)';
@@ -1219,36 +1243,10 @@ export function CollectionShowcase({
     setSelectedIndex(dressIdx);
     setSelectedSize('');
     setSizePrompt(false);
-    setDetailsView('front');
-    setViewerFailed(false);
     setDetailsOpen(true);
   };
 
   const activeDress = useMemo(() => dresses[selectedIndex] || dresses[0] || null, [dresses, selectedIndex]);
-
-  // Details panel drag rotation
-  const detailsRotatorRef = useRef<HTMLDivElement | null>(null);
-  const detailsDragRef = useRef({
-    active: false,
-    dragging: false,
-    pointerId: null as number | null,
-    startX: 0,
-    startAngle: 0,
-    currentAngle: 0,
-  });
-
-  useEffect(() => {
-    if (!detailsOpen) return;
-    const angle = detailsView === 'back' ? 180 : detailsView === 'side' ? -18 : 0;
-    detailsDragRef.current.currentAngle = angle;
-    const el = detailsRotatorRef.current;
-    if (el) {
-      el.style.transition = prefersReducedMotion
-        ? 'none'
-        : 'transform 550ms cubic-bezier(0.42, 0, 0.58, 1)';
-      el.style.transform = `rotateY(${angle}deg)`;
-    }
-  }, [detailsOpen, detailsView, activeDress?.id, prefersReducedMotion]);
 
   // WhatsApp & Cart helpers
   const whatsappNumber =
@@ -1342,20 +1340,13 @@ export function CollectionShowcase({
     [addToCart, previewMode]
   );
 
-  // Buy-to-bag animation refs
+  // Buy-to-bag animation refs (matte-black rising boutique tote in bottom-right corner)
   const bagShadowRef = useRef<HTMLDivElement | null>(null);
-  const itemShadowRef = useRef<HTMLDivElement | null>(null);
   const boxBackRef = useRef<HTMLDivElement | null>(null);
   const boxFrontRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<SVGSVGElement | null>(null);
   const clipPocketRef = useRef<HTMLDivElement | null>(null);
   const animItemRef = useRef<HTMLDivElement | null>(null);
-  const foldHalfYRef = useRef<HTMLDivElement | null>(null);
-  const foldQuarterXRef = useRef<HTMLDivElement | null>(null);
-  const backFlapRef = useRef<HTMLDivElement | null>(null);
-  const frontFlapRef = useRef<HTMLDivElement | null>(null);
-  const tapeRef = useRef<HTMLDivElement | null>(null);
-  const packedBadgeRef = useRef<HTMLDivElement | null>(null);
   const buyTimersRef = useRef<number[]>([]);
   const buyAnimsRef = useRef<Animation[]>([]);
 
@@ -1393,37 +1384,14 @@ export function CollectionShowcase({
     hasCommittedCartRef.current = false;
     resetBuyState();
 
-    const bagAnchor = bagAnchorRef.current;
     const bagShadow = bagShadowRef.current;
-    const itemShadow = itemShadowRef.current;
     const boxBack = boxBackRef.current;
     const boxFront = boxFrontRef.current;
     const handleEl = handleRef.current;
     const clipPocket = clipPocketRef.current;
     const itemEl = animItemRef.current;
-    const foldHalfY = foldHalfYRef.current;
-    const foldQuarterX = foldQuarterXRef.current;
-    const backFlap = backFlapRef.current;
-    const frontFlap = frontFlapRef.current;
-    const tape = tapeRef.current;
-    const packedBadge = packedBadgeRef.current;
 
-    if (
-      !bagAnchor ||
-      !bagShadow ||
-      !itemShadow ||
-      !boxBack ||
-      !boxFront ||
-      !handleEl ||
-      !clipPocket ||
-      !itemEl ||
-      !foldHalfY ||
-      !foldQuarterX ||
-      !backFlap ||
-      !frontFlap ||
-      !tape ||
-      !packedBadge
-    ) {
+    if (!bagShadow || !boxBack || !boxFront || !handleEl || !clipPocket || !itemEl) {
       return;
     }
 
@@ -1434,9 +1402,11 @@ export function CollectionShowcase({
     };
 
     const rafId = window.requestAnimationFrame(() => {
-      const bagRect = bagAnchor.getBoundingClientRect();
-      const bagLeft = bagRect.left;
-      const bagTop = bagRect.top;
+      // Dynamic bottom-right corner position (same side as the details drawer)
+      const rightPad = buySnapshot.tier === 'mobile' ? 18 : 34;
+      const bottomPad = buySnapshot.tier === 'mobile' ? 20 : 30;
+      const bagLeft = Math.max(12, window.innerWidth - bagDims.boxWidth - bagDims.sideWidth - rightPad);
+      const bagTop = Math.max(140, window.innerHeight - bagDims.boxHeight - bottomPad);
       const bagCenterX = bagLeft + bagDims.boxWidth / 2;
 
       const startLeft = buySnapshot.startRect.left;
@@ -1454,21 +1424,13 @@ export function CollectionShowcase({
       clipPocket.style.left = '0px';
       clipPocket.style.top = '0px';
       clipPocket.style.width = '100vw';
-      clipPocket.style.height = `${Math.round(bagTop + bagDims.boxHeight - 2)}px`;
+      clipPocket.style.height = `${Math.round(bagTop + bagDims.boxHeight - 4)}px`;
       clipPocket.style.overflow = 'hidden';
 
-      bagShadow.style.left = `${bagLeft - 8}px`;
-      bagShadow.style.top = `${bagTop + bagDims.boxHeight - 9}px`;
-      bagShadow.style.width = `${bagDims.boxWidth + 26}px`;
-      bagShadow.style.height = '18px';
-
-      const shadowW = Math.round(bagDims.boxWidth * 0.85);
-      const shadowBaseX = startCenterX - shadowW / 2;
-      const shadowBaseY = startTop + startH - 8;
-      itemShadow.style.left = `${shadowBaseX}px`;
-      itemShadow.style.top = `${shadowBaseY}px`;
-      itemShadow.style.width = `${shadowW}px`;
-      itemShadow.style.height = '14px';
+      bagShadow.style.left = `${bagLeft - 6}px`;
+      bagShadow.style.top = `${bagTop + bagDims.boxHeight - 10}px`;
+      bagShadow.style.width = `${bagDims.boxWidth + bagDims.sideWidth + 46}px`;
+      bagShadow.style.height = '20px';
 
       itemEl.style.left = `${startLeft}px`;
       itemEl.style.top = `${startTop}px`;
@@ -1476,18 +1438,11 @@ export function CollectionShowcase({
       itemEl.style.height = `${startH}px`;
       itemEl.style.visibility = 'visible';
       itemEl.style.opacity = '0';
-      itemEl.style.transform = 'translate3d(0px, 0px, 0) scale(1, 1)';
-
-      foldHalfY.style.transform = 'scaleY(1)';
-      foldQuarterX.style.transform = 'scaleX(1)';
-
-      packedBadge.style.left = `${Math.max(8, bagCenterX - 58)}px`;
-      packedBadge.style.top = `${Math.max(8, bagTop - bagDims.mouthHeight - 44)}px`;
-      packedBadge.style.opacity = '0';
-      packedBadge.style.transform = 'translate3d(0, 8px, 0) scale(0.85)';
+      itemEl.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
 
       const completeCleanup = () => {
         resetBuyState();
+        hangerRecoilRef.current = null;
         isAnimatingRef.current = false;
         hasCommittedCartRef.current = false;
         setBuySnapshot(null);
@@ -1495,8 +1450,6 @@ export function CollectionShowcase({
         setBuyingSlotKey(null);
         setRemovedFromHanger(false);
         setBuyAnimPhase('idle');
-        setBagConfirmText('');
-        setPendingWaUrl('');
       };
 
       const commitOnce = () => {
@@ -1505,93 +1458,117 @@ export function CollectionShowcase({
         commitDressToCartRef.current(buySnapshot.dress, buySnapshot.size);
       };
 
+      const buildExpressItem = (): ExpressCheckoutItem => {
+        const d = buySnapshot.dress;
+        const syntheticId = -hashDressKey(`${d.id}-${buySnapshot.size}`);
+        const effectivePrice =
+          d.salePrice != null && d.salePrice > 0 && d.salePrice < d.price ? Number(d.salePrice) : Number(d.price);
+        return {
+          product_id: syntheticId,
+          variant_id: syntheticId,
+          title: d.name,
+          variant_title: `Size: ${buySnapshot.size}`,
+          sku: `KD-${Math.abs(syntheticId)}`,
+          price: effectivePrice,
+          quantity: 1,
+          image: d.frontImage,
+          weight: 0.6,
+        };
+      };
+
       if (buySnapshot.reducedMotion) {
         setRemovedFromHanger(true);
-        boxBack.style.opacity = '1';
-        boxBack.style.transform = 'translate3d(0, 0px, 0)';
-        boxFront.style.opacity = '1';
-        boxFront.style.transform = 'translate3d(0, 0px, 0)';
-        bagShadow.style.opacity = '0.85';
-        itemShadow.style.opacity = '0';
-        backFlap.style.transform = 'scaleY(1)';
-        frontFlap.style.transform = 'scaleY(1)';
-        tape.style.opacity = '1';
-        itemEl.style.opacity = '1';
-        track(itemEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }));
-
-        const tHide = window.setTimeout(() => {
-          itemEl.style.visibility = 'hidden';
-          itemEl.style.opacity = '0';
-          setBuyAnimPhase('packed');
-          commitOnce();
-          track(
-            packedBadge.animate(
-              [
-                { opacity: 0, transform: 'translate3d(0, 6px, 0) scale(0.95)' },
-                { opacity: 1, transform: 'translate3d(0, 0px, 0) scale(1)' },
-              ],
-              { duration: 240, easing: 'ease-out', fill: 'forwards' }
-            )
-          );
-        }, 320);
-
-        const tWa = window.setTimeout(() => openWhatsappTab(buySnapshot.waUrl), 900);
-        const tReset = window.setTimeout(completeCleanup, 3200);
-        buyTimersRef.current = [tHide, tWa, tReset];
+        commitOnce();
+        const tOpenCheckout = window.setTimeout(() => {
+          setCheckoutItem(buildExpressItem());
+          completeCleanup();
+        }, 420);
+        buyTimersRef.current = [tOpenCheckout];
         return;
       }
 
-      // Direct one-piece motion: garment stays on its hanger at full size (NO shrink, NO fold)
-      // and travels smoothly straight into the bag opening, disappearing inside before flaps close.
-      const targetBagX = bagCenterX - startCenterX;
-      const entryCenterY = bagTop - bagDims.mouthHeight - startH * 0.12;
-      const entryTranslateY = entryCenterY - startCenterY;
-      const dropCenterY = bagTop + bagDims.boxHeight * 0.78;
-      const dropTranslateY = dropCenterY - startCenterY;
-      const arcPeakX = targetBagX * 0.52;
-      const arcPeakY = Math.min(-48, entryTranslateY * 0.35 - 40);
-
-      boxBack.style.opacity = '1';
-      boxBack.style.transform = 'translate3d(0px, 0px, 0)';
-      boxFront.style.opacity = '1';
-      boxFront.style.transform = 'translate3d(0px, 0px, 0)';
-      bagShadow.style.opacity = '0.82';
-      itemShadow.style.opacity = '0';
-      backFlap.style.transform = 'scaleY(0)';
-      frontFlap.style.transform = 'scaleY(0)';
-      tape.style.opacity = '0';
-      handleEl.style.transform = 'rotate(0deg)';
-      itemEl.style.transformOrigin = '50% 8%';
-      itemEl.style.willChange = 'transform, opacity';
-
-      const tLeaveHanger = window.setTimeout(() => {
-        setRemovedFromHanger(true);
-        itemEl.style.opacity = '1';
-      }, 40);
-
-      // Single smooth continuous arc straight from rope directly into the bag opening
-      const mainFlightAnim = track(
-        itemEl.animate(
+      // 1) Matte-black bag rises smoothly from bottom-right off-screen into view
+      const riseKeyframes: Keyframe[] = [
+        { offset: 0, opacity: 0, transform: 'translate3d(0px, 140px, 0) scale(0.94)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        { offset: 1, opacity: 1, transform: 'translate3d(0px, 0px, 0) scale(1)' },
+      ];
+      track(boxBack.animate(riseKeyframes, { duration: 420, fill: 'forwards' }));
+      track(boxFront.animate(riseKeyframes, { duration: 420, fill: 'forwards' }));
+      track(
+        bagShadow.animate(
           [
-            { offset: 0, opacity: 1, transform: 'translate3d(0px, 0px, 0)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-            { offset: 0.42, opacity: 1, transform: `translate3d(${Math.round(arcPeakX)}px, ${Math.round(arcPeakY)}px, 0)`, easing: 'ease-in-out' },
-            { offset: 0.72, opacity: 1, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(entryTranslateY)}px, 0)`, easing: 'cubic-bezier(0.32, 0, 0.67, 0)' },
-            { offset: 0.92, opacity: 0.92, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(dropTranslateY)}px, 0)`, easing: 'ease-in' },
-            { offset: 1, opacity: 0, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(dropTranslateY + 24)}px, 0)` },
+            { offset: 0, opacity: 0, transform: 'translate3d(0px, 42px, 0) scale(0.75)' },
+            { offset: 1, opacity: 1, transform: 'translate3d(0px, 0px, 0) scale(1)' },
           ],
-          { delay: 40, duration: 1180, fill: 'forwards' }
+          { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
         )
       );
 
-      track(
-        itemShadow.animate(
+      // 2) Detach garment ONLY from hanger (empty wooden hanger stays hanging on the rod and shakes sharply!)
+      const activeSlotKey = buySnapshot.slotKey;
+      const tLeaveHanger = window.setTimeout(() => {
+        setRemovedFromHanger(true);
+        itemEl.style.opacity = '1';
+        if (activeSlotKey) {
+          hangerRecoilRef.current = { slotKey: activeSlotKey, startTime: performance.now() };
+          wakeRaf();
+        }
+      }, 60);
+
+      // 3) Unfolded garment lifts slightly UP off the hanger, moves smoothly toward back-right & shrinks gently
+      //    into the open mouth of the matte-black bag (NO folding, NO hanger!)
+      const targetBagX = bagCenterX - startCenterX;
+      const entryCenterY = bagTop - bagDims.mouthHeight - startH * 0.12;
+      const entryTranslateY = entryCenterY - startCenterY;
+      const dropCenterY = bagTop + bagDims.boxHeight * 0.56;
+      const dropTranslateY = dropCenterY - startCenterY;
+      const liftY = -62;
+      const midX = targetBagX * 0.58;
+      const midY = Math.min(-42, entryTranslateY * 0.35 - 26);
+
+      itemEl.style.transformOrigin = '50% 18%';
+      itemEl.style.willChange = 'transform, opacity';
+
+      const mainFlightAnim = track(
+        itemEl.animate(
           [
-            { offset: 0, opacity: 0.22, transform: 'translate3d(0px, 0px, 0)' },
-            { offset: 0.55, opacity: 0.12, transform: `translate3d(${Math.round(arcPeakX)}px, ${Math.round((bagTop + bagDims.boxHeight - shadowBaseY) * 0.5)}px, 0)` },
-            { offset: 0.85, opacity: 0.18, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(bagTop + bagDims.boxHeight - shadowBaseY)}px, 0)` },
-            { offset: 1, opacity: 0, transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(bagTop + bagDims.boxHeight - shadowBaseY)}px, 0)` },
+            {
+              offset: 0,
+              opacity: 1,
+              transform: 'translate3d(0px, 0px, 0) scale(1) rotate(0deg)',
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            },
+            {
+              offset: 0.28,
+              opacity: 1,
+              transform: `translate3d(${Math.round(targetBagX * 0.22)}px, ${liftY}px, 0) scale(0.94) rotate(-5deg)`,
+              easing: 'ease-in-out',
+            },
+            {
+              offset: 0.56,
+              opacity: 1,
+              transform: `translate3d(${Math.round(midX)}px, ${Math.round(midY)}px, 0) scale(0.76) rotate(4deg)`,
+              easing: 'cubic-bezier(0.32, 0, 0.67, 0)',
+            },
+            {
+              offset: 0.78,
+              opacity: 1,
+              transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(entryTranslateY)}px, 0) scale(0.56) rotate(0deg)`,
+              easing: 'cubic-bezier(0.4, 0, 1, 1)',
+            },
+            {
+              offset: 0.94,
+              opacity: 0.96,
+              transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(dropTranslateY)}px, 0) scale(0.48) rotate(0deg)`,
+              easing: 'ease-in',
+            },
+            {
+              offset: 1,
+              opacity: 0,
+              transform: `translate3d(${Math.round(targetBagX)}px, ${Math.round(dropTranslateY + 26)}px, 0) scale(0.44) rotate(0deg)`,
+            },
           ],
-          { delay: 40, duration: 1180, easing: 'ease-out', fill: 'forwards' }
+          { delay: 60, duration: 1180, fill: 'forwards' }
         )
       );
 
@@ -1601,59 +1578,70 @@ export function CollectionShowcase({
         itemEl.style.willChange = '';
       };
 
-      // Close flaps & seal once garment is inside
-      track(backFlap.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { delay: 1180, duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
-      track(frontFlap.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { delay: 1180, duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
-      track(tape.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 1400, duration: 180, easing: 'ease-out', fill: 'forwards' }));
-
-      // Single satisfying bag bounce
-      const bounceKeyframes: Keyframe[] = [
-        { offset: 0, transform: 'translate3d(0, 0px, 0) scale(1, 1)', easing: 'ease-out' },
-        { offset: 0.38, transform: 'translate3d(0, -7px, 0) scale(0.98, 1.03)', easing: 'ease-in' },
-        { offset: 0.72, transform: 'translate3d(0, 2px, 0) scale(1.02, 0.98)', easing: 'ease-out' },
-        { offset: 1, transform: 'translate3d(0, 0px, 0) scale(1, 1)' },
+      // 4) Weighted catch dip on the bag right as the garment drops inside
+      const catchKeyframes: Keyframe[] = [
+        { offset: 0, transform: 'translate3d(0px, 0px, 0) scale(1, 1)', easing: 'ease-in' },
+        { offset: 0.35, transform: 'translate3d(0px, 9px, 0) scale(1.03, 0.96)', easing: 'ease-out' },
+        { offset: 0.7, transform: 'translate3d(0px, -3px, 0) scale(0.99, 1.01)', easing: 'ease-in-out' },
+        { offset: 1, transform: 'translate3d(0px, 0px, 0) scale(1, 1)' },
       ];
-      track(boxBack.animate(bounceKeyframes, { delay: 1320, duration: 380, fill: 'forwards' }));
-      track(boxFront.animate(bounceKeyframes, { delay: 1320, duration: 380, fill: 'forwards' }));
+      track(boxBack.animate(catchKeyframes, { delay: 1140, duration: 420, fill: 'forwards' }));
+      track(boxFront.animate(catchKeyframes, { delay: 1140, duration: 420, fill: 'forwards' }));
       track(
         handleEl.animate(
           [
             { offset: 0, transform: 'rotate(0deg)', easing: 'ease-out' },
-            { offset: 0.35, transform: 'rotate(-5deg)', easing: 'ease-in-out' },
-            { offset: 0.7, transform: 'rotate(3deg)', easing: 'ease-in-out' },
+            { offset: 0.32, transform: 'rotate(-6deg)', easing: 'ease-in-out' },
+            { offset: 0.68, transform: 'rotate(4deg)', easing: 'ease-in-out' },
             { offset: 1, transform: 'rotate(0deg)' },
           ],
-          { delay: 1320, duration: 420, fill: 'forwards' }
+          { delay: 1140, duration: 460, fill: 'forwards' }
         )
       );
       track(
         bagShadow.animate(
           [
-            { offset: 0, opacity: 0.82, transform: 'scale(1)' },
-            { offset: 0.4, opacity: 0.55, transform: 'scale(0.9)' },
-            { offset: 1, opacity: 0.82, transform: 'scale(1)' },
+            { offset: 0, opacity: 1, transform: 'scale(1)' },
+            { offset: 0.35, opacity: 1, transform: 'scale(1.06)' },
+            { offset: 1, opacity: 1, transform: 'scale(1)' },
           ],
-          { delay: 1320, duration: 380, easing: 'ease-out', fill: 'forwards' }
+          { delay: 1140, duration: 420, easing: 'ease-out', fill: 'forwards' }
         )
       );
 
-      const tPacked = window.setTimeout(() => {
+      // Commit item to cart once dropped inside
+      const tCommit = window.setTimeout(() => {
         setBuyAnimPhase('packed');
         commitOnce();
+      }, 1220);
+
+      // 5) Bag slowly disappears back down after garment is inside
+      const exitKeyframes: Keyframe[] = [
+        { offset: 0, opacity: 1, transform: 'translate3d(0px, 0px, 0) scale(1)', easing: 'ease-in' },
+        { offset: 1, opacity: 0, transform: 'translate3d(0px, 72px, 0) scale(0.95)' },
+      ];
+      const tBagExit = window.setTimeout(() => {
+        track(boxBack.animate(exitKeyframes, { duration: 680, fill: 'forwards' }));
+        track(boxFront.animate(exitKeyframes, { duration: 680, fill: 'forwards' }));
         track(
-          packedBadge.animate(
+          bagShadow.animate(
             [
-              { offset: 0, opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.85)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-              { offset: 1, opacity: 1, transform: 'translate3d(0, 0px, 0) scale(1)' },
+              { offset: 0, opacity: 1, transform: 'translate3d(0px, 0px, 0) scale(1)' },
+              { offset: 1, opacity: 0, transform: 'translate3d(0px, 28px, 0) scale(0.85)' },
             ],
-            { duration: 260, fill: 'forwards' }
+            { duration: 680, easing: 'ease-in', fill: 'forwards' }
           )
         );
-      }, 1580);
+      }, 1720);
 
-      const tWa = window.setTimeout(() => openWhatsappTab(buySnapshot.waUrl), 2100);
-      const tReset = window.setTimeout(completeCleanup, 4200);
-      buyTimersRef.current = [tLeaveHanger, tPacked, tWa, tReset];
+      // 6) Stay on the same page and open the Shopify-style checkout dashboard right after the bag finishes disappearing
+      const tOpenCheckout = window.setTimeout(() => {
+        const itemForCheckout = buildExpressItem();
+        completeCleanup();
+        setCheckoutItem(itemForCheckout);
+      }, 2420);
+
+      buyTimersRef.current = [tLeaveHanger, tCommit, tBagExit, tOpenCheckout];
     });
 
     return () => {
@@ -1661,7 +1649,7 @@ export function CollectionShowcase({
       resetBuyState();
       isAnimatingRef.current = false;
     };
-  }, [buySnapshot, resetBuyState]);
+  }, [buySnapshot, resetBuyState, wakeRaf]);
 
   const handleBuyNow = () => {
     if (!activeDress || buyAnimPhase !== 'idle' || isAnimatingRef.current) return;
@@ -1709,16 +1697,18 @@ export function CollectionShowcase({
       : { left: window.innerWidth / 2 - cardWidth / 2, top: 160, width: cardWidth, height: cardHeight };
 
     const waUrl = buildWhatsappUrl(activeDress, selectedSize);
+
+    // Immediately close the details dashboard before the hanger/bag animation runs!
+    setDetailsOpen(false);
     setSizePrompt(false);
     setHasInteracted(true);
     setBuyingDressId(activeDress.id);
     setBuyingSlotKey(slotKey);
     setRemovedFromHanger(false);
-    setPendingWaUrl(waUrl);
-    setBagConfirmText(`${activeDress.name} (${selectedSize}) packed`);
     setBuyAnimPhase('playing');
     setBuySnapshot({
       runId: Date.now(),
+      slotKey,
       dress: activeDress,
       size: selectedSize,
       waUrl,
@@ -1983,373 +1973,143 @@ export function CollectionShowcase({
       >
         {activeDress && (
           <>
-            {/* Interactive Side / Front / Back Viewer */}
-              <div className="space-y-3">
-                <div
-                  className="showcase-outer-3d relative mx-auto w-full h-[230px] sm:h-[260px] max-w-[230px] cursor-grab active:cursor-grabbing select-none rounded-xl border border-[#F0F1F3] bg-[#FAFAF9] px-4 py-3"
-                  style={{ touchAction: 'pan-y' }}
-                  onPointerDown={(e) => {
-                    detailsDragRef.current = {
-                      active: true,
-                      dragging: false,
-                      pointerId: e.pointerId,
-                      startX: e.clientX,
-                      startAngle: detailsDragRef.current.currentAngle,
-                      currentAngle: detailsDragRef.current.currentAngle,
-                    };
-                    if (detailsRotatorRef.current) detailsRotatorRef.current.style.transition = 'none';
-                    try {
-                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                  onPointerMove={(e) => {
-                    const dd = detailsDragRef.current;
-                    if (!dd.active || dd.pointerId !== e.pointerId) return;
-                    const dx = e.clientX - dd.startX;
-                    if (!dd.dragging && Math.abs(dx) < 4) return;
-                    dd.dragging = true;
-                    const nextAngle = dd.startAngle + dx * 0.9;
-                    dd.currentAngle = nextAngle;
-                    if (detailsRotatorRef.current) {
-                      detailsRotatorRef.current.style.transform = `rotateY(${nextAngle.toFixed(2)}deg)`;
-                    }
-                  }}
-                  onPointerUp={(e) => {
-                    const dd = detailsDragRef.current;
-                    if (!dd.active || dd.pointerId !== e.pointerId) return;
-                    dd.active = false;
-                    try {
-                      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-                    } catch {
-                      // ignore
-                    }
-                    if (!dd.dragging) {
-                      setDetailsView((v) => (v === 'side' ? 'front' : v === 'front' ? 'back' : 'side'));
-                      return;
-                    }
-                    dd.dragging = false;
-                    const normalized = ((dd.currentAngle % 360) + 360) % 360;
-                    const showBack = normalized > 90 && normalized < 270;
-                    const snapAngle = showBack ? 180 : detailsView === 'side' ? -18 : 0;
-                    dd.currentAngle = snapAngle;
-                    if (detailsRotatorRef.current) {
-                      detailsRotatorRef.current.style.transition = prefersReducedMotion
-                        ? 'none'
-                        : 'transform 500ms cubic-bezier(0.42, 0, 0.58, 1)';
-                      detailsRotatorRef.current.style.transform = `rotateY(${snapAngle}deg)`;
-                    }
-                    setDetailsView(showBack ? 'back' : detailsView === 'side' ? 'side' : 'front');
-                  }}
-                >
-                  {viewerFailed ? (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-center">
-                      <Package className="h-7 w-7 text-[#9CA3AF]" strokeWidth={1.5} />
-                      <span className="text-xs text-[#6B7280]">{activeDress.name}</span>
-                    </div>
-                  ) : (
-                    <div ref={detailsRotatorRef} className="showcase-details-inner-3d relative h-full w-full">
-                      <div className="showcase-face showcase-face-front flex items-center justify-center">
-                        <img
-                          src={
-                            detailsView === 'side'
-                              ? activeDress.sideImage || activeDress.frontImage
-                              : activeDress.frontImage
-                          }
-                          alt={`${activeDress.name} ${detailsView}`}
-                          draggable={false}
-                          referrerPolicy="no-referrer"
-                          onError={() => setViewerFailed(true)}
-                          style={{ filter: DETAILS_VIEWER_SHADOW }}
-                          className="h-full w-full object-contain select-none pointer-events-none"
-                        />
-                      </div>
-                      <div className="showcase-face showcase-face-back flex items-center justify-center">
-                        <img
-                          src={activeDress.backImage || activeDress.frontImage}
-                          alt={`${activeDress.name} back`}
-                          draggable={false}
-                          referrerPolicy="no-referrer"
-                          style={{ filter: DETAILS_VIEWER_SHADOW }}
-                          className="h-full w-full object-contain select-none pointer-events-none"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
+            {/* Front-only zoomable studio view */}
+            <ZoomableFrontImage
+              src={activeDress.frontImage}
+              alt={activeDress.name}
+              shadowFilter={DETAILS_VIEWER_SHADOW}
+              containerClassName="h-[260px] sm:h-[300px] max-w-[300px]"
+            />
 
-                <div className="flex items-center justify-center gap-2">
-                  {(['side', 'front', 'back'] as DetailsView[]).map((view) => (
+            {/* Price */}
+            <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
+              <div className="flex items-baseline gap-3 tabular-nums">
+                <span className="text-2xl font-semibold text-[#1F2937]">
+                  {formatMoney(activeEffectivePrice, currency)}
+                </span>
+                {activeHasSale && (
+                  <span className="text-sm text-[#6B7280] line-through">
+                    {formatMoney(activeDress.price, currency)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Sizes */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                  Select Size {selectedSize ? `· ${selectedSize}` : ''}
+                </span>
+                {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {activeDress.sizes.map((size) => {
+                  const active = selectedSize === size;
+                  return (
                     <button
-                      key={view}
+                      key={size}
                       type="button"
                       onClick={() => {
-                        setViewerFailed(false);
-                        setDetailsView(view);
+                        setSelectedSize(size);
+                        setSizePrompt(false);
                       }}
-                      className={`min-h-[44px] rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        detailsView === view
+                      className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
                           ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                          : sizePrompt
+                          ? 'border-[#DC2626] bg-white text-[#1F2937]'
                           : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                       }`}
                     >
-                      {view}
+                      {size}
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setDetailsView((v) => (v === 'side' ? 'front' : v === 'front' ? 'back' : 'side'))}
-                    aria-label="Cycle garment angle"
-                    className="min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center border border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937] transition-colors cursor-pointer"
-                  >
-                    <RotateCw className="h-4 w-4" />
-                  </button>
-                </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Direct Action Buttons: compact Buy Now + Add to Cart side by side, WhatsApp underneath */}
+            <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={buyAnimPhase !== 'idle'}
+                  onClick={handleBuyNow}
+                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  {buyAnimPhase !== 'idle' ? 'Packing...' : 'Buy Now'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={buyAnimPhase !== 'idle'}
+                  onClick={async () => {
+                    if (!selectedSize) {
+                      setSizePrompt(true);
+                      return;
+                    }
+                    const d = activeDress;
+                    const chosenSize = selectedSize;
+                    await commitDressToCartRef.current(d, chosenSize);
+                    const sid = guestSessionId || `guest_${Date.now()}`;
+                    const effectivePrice =
+                      d.salePrice != null && d.salePrice > 0 && d.salePrice < d.price ? Number(d.salePrice) : Number(d.price);
+                    apiFetch('/api/cart/sync', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        session_id: sid,
+                        subtotal: effectivePrice,
+                        items: [{ title: d.name, variant_title: chosenSize, price: effectivePrice, quantity: 1, image: d.frontImage }],
+                      }),
+                    }).catch(() => {});
+                    showToast(`${d.name} (${chosenSize}) added to cart`, 'success');
+                    setDetailsOpen(false);
+                  }}
+                  className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-1.5 border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                  <span>Add to Cart</span>
+                </button>
               </div>
 
-              {/* Price & Fabric */}
-              <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
-                <div className="flex items-baseline gap-3 tabular-nums">
-                  <span className="text-2xl font-semibold text-[#1F2937]">
-                    {formatMoney(activeEffectivePrice, currency)}
-                  </span>
-                  {activeHasSale && (
-                    <span className="text-sm text-[#6B7280] line-through">
-                      {formatMoney(activeDress.price, currency)}
-                    </span>
-                  )}
-                </div>
-                {activeDress.fabric && <span className="text-xs text-[#6B7280]">{activeDress.fabric}</span>}
-              </div>
-
-              {/* Sizes */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
-                    Select Size {selectedSize ? `· ${selectedSize}` : ''}
-                  </span>
-                  {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {activeDress.sizes.map((size) => {
-                    const active = selectedSize === size;
-                    return (
-                      <button
-                        key={size}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSize(size);
-                          setSizePrompt(false);
-                        }}
-                        className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                          active
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
-                            : sizePrompt
-                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
-                        }`}
-                      >
-                        {size}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <p className="text-sm leading-relaxed text-[#4B5563]">{activeDress.description}</p>
-
-              {/* Delivery & Return Notes */}
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E8E8E8] bg-[#FAFAF8] px-4 py-3 text-xs">
-                <div className="flex items-start gap-2">
-                  <Truck className="h-4 w-4 shrink-0 text-[#1F2937] mt-0.5" strokeWidth={1.6} />
-                  <div>
-                    <p className="font-semibold text-[#1F2937]">Delivery</p>
-                    <p className="text-[#6B7280]">3-5 working days</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <RotateCcw className="h-4 w-4 shrink-0 text-[#1F2937] mt-0.5" strokeWidth={1.6} />
-                  <div>
-                    <p className="font-semibold text-[#1F2937]">Returns</p>
-                    <p className="text-[#6B7280]">7 days</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Kraft Bag Preview + Buy & WhatsApp */}
-              <div className="border-t border-[#E8E8E8] pt-4 space-y-4">
-                <div className="flex items-center justify-between gap-4 rounded-xl border border-[#E8E8E8] bg-[#FAFAF8] px-4 py-4">
-                  <div className="relative flex items-end pl-1 pt-5 pb-1">
-                    <div
-                      ref={bagAnchorRef}
-                      style={{ width: `${bagDims.boxWidth}px`, height: `${bagDims.boxHeight}px` }}
-                      className="relative shrink-0"
-                    >
-                      <div
-                        className="absolute inset-0 transition-opacity duration-150"
-                        style={{ opacity: buyAnimPhase === 'playing' || buyAnimPhase === 'packed' ? 0 : 1 }}
-                      >
-                        <div
-                          style={{
-                            position: 'absolute',
-                            left: 0,
-                            top: `-${bagDims.mouthHeight}px`,
-                            width: `${bagDims.boxWidth}px`,
-                            height: `${bagDims.boxHeight + bagDims.mouthHeight}px`,
-                            background: 'linear-gradient(180deg, #A48E6F 0%, #BFA988 38%, #CEBA9B 100%)',
-                            border: '1.5px solid #A89373',
-                            borderRadius: '3px',
-                          }}
-                        >
-                          <svg
-                            viewBox="0 0 100 40"
-                            style={{
-                              position: 'absolute',
-                              left: '50%',
-                              top: '-22px',
-                              width: `${Math.round(bagDims.boxWidth * 0.56)}px`,
-                              height: '30px',
-                              marginLeft: `-${Math.round(bagDims.boxWidth * 0.28)}px`,
-                            }}
-                            fill="none"
-                          >
-                            <path d="M16 36 C18 7, 82 7, 84 36" stroke="#6B5A45" strokeWidth="4" strokeLinecap="round" />
-                            <circle cx="16" cy="35" r="2.8" fill="#4B3E2F" />
-                            <circle cx="84" cy="35" r="2.8" fill="#4B3E2F" />
-                          </svg>
-                          <div
-                            style={{
-                              position: 'absolute',
-                              left: '4px',
-                              right: '4px',
-                              top: '2px',
-                              height: `${bagDims.mouthHeight - 2}px`,
-                              borderRadius: '50%',
-                              background: 'linear-gradient(180deg, #8F7A5D 0%, #AD9777 100%)',
-                              opacity: 0.72,
-                            }}
-                          />
-                        </div>
-
-                        <div
-                          style={{
-                            position: 'absolute',
-                            inset: 0,
-                            backgroundColor: '#F4EDE0',
-                            backgroundImage: 'linear-gradient(165deg, #FAF6EE 0%, #F2E9D8 56%, #E8DCC6 100%)',
-                            border: '1.5px solid #C2B092',
-                            borderRadius: '3px',
-                          }}
-                        >
-                          <div
-                            style={{
-                              position: 'absolute',
-                              top: '-1.5px',
-                              bottom: '-1.5px',
-                              left: '100%',
-                              width: `${bagDims.sideWidth}px`,
-                              backgroundColor: '#D6C6AC',
-                              backgroundImage: 'linear-gradient(180deg, #E2D4BC 0%, #CFC0A4 100%)',
-                              border: '1.5px solid #B39E7C',
-                              borderLeftWidth: '1px',
-                              borderRadius: '0 3px 3px 0',
-                              transformOrigin: 'bottom left',
-                              transform: 'skewY(-18deg)',
-                            }}
-                          />
-                          <div className="h-full w-full flex flex-col items-center justify-center px-2 text-center select-none">
-                            <span
-                              style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
-                              className="text-[24px] sm:text-[28px] font-normal tracking-[0.06em] text-[#1F2937] leading-none"
-                            >
-                              KD
-                            </span>
-                            <span className="mt-1 text-[8px] font-medium uppercase tracking-[0.2em] text-[#4B5563]">
-                              Outfits By KD
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex-1 min-w-0 space-y-1.5 text-right">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1F2937]">
-                      <ShoppingBag className="h-4 w-4 text-[#1F2937]" />
-                      <span className="tabular-nums">Bag ({cartCount})</span>
-                    </div>
-                    {buyAnimPhase === 'packed' && bagConfirmText ? (
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-[#15803D] inline-flex items-center justify-end gap-1">
-                          <Check className="h-3.5 w-3.5 shrink-0" />
-                          <span>{bagConfirmText}</span>
-                        </p>
-                        {pendingWaUrl && (
-                          <div>
-                            <a
-                              href={pendingWaUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#15803D] hover:underline"
-                            >
-                              Continue on WhatsApp →
-                            </a>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-[#6B7280] leading-snug">
-                        {buyAnimPhase === 'playing'
-                          ? 'Folding & packing your outfit...'
-                          : 'Ready to pack into your boutique bag.'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <button
-                    type="button"
-                    disabled={buyAnimPhase !== 'idle'}
-                    onClick={handleBuyNow}
-                    className="w-full min-h-[48px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                  >
-                    {buyAnimPhase !== 'idle' ? 'Packing...' : 'Buy Now'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!selectedSize) {
-                        setSizePrompt(true);
-                        return;
-                      }
-                      openWhatsappTab(buildWhatsappUrl(activeDress, selectedSize));
-                    }}
-                    className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
-                  >
-                    <MessageCircle className="h-4 w-4 text-[#15803D]" />
-                    <span>Order on WhatsApp</span>
-                  </button>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedSize) {
+                    setSizePrompt(true);
+                    return;
+                  }
+                  openWhatsappTab(buildWhatsappUrl(activeDress, selectedSize));
+                }}
+                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
+              >
+                <MessageCircle className="h-4 w-4 text-[#15803D]" />
+                <span>Order on WhatsApp</span>
+              </button>
+            </div>
           </>
         )}
       </DetailDrawerShell>
 
-      {/* Flying Buy-to-Bag Overlay */}
+      {/* Dynamic Matte-Black Shopping Bag Animation Overlay (appears ONLY on Buy, rises from bottom-right) */}
       {buySnapshot && (
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[70]">
+          {/* Soft realistic matte-black bag ground shadow extending slightly right */}
           <div
             ref={bagShadowRef}
-            style={{ position: 'absolute', zIndex: 0, opacity: 0, borderRadius: '9999px', backgroundColor: 'rgba(31, 41, 55, 0.16)' }}
-          />
-          <div
-            ref={itemShadowRef}
-            style={{ position: 'absolute', zIndex: 0, opacity: 0, borderRadius: '9999px', backgroundColor: 'rgba(31, 41, 55, 0.14)' }}
+            style={{
+              position: 'absolute',
+              zIndex: 0,
+              opacity: 0,
+              borderRadius: '9999px',
+              background:
+                'radial-gradient(ellipse 68% 90% at 38% 50%, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.14) 55%, transparent 82%)',
+              filter: 'blur(6px)',
+            }}
           />
 
+          {/* Bag Back Panel + Dark Interior Cavity + Rear Rope Handle */}
           <div
             ref={boxBackRef}
             style={{
@@ -2361,94 +2121,79 @@ export function CollectionShowcase({
               transformOrigin: 'bottom center',
             }}
           >
+            {/* Curved Black Rope Handles (matching reference bag) */}
             <svg
               ref={handleRef}
-              viewBox="0 0 100 40"
+              viewBox="0 0 120 56"
               style={{
                 position: 'absolute',
                 left: '50%',
-                top: '-22px',
+                top: `-${Math.round(BAG_DIMS[buySnapshot.tier].boxHeight * 0.34)}px`,
                 width: `${Math.round(BAG_DIMS[buySnapshot.tier].boxWidth * 0.56)}px`,
-                height: '30px',
+                height: `${Math.round(BAG_DIMS[buySnapshot.tier].boxHeight * 0.48)}px`,
                 marginLeft: `-${Math.round(BAG_DIMS[buySnapshot.tier].boxWidth * 0.28)}px`,
                 transformOrigin: 'bottom center',
               }}
               fill="none"
             >
-              <path d="M16 36 C18 7, 82 7, 84 36" stroke="#6B5A45" strokeWidth="4" strokeLinecap="round" />
-              <path d="M16 36 C18 7, 82 7, 84 36" stroke="#9E896D" strokeWidth="1.4" strokeDasharray="3 4" strokeLinecap="round" />
-              <circle cx="16" cy="35" r="2.8" fill="#4B3E2F" />
-              <circle cx="84" cy="35" r="2.8" fill="#4B3E2F" />
+              {/* Back handle loop */}
+              <path
+                d="M27 52 C29 6, 97 6, 99 52"
+                stroke="#0F1012"
+                strokeWidth="3.6"
+                strokeLinecap="round"
+              />
+              {/* Front handle loop */}
+              <path
+                d="M21 54 C24 8, 92 8, 95 54"
+                stroke="#1E1F23"
+                strokeWidth="3.8"
+                strokeLinecap="round"
+              />
             </svg>
+
+            {/* Top inner right gusset edge */}
             <div
               style={{
                 position: 'absolute',
-                top: `${Math.round(BAG_DIMS[buySnapshot.tier].mouthHeight * 0.18)}px`,
+                top: '2px',
                 left: `${BAG_DIMS[buySnapshot.tier].boxWidth - 1}px`,
                 width: `${BAG_DIMS[buySnapshot.tier].sideWidth}px`,
-                height: `${BAG_DIMS[buySnapshot.tier].mouthHeight}px`,
-                background: 'linear-gradient(180deg, #A99374 0%, #BEA887 100%)',
-                borderTop: '1px solid #968061',
-                borderRight: '1px solid #968061',
+                height: `${BAG_DIMS[buySnapshot.tier].mouthHeight + 2}px`,
+                background: 'linear-gradient(180deg, #1E1F22 0%, #0D0E10 100%)',
                 transformOrigin: 'bottom left',
-                transform: 'skewY(-18deg)',
-                borderRadius: '0 3px 0 0',
+                transform: 'skewY(-12deg)',
               }}
             />
+
+            {/* Back dark matte interior cavity */}
             <div
               style={{
                 position: 'absolute',
                 inset: 0,
-                background: 'linear-gradient(180deg, #A48E6F 0%, #BFA988 38%, #CEBA9B 100%)',
-                border: '1.5px solid #A89373',
-                borderRadius: '3px',
-              }}
-            >
-              <div
-                style={{
-                  position: 'absolute',
-                  left: '4px',
-                  right: '4px',
-                  top: '2px',
-                  height: `${BAG_DIMS[buySnapshot.tier].mouthHeight - 2}px`,
-                  borderRadius: '50%',
-                  background: 'linear-gradient(180deg, #8F7A5D 0%, #AD9777 100%)',
-                  opacity: 0.72,
-                }}
-              />
-            </div>
-            <div
-              ref={backFlapRef}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: `${Math.ceil(BAG_DIMS[buySnapshot.tier].mouthHeight / 2) + 1}px`,
-                background: 'linear-gradient(180deg, #E8DEC9 0%, #DFD2B8 100%)',
-                border: '1.5px solid #B39E7C',
-                transformOrigin: 'top center',
-                transform: 'scaleY(0)',
+                background: 'linear-gradient(180deg, #101114 0%, #070709 100%)',
+                border: '1px solid #2A2B30',
+                borderRadius: '2px 2px 1px 1px',
               }}
             />
           </div>
 
+          {/* Flying Unfolded Garment Layer — strictly between bag back & front panels (hanger/hook clipped off) */}
           <div ref={clipPocketRef} style={{ position: 'absolute', zIndex: 2 }}>
-            <div ref={animItemRef} style={{ position: 'absolute', transformOrigin: 'center center', opacity: 0 }}>
-              <div ref={foldHalfYRef} style={{ position: 'relative', width: '100%', height: '100%', transformOrigin: 'center center' }}>
-                <div ref={foldQuarterXRef} style={{ position: 'relative', width: '100%', height: '100%', transformOrigin: 'center center' }}>
-                  <img
-                    src={buySnapshot.dress.frontImage}
-                    alt=""
-                    draggable={false}
-                    style={{ filter: DRESS_DROP_SHADOW }}
-                    className="h-full w-full object-contain select-none"
-                  />
-                </div>
+            <div ref={animItemRef} style={{ position: 'absolute', transformOrigin: '50% 24%', opacity: 0 }}>
+              <div className="h-full w-full" style={{ filter: DRESS_DROP_SHADOW }}>
+                <img
+                  src={buySnapshot.dress.frontImage}
+                  alt=""
+                  draggable={false}
+                  style={{ clipPath: 'inset(13.15% 0 0 0)' }}
+                  className="h-full w-full object-contain select-none"
+                />
               </div>
             </div>
           </div>
 
+          {/* Bag Front Panel + 3D Side Gusset + Rope Grommets + KD Branding */}
           <div
             ref={boxFrontRef}
             style={{
@@ -2458,78 +2203,91 @@ export function CollectionShowcase({
               zIndex: 3,
               opacity: 0,
               transformOrigin: 'bottom center',
-              backgroundColor: '#F4EDE0',
-              backgroundImage: 'linear-gradient(165deg, #FAF6EE 0%, #F2E9D8 56%, #E8DCC6 100%)',
-              border: '1.5px solid #C2B092',
-              borderRadius: '3px',
+              background: 'linear-gradient(168deg, #35363B 0%, #232428 54%, #17181B 100%)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderTopColor: 'rgba(255, 255, 255, 0.14)',
+              borderRadius: '2px 2px 1px 1px',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',
             }}
           >
+            {/* 3D Side Gusset (matching reference matte-black bag) */}
             <div
               style={{
                 position: 'absolute',
-                top: '-1.5px',
-                bottom: '-1.5px',
+                top: '-1px',
+                bottom: '-1px',
                 left: '100%',
                 width: `${BAG_DIMS[buySnapshot.tier].sideWidth}px`,
-                backgroundColor: '#D6C6AC',
-                backgroundImage: 'linear-gradient(180deg, #E2D4BC 0%, #CFC0A4 100%)',
-                border: '1.5px solid #B39E7C',
-                borderLeftWidth: '1px',
-                borderRadius: '0 3px 3px 0',
+                background: 'linear-gradient(90deg, #1B1C20 0%, #0E0F11 48%, #25262B 100%)',
+                borderTop: '1px solid rgba(255,255,255,0.08)',
+                borderRight: '1px solid rgba(0,0,0,0.45)',
+                borderBottom: '1px solid #0A0A0C',
                 transformOrigin: 'bottom left',
-                transform: 'skewY(-18deg)',
+                transform: 'skewY(-12deg)',
+                borderRadius: '0 2px 1px 0',
               }}
-            />
+            >
+              {/* Subtle vertical gusset fold crease */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: '48%',
+                  width: '1px',
+                  backgroundColor: 'rgba(0, 0, 0, 0.65)',
+                }}
+              />
+            </div>
+
+            {/* Front rope attachment grommets */}
             <div
-              ref={frontFlapRef}
               style={{
                 position: 'absolute',
-                left: '-1.5px',
-                right: '-1.5px',
-                top: `-${Math.ceil(BAG_DIMS[buySnapshot.tier].mouthHeight / 2) + 1}px`,
-                height: `${Math.ceil(BAG_DIMS[buySnapshot.tier].mouthHeight / 2) + 1}px`,
-                background: 'linear-gradient(180deg, #F3EBDC 0%, #E9DEC9 100%)',
-                border: '1.5px solid #C2B092',
-                transformOrigin: 'bottom center',
-                transform: 'scaleY(0)',
-              }}
-            />
-            <div
-              ref={tapeRef}
-              style={{
-                position: 'absolute',
-                left: '22%',
-                right: '22%',
-                top: `-${Math.ceil(BAG_DIMS[buySnapshot.tier].mouthHeight / 2) + 4}px`,
+                top: '10px',
+                left: '26%',
+                width: '6px',
                 height: '6px',
-                backgroundColor: '#DDD0B5',
-                border: '1px solid #BFA988',
-                opacity: 0,
+                borderRadius: '9999px',
+                backgroundColor: '#0A0A0C',
+                boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.12)',
               }}
             />
-            <div className="h-full w-full flex flex-col items-center justify-center px-3 text-center select-none">
+            <div
+              style={{
+                position: 'absolute',
+                top: '10px',
+                right: '26%',
+                width: '6px',
+                height: '6px',
+                borderRadius: '9999px',
+                backgroundColor: '#0A0A0C',
+                boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.12)',
+              }}
+            />
+
+            {/* Clean minimal brand mark on the matte-black bag */}
+            <div className="h-full w-full flex flex-col items-center justify-center px-3 text-center select-none pt-1">
               <span
                 style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
-                className="text-[24px] sm:text-[28px] font-normal tracking-[0.06em] text-[#1F2937] leading-none"
+                className="text-[22px] sm:text-[26px] font-normal tracking-[0.12em] text-white/95 leading-none"
               >
                 KD
               </span>
-              <span className="mt-1 text-[8px] font-medium uppercase tracking-[0.2em] text-[#4B5563]">
+              <span className="mt-1.5 text-[7px] sm:text-[8px] font-medium uppercase tracking-[0.24em] text-white/65">
                 Outfits By KD
               </span>
             </div>
           </div>
-
-          <div
-            ref={packedBadgeRef}
-            style={{ position: 'absolute', zIndex: 4, opacity: 0 }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#15803D] bg-white px-3 py-1.5 text-xs font-semibold text-[#15803D] shadow-sm"
-          >
-            <Check className="h-3.5 w-3.5" />
-            <span>Packed</span>
-          </div>
         </div>
       )}
+
+      {/* In-Page Shopify-Style Checkout & Billing Dashboard */}
+      <ShopifyCheckoutModal
+        open={Boolean(checkoutItem)}
+        item={checkoutItem}
+        onClose={() => setCheckoutItem(null)}
+      />
     </section>
   );
 }

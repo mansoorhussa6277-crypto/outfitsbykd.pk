@@ -14,6 +14,14 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
   const address = String(body.address || body.shipping_address || '').trim();
   const city = String(body.city || body.shipping_city || '').trim();
   const paymentMethod = String(body.payment_method || 'cod').trim();
+  const paymentReference = String(body.payment_reference || '').trim();
+  const paymentSubmitted = Boolean(body.payment_submitted) || paymentReference.length > 0;
+  const resolvedPaymentStatus =
+    paymentMethod === 'cod'
+      ? 'cod'
+      : paymentSubmitted
+      ? 'awaiting_verification'
+      : 'awaiting_payment';
 
   if (!phone || !address || !city) {
     return errorJson('Phone, shipping address, and city are required.', 400, ctx.request);
@@ -32,10 +40,22 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
     return json(
       {
         ok: true,
+        order: {
+          order_number: orderNumber,
+          email: email || 'guest@outfitsbykd.com',
+          phone,
+          total,
+          payment_method: paymentMethod,
+          payment_status: resolvedPaymentStatus,
+          payment_reference: paymentReference || null,
+          shipping_address: { name, phone, address_line: address, city },
+          items,
+        },
         orderNumber,
         order_number: orderNumber,
         total,
         payment_method: paymentMethod,
+        payment_status: resolvedPaymentStatus,
       },
       200,
       {},
@@ -63,7 +83,8 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
         discount_code: body.discount_code || null,
         total,
         payment_method: paymentMethod,
-        payment_status: paymentMethod === 'cod' ? 'pending' : 'awaiting_payment',
+        payment_status: resolvedPaymentStatus,
+        payment_reference: paymentReference || null,
         fulfillment_status: 'unfulfilled',
         notes: String(body.notes || ''),
       })
@@ -87,7 +108,9 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
     await db.from('order_events').insert({
       order_id: order.id,
       type: 'created',
-      message: `Order ${orderNumber} placed via ${paymentMethod.toUpperCase()}.`,
+      message: paymentReference
+        ? `Order ${orderNumber} placed via ${paymentMethod.toUpperCase()} with payment reference ${paymentReference} (awaiting verification).`
+        : `Order ${orderNumber} placed via ${paymentMethod.toUpperCase()}.`,
     });
   }
 
@@ -99,6 +122,7 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
       order_number: orderNumber,
       total,
       payment_method: paymentMethod,
+      payment_status: resolvedPaymentStatus,
     },
     201,
     {},

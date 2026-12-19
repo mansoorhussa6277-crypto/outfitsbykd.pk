@@ -62,7 +62,11 @@ export const SEED_SETTINGS: SiteSettings = {
     bank_name: 'Meezan Bank',
     account_title: 'Outfits By KD',
     account_no: '0000-0000000000',
-    instructions: 'Share payment screenshot on WhatsApp after transfer.',
+    easypaisa_title: '',
+    easypaisa_no: '',
+    jazzcash_title: '',
+    jazzcash_no: '',
+    instructions: 'Transfer the total amount and enter your Transaction ID or upload screenshot to confirm.',
   },
   gateway_mode: 'coming_soon',
 };
