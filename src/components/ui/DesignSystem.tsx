@@ -3,6 +3,7 @@ import { ChevronDown, Heart, MessageCircle, Plus, Star, X } from 'lucide-react';
 import type { Product } from '../../types/store';
 import { useStore } from '../../context/StoreContext';
 import { formatMoney } from '../../utils/format';
+import { optimizeImageUrl } from '../../utils/imageOptimize';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
@@ -276,15 +277,17 @@ export function ProductImage({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const failed = Boolean(src && failedSrc === src);
 
-  if (src && src.startsWith('svg:')) {
-    const kind = src.replace('svg:', '').toLowerCase();
+  const resolvedSrc = optimizeImageUrl(src, width || 800);
+
+  if (resolvedSrc && resolvedSrc.startsWith('svg:')) {
+    const kind = resolvedSrc.replace('svg:', '').toLowerCase();
     const fallbackPhoto = kind.includes('waistcoat')
-      ? '/src/assets/images/garment_espresso_waistcoat_1796932377177.jpg'
+      ? '/src/assets/images/garment_espresso_waistcoat_1796932377177.webp'
       : kind.includes('tote') || kind.includes('chappal') || kind.includes('shawl')
-      ? '/src/assets/images/artisanal_leather_shawl_craft_1796932377362.jpg'
+      ? '/src/assets/images/artisanal_leather_shawl_craft_1796932377362.webp'
       : kind.includes('silk') || kind.includes('champagne')
-      ? '/src/assets/images/garment_champagne_silk_1796932375685.jpg'
-      : '/src/assets/images/garment_charcoal_tunic_1796932376341.jpg';
+      ? '/src/assets/images/garment_champagne_silk_1796932375685.webp'
+      : '/src/assets/images/garment_charcoal_tunic_1796932376341.webp';
     return (
       <div className={`relative overflow-hidden bg-[#F7F7F8] ${className}`}>
         <img
@@ -293,7 +296,7 @@ export function ProductImage({
           width={width}
           height={height}
           loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
+          decoding={eager ? 'sync' : 'async'}
           fetchPriority={eager ? 'high' : 'auto'}
           referrerPolicy="no-referrer"
           className={`h-full w-full ${fit === 'contain' ? 'object-contain p-2' : 'object-cover'} ${imgClassName}`}
@@ -302,7 +305,7 @@ export function ProductImage({
     );
   }
 
-  if (!src || failed) {
+  if (!resolvedSrc || failed) {
     return (
       <div className={`flex flex-col items-center justify-center bg-[#F7F7F8] p-4 text-center ${className}`}>
         <span className="text-xs font-medium text-[#6B7280]">{alt}</span>
@@ -313,15 +316,15 @@ export function ProductImage({
   return (
     <div className={`relative overflow-hidden bg-[#F3F4F6] ${className}`}>
       <img
-        src={src}
+        src={resolvedSrc}
         alt={alt}
         width={width}
         height={height}
         loading={eager ? 'eager' : 'lazy'}
-        decoding="async"
+        decoding={eager ? 'sync' : 'async'}
         fetchPriority={eager ? 'high' : 'auto'}
         referrerPolicy="no-referrer"
-        onError={() => setFailedSrc(src)}
+        onError={() => setFailedSrc(src || null)}
         style={fit === 'cover' ? { objectPosition } : undefined}
         className={`h-full w-full ${fit === 'contain' ? 'object-contain p-2' : 'object-cover'} ${imgClassName}`}
       />

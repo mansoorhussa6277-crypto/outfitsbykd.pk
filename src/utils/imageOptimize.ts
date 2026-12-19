@@ -9,7 +9,10 @@ export function optimizeImageUrl(
   _quality = 82
 ): string {
   if (!src) return '';
-  return src.trim();
+  const trimmed = src.trim();
+  return trimmed
+    .replace(/(\/src\/assets\/images\/[a-zA-Z0-9_-]+)\.jpg(\?.*)?$/i, '$1.webp$2')
+    .replace(/(\/src\/assets\/images\/(?:cutout_[a-z_]+|shoe_[a-z_]+_cutout))\.png(\?.*)?$/i, '$1.webp$2');
 }
 
 export function buildImageSrcSet(

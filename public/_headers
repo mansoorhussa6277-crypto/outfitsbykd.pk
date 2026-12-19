@@ -1,0 +1,8 @@
+/src/assets/images/*.webp
+  Cache-Control: public, max-age=31536000, immutable
+
+/src/assets/images/*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -30,7 +30,11 @@ const FALLBACK_FRONT_BY_TOKEN: Record<string, string> = {
   slate: '/src/assets/images/cutout_slate_front.webp',
 };
 
-const DRESS_DROP_SHADOW = 'drop-shadow(0 16px 22px rgba(0,0,0,0.58))';
+const DRESS_DROP_SHADOW = [
+  'drop-shadow(10px 18px 22px rgba(0, 0, 0, 0.16))',
+  'drop-shadow(4px 8px 10px rgba(0, 0, 0, 0.10))',
+  'drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.06))',
+].join(' ');
 const DETAILS_VIEWER_SHADOW = 'drop-shadow(6px 8px 6px rgba(0,0,0,0.16))';
 const DEFAULT_GLOW_COLOR = '#c2185b';
 const FALLBACK_GLOW_BY_TOKEN: Record<string, string> = {
@@ -42,7 +46,6 @@ const FALLBACK_GLOW_BY_TOKEN: Record<string, string> = {
   sandstone: '#c2956e',
   slate: '#5b7c99',
 };
-const GRAIN_SVG_URI = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E")`;
 
 const BAG_DIMS = {
   mobile: { boxWidth: 116, boxHeight: 82, sideWidth: 15, mouthHeight: 14 },
@@ -78,7 +81,7 @@ function resolveAssetUrl(src: string | undefined, fallbackSrc?: string): string 
     const key = s.replace('svg:garment:', '').split('-')[0] || 'charcoal';
     return FALLBACK_FRONT_BY_TOKEN[key] || FALLBACK_FRONT_BY_TOKEN.charcoal;
   }
-  return s;
+  return s.replace(/(\/src\/assets\/images\/(?:cutout_[a-z_]+|shoe_[a-z_]+_cutout))\.png(\?.*)?$/i, '$1.webp$2');
 }
 
 function hashDressKey(key: string): number {
@@ -224,6 +227,8 @@ interface BuySnapshot {
 const SHOWCASE_CACHE_TTL_MS = 5 * 60 * 1000;
 let cachedShowcasePayload: { dresses: ShowcaseDress[]; defaultCenterIndex?: number; fetchedAt: number } | null = null;
 
+const INITIAL_SEED_DRESSES = SEED_SHOWCASE_DRESSES.slice(0, 7);
+
 export function CollectionShowcase({
   dresses: dressesProp,
   defaultCenterIndex,
@@ -233,11 +238,9 @@ export function CollectionShowcase({
   const { settings, currency, addToCart, cartCount } = useStore();
 
   const [liveDresses, setLiveDresses] = useState<ShowcaseDress[]>(
-    () => dressesProp || cachedShowcasePayload?.dresses || []
+    () => dressesProp || cachedShowcasePayload?.dresses || INITIAL_SEED_DRESSES
   );
-  const [loading, setLoading] = useState<boolean>(
-    () => dressesProp === undefined && !cachedShowcasePayload
-  );
+  const [loading, setLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState(false);
 
   const dresses = useMemo<ShowcaseDress[]>(() => {
@@ -275,10 +278,7 @@ export function CollectionShowcase({
   const [touchActiveKey, setTouchActiveKey] = useState<string | null>(null);
   const [hasInteracted, setHasInteracted] = useState(false);
 
-  // Track which front images are permitted to load (deferred after side images or prioritized on hover)
-  const [readyFrontIds, setReadyFrontIds] = useState<Record<string, boolean>>({});
-  const sideLoadedCountRef = useRef(0);
-  const frontQueueStartedRef = useRef(false);
+  const preloadedUrlsRef = useRef<Set<string>>(new Set());
 
   // Color-reactive room glow state (two stacked layers cross-fading smoothly)
   const colorCacheRef = useRef<Map<string, string>>(new Map());
@@ -356,9 +356,6 @@ export function CollectionShowcase({
       setLoading(false);
       setLoadError(false);
       if (isCacheFresh) return;
-    } else {
-      setLoading(true);
-      setLoadError(false);
     }
 
     (async () => {
@@ -380,12 +377,25 @@ export function CollectionShowcase({
         if (list.length > 0) {
           const centerIdx = typeof data?.defaultCenterIndex === 'number' ? data.defaultCenterIndex : undefined;
           cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx, fetchedAt: Date.now() };
-          setLiveDresses(list);
+          setLiveDresses((prev) => {
+            const same =
+              prev.length === list.length &&
+              prev.every(
+                (item, idx) =>
+                  item.id === list[idx]?.id &&
+                  resolveAssetUrl(item.sideImage, item.frontImage) ===
+                    resolveAssetUrl(list[idx]?.sideImage, list[idx]?.frontImage) &&
+                  resolveAssetUrl(item.frontImage) === resolveAssetUrl(list[idx]?.frontImage) &&
+                  item.price === list[idx]?.price &&
+                  item.salePrice === list[idx]?.salePrice
+              );
+            return same ? prev : list;
+          });
           if (centerIdx !== undefined) {
             setSelectedIndex(Math.max(0, Math.min(centerIdx, list.length - 1)));
           }
         } else {
-          const seedList = SEED_SHOWCASE_DRESSES.slice(0, 7);
+          const seedList = INITIAL_SEED_DRESSES;
           const seedCenter = seedList.findIndex((d) => d.isDefaultCenter);
           const idx = seedCenter >= 0 ? seedCenter : Math.min(3, Math.max(0, seedList.length - 1));
           cachedShowcasePayload = { dresses: seedList, defaultCenterIndex: idx, fetchedAt: Date.now() };
@@ -410,90 +420,28 @@ export function CollectionShowcase({
     };
   }, [dressesProp]);
 
-  // Sequenced preload: side images load first; front/back images load 2 at a time after idle
-  const startFrontQueue = useCallback(() => {
-    if (typeof window === 'undefined' || frontQueueStartedRef.current || dresses.length === 0) return;
-    if ((navigator as any)?.connection?.saveData) return;
-    frontQueueStartedRef.current = true;
-
-    const ordered = [...dresses].sort(
-      (a, b) =>
-        Math.abs(dresses.indexOf(a) - computedInitialIdx) -
-        Math.abs(dresses.indexOf(b) - computedInitialIdx)
-    );
-
-    let idx = 0;
-    const loadNextBatch = () => {
-      if (idx >= ordered.length) {
-        // Finally warm the empty hanger asset
-        const emptyImg = new Image();
-        emptyImg.decoding = 'async';
-        emptyImg.src = EMPTY_HANGER_URL;
-        return;
-      }
-      const batch = ordered.slice(idx, idx + 2);
-      idx += 2;
-      let pending = batch.length;
-      const done = () => {
-        pending -= 1;
-        if (pending <= 0) {
-          const w = window as any;
-          if (typeof w.requestIdleCallback === 'function') {
-            w.requestIdleCallback(loadNextBatch, { timeout: 1200 });
-          } else {
-            window.setTimeout(loadNextBatch, 250);
-          }
-        }
-      };
-
-      batch.forEach((d) => {
-        const src = d.frontImage;
-        if (!src) {
-          done();
-          return;
-        }
-        const img = new Image();
-        img.referrerPolicy = 'no-referrer';
-        img.decoding = 'async';
-        img.onload = () => {
-          setReadyFrontIds((prev) => (prev[d.id] ? prev : { ...prev, [d.id]: true }));
-          done();
-        };
-        img.onerror = done;
-        img.src = src;
-      });
-    };
-
-    const w = window as any;
-    if (typeof w.requestIdleCallback === 'function') {
-      w.requestIdleCallback(loadNextBatch, { timeout: 1000 });
-    } else {
-      window.setTimeout(loadNextBatch, 300);
-    }
-  }, [dresses, computedInitialIdx]);
-
-  // Fallback timer so front images still queue even if side images are cached or slow
+  // Preload all garment side, front, and empty-hanger WebP images immediately in parallel
   useEffect(() => {
     if (typeof window === 'undefined' || dresses.length === 0) return;
-    sideLoadedCountRef.current = 0;
-    frontQueueStartedRef.current = false;
-    const w = window as any;
-    let timer = 0;
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(() => startFrontQueue(), { timeout: 1500 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    timer = window.setTimeout(() => startFrontQueue(), 600);
-    return () => window.clearTimeout(timer);
-  }, [dresses, startFrontQueue]);
-
-  // Immediately prioritize front image when a dress is hovered or selected on touch
-  useEffect(() => {
-    if (hoveredDressIdx === null) return;
-    const d = dresses[hoveredDressIdx];
-    if (!d) return;
-    setReadyFrontIds((prev) => (prev[d.id] ? prev : { ...prev, [d.id]: true }));
-  }, [hoveredDressIdx, dresses]);
+    const urls = new Set<string>([EMPTY_HANGER_URL]);
+    dresses.forEach((d) => {
+      if (d.sideImage) urls.add(d.sideImage);
+      if (d.frontImage) urls.add(d.frontImage);
+    });
+    const imgs: HTMLImageElement[] = [];
+    urls.forEach((src) => {
+      if (preloadedUrlsRef.current.has(src)) return;
+      preloadedUrlsRef.current.add(src);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.decoding = 'async';
+      img.src = src;
+      imgs.push(img);
+    });
+    return () => {
+      imgs.length = 0;
+    };
+  }, [dresses]);
 
   // Extract & cache dominant color per garment for color-reactive room glow
   const resolveDressGlowColor = useCallback(async (dress: ShowcaseDress | undefined): Promise<string> => {
@@ -516,7 +464,9 @@ export function CollectionShowcase({
         if (colorCacheRef.current.has(d.id)) return;
         const fallback = getFallbackDressColor(d);
         extractDominantColor(d.sideImage || d.frontImage || '', fallback).then((hex) => {
-          if (!cancelled) colorCacheRef.current.set(d.id, hex);
+          if (!cancelled) {
+            colorCacheRef.current.set(d.id, hex);
+          }
         });
       });
     };
@@ -618,6 +568,7 @@ export function CollectionShowcase({
 
   // Refs for direct 180-FPS DOM transforms (no React state per pointer move / frame)
   const showcaseRootRef = useRef<HTMLElement | null>(null);
+  const inViewRef = useRef(true);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const slotRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const outerRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -627,6 +578,7 @@ export function CollectionShowcase({
   const bagAnchorRef = useRef<HTMLDivElement | null>(null);
 
   const turnStatesRef = useRef<Record<string, TurnState>>({});
+  const swingStatesRef = useRef<Record<string, { angle: number; vel: number }>>({});
   const activeHoveredSlotRef = useRef<string | null>(null);
   const touchActiveKeyRef = useRef<string | null>(null);
   touchActiveKeyRef.current = touchActiveKey;
@@ -639,6 +591,7 @@ export function CollectionShowcase({
     x: number;
     targetX: number;
     vel: number;
+    rackVelX: number;
     mode: 'idle' | 'drag' | 'inertia' | 'target';
     rafId: number | null;
     lastTime: number;
@@ -648,6 +601,7 @@ export function CollectionShowcase({
     x: 0,
     targetX: 0,
     vel: 0,
+    rackVelX: 0,
     mode: 'idle',
     rafId: null,
     lastTime: 0,
@@ -706,7 +660,7 @@ export function CollectionShowcase({
     isScrollable,
   };
 
-  const renderFrame = useCallback((now: number): boolean => {
+  const renderFrame = useCallback((now: number, dt = 0): boolean => {
     const {
       wheelSlots: slots,
       stageWidth: W,
@@ -779,6 +733,9 @@ export function CollectionShowcase({
       }
     }
 
+    const tSec = now * 0.001;
+    const rackVelX = physRef.current.rackVelX;
+
     for (let i = 0; i < count; i++) {
       const slot = slots[i];
       const key = slot.slotKey;
@@ -800,8 +757,44 @@ export function CollectionShowcase({
       const slopeRad = Math.atan(((4 * ROPE_SAG_PX) / W) * (1 - 2 * u));
       const slopeDeg = slopeRad * (180 / Math.PI);
 
+      // Speed-responsive sharp pendulum bend from the hook pivot with smooth damped recovery
+      if (!swingStatesRef.current[key]) {
+        swingStatesRef.current[key] = { angle: 0, vel: 0 };
+      }
+      const sw = swingStatesRef.current[key];
+      if (reduced) {
+        sw.angle = 0;
+        sw.vel = 0;
+      } else if (dt > 0) {
+        const weightVar = 0.9 + (slot.dressIdx % 4) * 0.065;
+        const targetBendDeg = Math.max(-30, Math.min(30, rackVelX * 0.026 * weightVar));
+        const k = 128 * (0.92 + (slot.dressIdx % 3) * 0.08);
+        const c = 13.2;
+        const accel = (targetBendDeg - sw.angle) * k - sw.vel * c;
+        sw.vel += accel * dt;
+        sw.angle += sw.vel * dt;
+        if (Math.abs(sw.angle) < 0.01 && Math.abs(sw.vel) < 0.04 && Math.abs(targetBendDeg) < 0.01) {
+          sw.angle = 0;
+          sw.vel = 0;
+        } else {
+          anyTurning = true;
+        }
+      }
+
+      // Soft, slow organic sway around each garment's hanging hook axis
+      const swayPhase = slot.dressIdx * 1.17 + slot.slotIdx * 0.43;
+      const idleSwingDeg = reduced
+        ? 0
+        : (Math.sin(tSec * 0.78 + swayPhase) * 1.15 + Math.sin(tSec * 0.36 + swayPhase * 1.6) * 0.45) *
+          (1 - 0.55 * e);
+      const idleYawDeg = reduced
+        ? 0
+        : (Math.sin(tSec * 0.62 + swayPhase * 1.3) * 2.4 + Math.sin(tSec * 0.29 + swayPhase * 2.1) * 0.9) *
+          (1 - e);
+      const bendYawDeg = reduced ? 0 : sw.angle * 0.28 * (1 - e);
+
       const scaleFactor = 1 + (HOVER_SCALE - 1) * e;
-      const tiltDeg = slopeDeg * (1 - 0.65 * e);
+      const tiltDeg = slopeDeg * (1 - 0.65 * e) + idleSwingDeg + sw.angle;
 
       const slotEl = slotRefs.current[key];
       if (slotEl) {
@@ -824,12 +817,12 @@ export function CollectionShowcase({
           sideFaceEl.style.visibility = p < 0.5 ? 'visible' : 'hidden';
           frontFaceEl.style.visibility = p < 0.5 ? 'hidden' : 'visible';
         } else if (p < 0.5) {
-          const deg = p * 180;
+          const deg = p * 180 + idleYawDeg + bendYawDeg;
           innerEl.style.transform = `rotateY(${deg.toFixed(3)}deg)`;
           sideFaceEl.style.visibility = 'visible';
           frontFaceEl.style.visibility = 'hidden';
         } else {
-          const deg = -(1 - p) * 180;
+          const deg = -(1 - p) * 180 + idleYawDeg + bendYawDeg;
           innerEl.style.transform = `rotateY(${deg.toFixed(3)}deg)`;
           sideFaceEl.style.visibility = 'hidden';
           frontFaceEl.style.visibility = 'visible';
@@ -857,6 +850,8 @@ export function CollectionShowcase({
       const { stepX: sx, stageWidth: W, prefersReducedMotion: reduced } = renderStateRef.current;
       const dt = Math.min(0.05, Math.max(0.001, (now - p.lastTime) / 1000));
       p.lastTime = now;
+
+      const prevX = p.x;
 
       if (p.mode === 'drag') {
         const follow = reduced ? 1 : 1 - Math.exp(-52 * dt);
@@ -887,8 +882,14 @@ export function CollectionShowcase({
         }
       }
 
-      const keepTurning = renderFrame(now);
-      if (p.mode !== 'idle' || keepTurning) {
+      const rawRackVel = reduced ? 0 : Math.max(-2000, Math.min(2000, -(p.x - prevX) / dt));
+      const velLerp = rawRackVel === 0 ? 1 - Math.exp(-22 * dt) : 1 - Math.exp(-34 * dt);
+      p.rackVelX += (rawRackVel - p.rackVelX) * velLerp;
+      if (Math.abs(p.rackVelX) < 0.5 && Math.abs(rawRackVel) < 0.5) p.rackVelX = 0;
+
+      const keepTurning = renderFrame(now, dt);
+      const keepSwaying = !reduced && inViewRef.current && !document.hidden;
+      if (p.mode !== 'idle' || keepTurning || keepSwaying || p.rackVelX !== 0) {
         p.rafId = window.requestAnimationFrame(tick);
       } else {
         p.rafId = null;
@@ -899,13 +900,42 @@ export function CollectionShowcase({
   }, [renderFrame]);
 
   useEffect(() => {
+    const el = showcaseRootRef.current;
+    const onVisibility = () => {
+      if (!document.hidden && inViewRef.current && !prefersReducedMotion) {
+        wakeRaf();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    let io: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((e) => e.isIntersecting);
+          inViewRef.current = visible;
+          if (visible && !document.hidden && !prefersReducedMotion) {
+            wakeRaf();
+          }
+        },
+        { rootMargin: '120px 0px' }
+      );
+      io.observe(el);
+    }
+
+    if (!prefersReducedMotion && !document.hidden) {
+      wakeRaf();
+    }
+
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      io?.disconnect();
       if (physRef.current.rafId !== null) {
         window.cancelAnimationFrame(physRef.current.rafId);
         physRef.current.rafId = null;
       }
     };
-  }, []);
+  }, [prefersReducedMotion, wakeRaf]);
 
   const setItemTurnTarget = useCallback(
     (slotKey: string, nextTargetP: number) => {
@@ -1742,8 +1772,8 @@ export function CollectionShowcase({
   }
 
   const outerSectionClass = embedded
-    ? 'relative w-full text-white select-none overflow-x-clip'
-    : 'relative w-full text-white select-none overflow-x-clip min-h-[calc(100svh-112px)] flex flex-col justify-between';
+    ? 'relative w-full bg-white text-[#1F2937] border-b border-[#E8E8E8] select-none overflow-x-clip'
+    : 'relative w-full bg-white text-[#1F2937] border-b border-[#E8E8E8] select-none overflow-x-clip min-h-[calc(100svh-112px)] flex flex-col justify-between';
 
   const bagDims = BAG_DIMS[viewportTier];
   const activeHasSale =
@@ -1761,79 +1791,20 @@ export function CollectionShowcase({
       aria-label="Collection Showcase"
       className={outerSectionClass}
       style={{
-        backgroundColor: '#0a0a0c',
-        backgroundImage:
-          'radial-gradient(ellipse 64% 58% at 50% 48%, rgba(194, 24, 91, 0.22) 0%, rgba(194, 24, 91, 0.06) 45%, transparent 74%), radial-gradient(ellipse 46% 42% at 8% 18%, rgba(255, 77, 141, 0.14) 0%, transparent 70%), radial-gradient(ellipse 48% 44% at 92% 82%, rgba(194, 24, 91, 0.16) 0%, transparent 72%)',
+        backgroundColor: '#FFFFFF',
       }}
     >
-      {/* Subtle dark vignette keeping edges deep obsidian */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 92% 88% at 50% 50%, transparent 46%, rgba(4, 4, 6, 0.72) 100%)',
-        }}
-      />
-
-      {/* Cross-fading color-reactive room glow layers (Layer 0 & Layer 1) */}
-      {[0, 1].map((layerIdx) => {
-        const color = glowLayers.colors[layerIdx as 0 | 1];
-        const isOn = glowLayers.visible && glowLayers.activeSlot === layerIdx;
-        return (
-          <div
-            key={layerIdx}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 will-change-[opacity]"
-            style={{
-              opacity: isOn ? 1 : 0,
-              transition: glowTransitionStyle,
-            }}
-          >
-            {/* Full-section gentle room wash */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `radial-gradient(ellipse 85% 75% at 50% 52%, ${color}42 0%, ${color}1A 44%, transparent 76%)`,
-              }}
-            />
-            {/* Large blurred radial light behind the center garment */}
-            <div
-              className="absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 h-[340px] w-[520px] max-w-[92vw] rounded-full blur-[78px]"
-              style={{
-                backgroundColor: color,
-                opacity: 0.3,
-              }}
-            />
-            {/* Soft colored floor reflection under the garments */}
-            <div
-              className="absolute inset-x-0 bottom-[6%] mx-auto h-[84px] w-[72%] max-w-[680px] rounded-full blur-[34px]"
-              style={{
-                background: `radial-gradient(ellipse at center, ${color}88 0%, ${color}24 55%, transparent 80%)`,
-                opacity: 0.55,
-              }}
-            />
-          </div>
-        );
-      })}
-
-      {/* Fine film-grain texture at very low opacity */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] opacity-[0.045] mix-blend-overlay"
-        style={{ backgroundImage: GRAIN_SVG_URI, backgroundRepeat: 'repeat' }}
-      />
 
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-10 md:pt-12 pb-2 text-center">
-        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-white/60">
+        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
           Outfits By KD · Atelier Lineup
         </p>
-        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]">
           Collection Showcase
         </h2>
         <p
-          className={`mt-2 text-xs text-white/65 transition-opacity duration-500 ${
-            hasInteracted ? 'opacity-65' : 'opacity-100'
+          className={`mt-2 text-xs text-[#6B7280] transition-opacity duration-500 ${
+            hasInteracted ? 'opacity-80' : 'opacity-100'
           }`}
         >
           {supportsHover
@@ -1860,7 +1831,7 @@ export function CollectionShowcase({
           <path
             d={ropeSvgPath}
             fill="none"
-            stroke="rgba(0, 0, 0, 0.45)"
+            stroke="rgba(0, 0, 0, 0.10)"
             strokeWidth={4}
             transform="translate(0, 3)"
             strokeLinecap="round"
@@ -1868,7 +1839,7 @@ export function CollectionShowcase({
           <path
             d={ropeSvgPath}
             fill="none"
-            stroke="rgba(255, 255, 255, 0.45)"
+            stroke="rgba(31, 41, 55, 0.42)"
             strokeWidth={1.75}
             strokeLinecap="round"
           />
@@ -1912,7 +1883,7 @@ export function CollectionShowcase({
                   }
                 }}
                 aria-label={`${dress.name} — view outfit details`}
-                className="showcase-outer-3d relative h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
+                className="showcase-outer-3d relative h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F2937]/70"
               >
                 <div
                   ref={(el) => {
@@ -1947,14 +1918,9 @@ export function CollectionShowcase({
                           cardWidth={cardWidth}
                           cardHeight={cardHeight}
                           hookOffsetY={hookOffsetY}
-                          eager={Math.abs(dressIdx - computedInitialIdx) <= 1}
+                          eager
+                          fetchPriority={Math.abs(dressIdx - computedInitialIdx) <= 2 ? 'high' : 'auto'}
                           dropShadow={DRESS_DROP_SHADOW}
-                          onImageLoad={() => {
-                            sideLoadedCountRef.current += 1;
-                            if (sideLoadedCountRef.current >= Math.min(3, dresses.length)) {
-                              startFrontQueue();
-                            }
-                          }}
                         />
                       </div>
                       <div
@@ -1973,12 +1939,9 @@ export function CollectionShowcase({
                           cardWidth={cardWidth}
                           cardHeight={cardHeight}
                           hookOffsetY={hookOffsetY}
-                          eager={hoveredDressIdx === dressIdx || touchActiveKey === slotKey}
-                          shouldLoad={
-                            Boolean(readyFrontIds[dress.id]) ||
-                            hoveredDressIdx === dressIdx ||
-                            touchActiveKey === slotKey
-                          }
+                          eager
+                          fetchPriority={hoveredDressIdx === dressIdx || touchActiveKey === slotKey ? 'high' : 'auto'}
+                          shouldLoad
                           dropShadow={DRESS_DROP_SHADOW}
                         />
                       </div>
@@ -1993,13 +1956,13 @@ export function CollectionShowcase({
 
       {/* Active Dress Price */}
       {activeDress && (
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-5 sm:pt-7 pb-10 sm:pb-12 flex justify-center pointer-events-none select-none">
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-3 sm:pt-4 pb-5 sm:pb-6 flex justify-center pointer-events-none select-none">
           <div className="inline-flex items-baseline gap-2 tabular-nums">
-            <span className="text-base sm:text-lg font-semibold text-white">
+            <span className="text-base sm:text-lg font-semibold text-[#1F2937]">
               {formatMoney(activeEffectivePrice, currency)}
             </span>
             {activeHasSale && (
-              <span className="text-xs sm:text-sm text-white/55 line-through">
+              <span className="text-xs sm:text-sm text-[#6B7280] line-through">
                 {formatMoney(activeDress.price, currency)}
               </span>
             )}

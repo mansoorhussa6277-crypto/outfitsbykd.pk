@@ -16,6 +16,7 @@ interface AutoFitGarmentFaceProps {
   cardHeight: number;
   hookOffsetY: number;
   eager: boolean;
+  fetchPriority?: 'high' | 'low' | 'auto';
   dropShadow: string;
   shouldLoad?: boolean;
   onImageLoad?: () => void;
@@ -36,12 +37,12 @@ export const AutoFitGarmentFace = React.memo(function AutoFitGarmentFace({
   cardHeight,
   hookOffsetY,
   eager,
+  fetchPriority = 'auto',
   dropShadow,
   shouldLoad = true,
   onImageLoad,
 }: AutoFitGarmentFaceProps) {
   const [fit, setFit] = useState<HangerFitResult | null>(null);
-  const [imgLoaded, setImgLoaded] = useState(false);
 
   const debugMode = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -158,19 +159,17 @@ export const AutoFitGarmentFace = React.memo(function AutoFitGarmentFace({
           height={cardHeight}
           crossOrigin="anonymous"
           loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
+          decoding={eager ? 'sync' : 'async'}
+          fetchPriority={fetchPriority}
           draggable={false}
           onLoad={() => {
-            setImgLoaded(true);
             onImageLoad?.();
           }}
           style={{
             filter: dropShadow,
             transform: `translate3d(${shiftX}px, 0, 0)`,
           }}
-          className={`relative z-[1] h-full w-full object-contain select-none pointer-events-none transition-opacity duration-200 ${
-            view === 'front' && !imgLoaded ? 'opacity-0' : 'opacity-100'
-          }`}
+          className="relative z-[1] h-full w-full object-contain select-none pointer-events-none"
         />
       )}
 

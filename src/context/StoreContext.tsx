@@ -149,7 +149,40 @@ function getOrEnsureHistoryKey(): string {
 
 type PendingScrollAction = { type: 'top' } | { type: 'restore'; y: number } | null;
 
+const BOOTSTRAP_CACHE_KEY = 'obkd_bootstrap_cache_v1';
+
+interface CachedBootstrapSnapshot {
+  settings: SiteSettings;
+  menus: { header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] };
+  homepageSections: HomepageSection[];
+  collections: Collection[];
+  shippingZones: ShippingZone[];
+}
+
+function readBootstrapCache(): CachedBootstrapSnapshot | null {
+  try {
+    const raw = window.localStorage.getItem(BOOTSTRAP_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.settings) return null;
+    return parsed as CachedBootstrapSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+function writeBootstrapCache(snapshot: CachedBootstrapSnapshot): void {
+  try {
+    window.localStorage.setItem(BOOTSTRAP_CACHE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const initialBootstrap = useRef<CachedBootstrapSnapshot | null>(
+    typeof window !== 'undefined' ? readBootstrapCache() : null
+  ).current;
   const [routePath, setRoutePath] = useState<string>(() => {
     const pathname = window.location.pathname || '/';
     const existingState =
@@ -166,16 +199,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   });
   const historyKeyRef = useRef<string>(getOrEnsureHistoryKey());
   const pendingScrollRef = useRef<PendingScrollAction>(null);
-  const [loadingBootstrap, setLoadingBootstrap] = useState(true);
-  const [settings, setSettings] = useState<SiteSettings | null>(null);
-  const [menus, setMenus] = useState<{ header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] }>({
-    header: [],
-    footerShop: [],
-    footerHelp: [],
-  });
-  const [homepageSections, setHomepageSections] = useState<HomepageSection[]>([]);
-  const [collections, setCollections] = useState<Collection[]>([]);
-  const [shippingZones, setShippingZones] = useState<ShippingZone[]>([]);
+  const [loadingBootstrap, setLoadingBootstrap] = useState(false);
+  const [settings, setSettings] = useState<SiteSettings | null>(
+    () => initialBootstrap?.settings || SEED_SETTINGS
+  );
+  const [menus, setMenus] = useState<{ header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] }>(
+    () => (initialBootstrap?.menus?.header?.length ? initialBootstrap.menus : SEED_MENUS)
+  );
+  const [homepageSections, setHomepageSections] = useState<HomepageSection[]>(
+    () => (initialBootstrap?.homepageSections?.length ? initialBootstrap.homepageSections : SEED_HOMEPAGE_SECTIONS)
+  );
+  const [collections, setCollections] = useState<Collection[]>(
+    () => (initialBootstrap?.collections?.length ? initialBootstrap.collections : SEED_COLLECTIONS)
+  );
+  const [shippingZones, setShippingZones] = useState<ShippingZone[]>(
+    () => (initialBootstrap?.shippingZones?.length ? initialBootstrap.shippingZones : SEED_SHIPPING_ZONES)
+  );
   const [customer, setCustomerState] = useState<CustomerUser | null>(null);
   const [guestSessionId, setGuestSessionId] = useState<string>('');
   const guestSidRef = useRef<string>('');
@@ -345,11 +384,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const nextSections = rawSections.length > 0 ? rawSections : SEED_HOMEPAGE_SECTIONS;
           const nextCollections = rawCollections.length > 0 ? rawCollections : SEED_COLLECTIONS;
           const nextZones = rawZones.length > 0 ? rawZones : SEED_SHIPPING_ZONES;
-          setSettings(Object.keys(data.settings).length > 0 ? { ...SEED_SETTINGS, ...data.settings } : SEED_SETTINGS);
+          const nextSettings = Object.keys(data.settings).length > 0 ? { ...SEED_SETTINGS, ...data.settings } : SEED_SETTINGS;
+          setSettings(nextSettings);
           setMenus(nextMenus);
           setHomepageSections(nextSections);
           setCollections(nextCollections);
           setShippingZones(nextZones);
+          writeBootstrapCache({
+            settings: nextSettings,
+            menus: nextMenus,
+            homepageSections: nextSections,
+            collections: nextCollections,
+            shippingZones: nextZones,
+          });
           if (typeof data.guestSessionId === 'string' && data.guestSessionId) {
             guestSidRef.current = data.guestSessionId;
             setGuestSessionId(data.guestSessionId);
@@ -482,7 +529,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       const variantTitle = [variant.option1, variant.option2, variant.option3].filter(Boolean).join(' / ');
-      const image = product.images[0]?.url || '/src/assets/images/garment_charcoal_tunic_1796932376341.jpg';
+      const image = product.images[0]?.url || '/src/assets/images/garment_charcoal_tunic_1796932376341.webp';
 
       const newItem: CartItem = {
         product_id: product.id,

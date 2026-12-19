@@ -17,6 +17,16 @@
     <noscript>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
     </noscript>
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/hero_atelier_editorial_1796932376219.webp" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/cutout_charcoal_side.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/cutout_espresso_side.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/cutout_ivory_side.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/cutout_champagne_side.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/cutout_olive_side.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/cutout_slate_side.webp" crossorigin="anonymous" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/shoe_aero_pulse_cutout.webp" referrerpolicy="no-referrer" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/shoe_obsidian_court_cutout.webp?v=2" referrerpolicy="no-referrer" />
+    <link rel="preload" as="image" type="image/webp" href="/src/assets/images/shoe_verdant_knit_cutout.webp" referrerpolicy="no-referrer" />
     <style>
       html, body {
         background-color: #FFFFFF;
@@ -30,10 +40,14 @@
           var p = window.location.pathname || '/';
           if (p !== '/admin' && p.indexOf('/admin/') !== 0) {
             var opts = { credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+            var isHome = (p === '/' || p === '' || p === '/index.html');
             window.__OBKD_PREFETCH__ = {
               bootstrap: fetch('/api/bootstrap', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-              home: (p === '/' || p === '' || p === '/index.html')
+              home: isHome
                 ? fetch('/api/home', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+                : null,
+              showcase: (isHome || p === '/collection' || p === '/collection/')
+                ? fetch('/api/showcase', opts).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
                 : null
             };
           }

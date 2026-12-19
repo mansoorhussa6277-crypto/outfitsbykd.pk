@@ -76,12 +76,17 @@ function StoreRouter() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const warm = () => {
+      setExtrasReady(true);
+      import('./pages/CollectionPage').catch(() => {});
+      import('./pages/ProductPage').catch(() => {});
+    };
     const w = window as any;
     if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(() => setExtrasReady(true), { timeout: 2200 });
+      const id = w.requestIdleCallback(warm, { timeout: 1400 });
       return () => w.cancelIdleCallback?.(id);
     }
-    const timer = window.setTimeout(() => setExtrasReady(true), 1200);
+    const timer = window.setTimeout(warm, 600);
     return () => window.clearTimeout(timer);
   }, []);
 

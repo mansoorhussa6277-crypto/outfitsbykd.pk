@@ -32,8 +32,7 @@ export interface ShoeShowcase3DProps {
   onViewDetails?: (shoe: ShoeItem) => void;
 }
 
-const DEFAULT_STUDIO_BG =
-  'radial-gradient(ellipse 75% 65% at 50% 42%, #292632 0%, #17151d 55%, #0e0d12 100%)';
+const DEFAULT_STUDIO_BG = '#FFFFFF';
 
 const BASE_SHOE_SIZE: Record<ViewportTier, { w: number; h: number; spacing: number }> = {
   mobile: { w: 230, h: 168, spacing: 215 },
@@ -62,6 +61,12 @@ function wrappedDelta(index: number, position: number, total: number): number {
   if (d < -total / 2) d += total;
   return d;
 }
+
+const SHOE_DROP_SHADOW = [
+  'drop-shadow(8px 16px 20px rgba(0, 0, 0, 0.16))',
+  'drop-shadow(3px 7px 9px rgba(0, 0, 0, 0.10))',
+  'drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.06))',
+].join(' ');
 
 export function ShoeShowcase3D({
   shoes = SAMPLE_SHOES,
@@ -154,36 +159,19 @@ export function ShoeShowcase3D({
     };
   }, []);
 
-  // Preload remaining shoe cutouts softly after idle (skip on Save-Data)
+  // Preload all shoe cutouts immediately so the carousel opens with zero delay
   useEffect(() => {
     if (typeof window === 'undefined' || shoes.length === 0) return;
-    if ((navigator as any)?.connection?.saveData) return;
-    let cancelled = false;
     const imgs: HTMLImageElement[] = [];
-    const run = () => {
-      if (cancelled) return;
-      shoes.forEach((s, idx) => {
-        if (idx === 0 || idx === 1 || idx === shoes.length - 1 || !s.image) return;
-        const img = new Image();
-        img.decoding = 'async';
-        img.referrerPolicy = 'no-referrer';
-        img.src = s.image;
-        imgs.push(img);
-      });
-    };
-    const w = window as any;
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(run, { timeout: 2000 });
-      return () => {
-        cancelled = true;
-        w.cancelIdleCallback?.(id);
-        imgs.length = 0;
-      };
-    }
-    const timer = window.setTimeout(run, 300);
+    shoes.forEach((s) => {
+      if (!s.image) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.src = s.image;
+      imgs.push(img);
+    });
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
       imgs.length = 0;
     };
   }, [shoes]);
@@ -307,11 +295,6 @@ export function ShoeShowcase3D({
             const ry = rotY + (isHovered ? hoverTiltRef.current.x * 12 : 0);
             tiltEl.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
           }
-        }
-
-        if (glowRef.current) {
-          const glowBob = prefersReducedMotion ? 0 : Math.sin(tSec * 1.9 + activeIdxRef.current * 1.35) * 0.08;
-          glowRef.current.style.opacity = (0.48 - glowBob).toFixed(3);
         }
       }
 
@@ -520,38 +503,17 @@ export function ShoeShowcase3D({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       style={{ background }}
-      className="relative w-full overflow-hidden text-white py-12 md:py-16 select-none focus:outline-none"
+      className="relative w-full overflow-hidden text-[#1F2937] border-b border-[#E8E8E8] pt-6 md:pt-8 pb-10 md:pb-12 select-none focus:outline-none"
     >
-      {/* Subtle dark vignette around edges */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 90% 85% at 50% 48%, transparent 40%, rgba(7, 6, 10, 0.72) 100%)',
-        }}
-      />
-
-      {/* Soft color spotlight behind active center shoe */}
-      {showCenterGlow && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 transition-all duration-700"
-          style={{
-            background: `radial-gradient(ellipse 42% 48% at 50% 50%, ${accentColor}2E 0%, ${accentColor}0D 48%, transparent 78%)`,
-          }}
-        />
-      )}
-
       {/* Section Heading */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] text-center mb-6 md:mb-8">
-        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-white/55">
+        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
           Outfits By KD · Footwear Studio
         </p>
-        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]">
           {heading}
         </h2>
-        <p className="mt-1.5 text-xs text-white/55">{subtitle}</p>
+        <p className="mt-1.5 text-xs text-[#6B7280]">{subtitle}</p>
       </div>
 
       {/* 2.5D Floating Arc Carousel Stage (NO left/right arrow buttons) */}
@@ -565,18 +527,6 @@ export function ShoeShowcase3D({
         style={{ height: `${stageHeight}px`, touchAction: 'pan-y' }}
         className="relative z-10 w-full flex items-center justify-center cursor-grab active:cursor-grabbing overflow-hidden"
       >
-        {/* Animated center glow pool beneath the front shoe */}
-        {showCenterGlow && (
-          <div
-            ref={glowRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 bottom-6 -translate-x-1/2 h-14 w-[280px] sm:w-[360px] rounded-full blur-[28px] transition-colors duration-700"
-            style={{
-              background: `radial-gradient(ellipse at center, ${accentColor}AA 0%, ${accentColor}22 58%, transparent 80%)`,
-              opacity: 0.48,
-            }}
-          />
-        )}
 
         {shoes.map((shoe, idx) => {
           const isCenter = idx === activeIndex;
@@ -627,7 +577,7 @@ export function ShoeShowcase3D({
                   className="h-full w-full flex items-center justify-center"
                 >
                   {failed ? (
-                    <div className="flex h-full w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 text-xs text-white/60">
+                    <div className="flex h-full w-full items-center justify-center rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] text-xs text-[#6B7280]">
                       {shoe.name}
                     </div>
                   ) : (
@@ -637,29 +587,32 @@ export function ShoeShowcase3D({
                       width={shoeW}
                       height={shoeH}
                       draggable={false}
-                      loading={isNearby ? 'eager' : 'lazy'}
-                      decoding="async"
-                      fetchPriority={isCenter ? 'high' : 'auto'}
+                      loading="eager"
+                      decoding={isNearby ? 'sync' : 'async'}
+                      fetchPriority={isCenter ? 'high' : isNearby ? 'high' : 'auto'}
                       referrerPolicy="no-referrer"
                       onError={() =>
                         setFailedImages((prev) => ({ ...prev, [shoe.id]: true }))
                       }
-                      className="h-full w-full object-contain select-none pointer-events-none drop-shadow-[0_22px_28px_rgba(0,0,0,0.6)]"
+                      style={{
+                        filter: SHOE_DROP_SHADOW,
+                      }}
+                      className="h-full w-full object-contain select-none pointer-events-none"
                     />
                   )}
                 </div>
               </div>
 
-              {/* Dynamic contact shadow */}
+              {/* Realistic dull black studio floor shadow reacting to floating height */}
               <div
                 ref={(el) => {
                   shadowRefs.current[idx] = el;
                 }}
                 aria-hidden="true"
-                className="mt-2 h-3 w-[68%] rounded-full blur-[6px]"
+                className="mt-2 h-3.5 w-[68%] rounded-full blur-[7px]"
                 style={{
                   background:
-                    'radial-gradient(ellipse at center, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.22) 55%, transparent 80%)',
+                    'radial-gradient(ellipse at center, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.10) 48%, transparent 78%)',
                 }}
               />
             </div>
@@ -670,7 +623,7 @@ export function ShoeShowcase3D({
       {/* Price Only Below Carousel + Dots */}
       {activeShoe && (
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] mt-4 flex flex-col items-center gap-4">
-          <p className="text-lg sm:text-xl font-semibold tabular-nums text-white">
+          <p className="text-lg sm:text-xl font-semibold tabular-nums text-[#1F2937]">
             {formatMoney(activeShoe.price, currency)}
           </p>
 
@@ -684,8 +637,8 @@ export function ShoeShowcase3D({
                   onClick={() => goToIndex(idx)}
                   className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                     idx === activeIndex
-                      ? 'w-7 bg-white'
-                      : 'w-2 bg-white/30 hover:bg-white/60'
+                      ? 'w-7 bg-[#1F2937]'
+                      : 'w-2 bg-[#D1D5DB] hover:bg-[#6B7280]'
                   }`}
                 />
               ))}
