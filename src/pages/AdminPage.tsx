@@ -121,6 +121,7 @@ export function AdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [needsClaim, setNeedsClaim] = useState(false);
   const [envPasscodeSet, setEnvPasscodeSet] = useState(false);
+  const [supabaseReady, setSupabaseReady] = useState<boolean | null>(null);
   const [forceLoginMode, setForceLoginMode] = useState(false);
   const [staff, setStaff] = useState<StaffUser | null>(null);
 
@@ -249,6 +250,7 @@ export function AdminPage() {
       const res = await apiFetch<any>('/api/admin/auth/status', { authScope: 'admin' });
       setNeedsClaim(Boolean(res.needsClaim));
       setEnvPasscodeSet(Boolean(res.envPasscodeSet));
+      setSupabaseReady(typeof res.supabaseConfigured === 'boolean' ? res.supabaseConfigured : true);
       if (res.authenticated && res.staff) {
         setStaff(res.staff);
         setAdminProfile({ name: res.staff.name || '', email: res.staff.email || '', new_password: '' });
@@ -449,6 +451,20 @@ export function AdminPage() {
                 : 'Enter your administrator credentials to manage products, showcase, and orders.'}
             </p>
           </div>
+
+          {supabaseReady === false && (
+            <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E] space-y-1.5 leading-relaxed">
+              <p className="font-semibold text-[#78350F]">Database Setup Required</p>
+              <p>
+                Connect your store database credentials in your server environment secrets and redeploy to enable Admin sign-in.
+              </p>
+              {envPasscodeSet && (
+                <p className="text-[11px] text-[#92400E]">
+                  Owner passcode sign-in is active below.
+                </p>
+              )}
+            </div>
+          )}
 
           {authError && (
             <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#DC2626]">

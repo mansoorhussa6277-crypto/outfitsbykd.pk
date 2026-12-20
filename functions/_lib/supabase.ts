@@ -26,7 +26,7 @@ export function getSupabaseAdmin(env: Env): SupabaseClient {
   const key = resolveSupabaseServiceRoleKey(env);
   if (!url || !key) {
     throw new HttpError(
-      'Supabase server credentials missing. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Cloudflare Workers Variables and Secrets.',
+      'Database connection is not configured yet. Add your server credentials in environment secrets.',
       503
     );
   }

@@ -39,6 +39,11 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
+export function verifySecretEqual(input: string, expected: string): boolean {
+  if (!expected) return false;
+  return timingSafeEqual(textEncoder.encode(input), textEncoder.encode(expected));
+}
+
 async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', textEncoder.encode(input));
   return bytesToHex(new Uint8Array(digest));
@@ -51,7 +56,7 @@ export async function getSigningSecret(env: Env): Promise<string> {
   if (srk && srk.length >= 32) {
     return sha256Hex(`session_secret:${srk}`);
   }
-  throw new HttpError('SESSION_SECRET or SUPABASE_SERVICE_ROLE_KEY must be configured.', 503);
+  throw new HttpError('Authentication service is not configured yet.', 503);
 }
 
 async function hmacSignBase64Url(secret: string, data: string): Promise<string> {

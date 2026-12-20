@@ -1,7 +1,16 @@
-import { recordAudit, requireStaff, signToken, verifyPassword } from '../../_lib/auth';
+import { hashPassword, recordAudit, requireStaff, signToken, verifyPassword, verifySecretEqual } from '../../_lib/auth';
 import { getAllSettings, hydrateProducts, loadShowcaseSideMap, resolveShowcaseSideImage, saveShowcaseSideMap } from '../../_lib/catalog';
 import { buildClearCookie, buildSetCookie, errorJson, json, readJsonBody, safeJsonParse, slugify, withErrorHandling } from '../../_lib/http';
-import { getSupabaseAdmin, getSupabaseAuthClient, isSupabaseConfigured, must, mustExec, mustMaybe, STORAGE_BUCKET, uploadBytesToStorage } from '../../_lib/supabase';
+import {
+  getSupabaseAdmin,
+  getSupabaseAuthClient,
+  isSupabaseConfigured,
+  must,
+  mustExec,
+  mustMaybe,
+  STORAGE_BUCKET,
+  uploadBytesToStorage,
+} from '../../_lib/supabase';
 import type { PagesContext } from '../../_lib/types';
 import {
   SEED_COLLECTIONS,
@@ -25,14 +34,142 @@ function normalizePath(param: string | string[] | undefined): string[] {
   return (Array.isArray(param) ? param : [param]).filter(Boolean);
 }
 
+function isSameOriginOrRequestedWith(request: Request): boolean {
+  if (request.headers.get('x-requested-with')) return true;
+  const origin = request.headers.get('origin');
+  const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '').split(',')[0].trim();
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: string[] }>) => {
   const parts = normalizePath(ctx.params.path);
   const sub = parts.join('/');
   const method = ctx.request.method.toUpperCase();
 
   // --- Public Admin Auth Endpoints ---
+  if (sub === 'auth/status' && method === 'GET') {
+    const supabaseConfigured = isSupabaseConfigured(ctx.env);
+    const envPasscodeSet = Boolean(ctx.env.ADMIN_PASSCODE && ctx.env.ADMIN_PASSCODE.trim());
+
+    let authenticated = false;
+    let staff: any = null;
+    try {
+      staff = await requireStaff(ctx.request, ctx.env);
+      authenticated = true;
+    } catch {
+      staff = null;
+      authenticated = false;
+    }
+
+    let needsClaim = false;
+    if (supabaseConfigured && !authenticated) {
+      try {
+        const db = getSupabaseAdmin(ctx.env);
+        const { count } = await db.from('staff_users').select('id', { count: 'exact', head: true });
+        needsClaim = !count;
+      } catch {
+        needsClaim = false;
+      }
+    }
+
+    return json(
+      {
+        authenticated,
+        staff,
+        needsClaim,
+        envPasscodeSet,
+        supabaseConfigured,
+      },
+      200,
+      {},
+      ctx.request
+    );
+  }
+
   if (sub === 'auth/logout' && method === 'POST') {
     return json({ ok: true }, 200, { 'Set-Cookie': buildClearCookie('zayr_admin_session') }, ctx.request);
+  }
+
+  if (sub === 'auth/claim' && method === 'POST') {
+    if (!isSameOriginOrRequestedWith(ctx.request)) {
+      return errorJson('Invalid request origin.', 403, ctx.request);
+    }
+    if (!isSupabaseConfigured(ctx.env)) {
+      return errorJson(
+        'Store database is not configured yet. Please add your database credentials in server environment secrets and redeploy.',
+        503,
+        ctx.request
+      );
+    }
+
+    const db = getSupabaseAdmin(ctx.env);
+    const { count } = await db.from('staff_users').select('id', { count: 'exact', head: true });
+    if (count && count > 0) {
+      return errorJson('Owner account has already been set up. Please sign in instead.', 403, ctx.request);
+    }
+
+    const body = await readJsonBody<{ name?: string; email?: string; password?: string }>(ctx.request);
+    const name = String(body.name || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
+
+    if (!name || !email || !email.includes('@')) {
+      return errorJson('Valid owner name and email are required.', 400, ctx.request);
+    }
+    if (password.length < 8) {
+      return errorJson('Password must be at least 8 characters.', 400, ctx.request);
+    }
+
+    const passwordHash = await hashPassword(password);
+    const created = await must<any>(
+      db
+        .from('staff_users')
+        .insert({
+          name,
+          email,
+          password_hash: passwordHash,
+          role: 'owner',
+          permissions: JSON.stringify(['*']),
+          is_active: 1,
+        })
+        .select('id, name, email, role, permissions')
+        .single()
+    );
+
+    const token = await signToken(ctx.env, {
+      sub: created.id,
+      email: created.email,
+      kind: 'staff',
+      role: 'owner',
+    });
+    await recordAudit(
+      ctx.env,
+      { id: created.id, email: created.email, name: created.name, role: 'owner', permissions: ['*'] },
+      'admin_claim',
+      'staff',
+      created.id
+    );
+    return json(
+      {
+        ok: true,
+        token,
+        staff: {
+          id: created.id,
+          email: created.email,
+          name: created.name,
+          role: 'owner',
+          permissions: ['*'],
+        },
+      },
+      201,
+      { 'Set-Cookie': buildSetCookie('zayr_admin_session', token) },
+      ctx.request
+    );
   }
 
   if (sub === 'auth/login' && method === 'POST') {
@@ -41,8 +178,9 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const password = String(body.password || body.passcode || '');
     if (!password) return errorJson('Password is required.', 400, ctx.request);
 
-    // Optional env ADMIN_PASSCODE emergency owner login
-    if (ctx.env.ADMIN_PASSCODE && password === ctx.env.ADMIN_PASSCODE) {
+    // Optional env ADMIN_PASSCODE emergency owner login (constant-time check)
+    const configuredPasscode = (ctx.env.ADMIN_PASSCODE || '').trim();
+    if (configuredPasscode && verifySecretEqual(password, configuredPasscode)) {
       const ownerEmail = email || 'owner@outfitsbykd.com';
       const token = await signToken(ctx.env, { sub: 0, email: ownerEmail, kind: 'staff', role: 'owner' });
       return json(
@@ -57,7 +195,13 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       );
     }
 
-    if (!isSupabaseConfigured(ctx.env)) return errorJson('Supabase is not configured.', 503, ctx.request);
+    if (!isSupabaseConfigured(ctx.env)) {
+      return errorJson(
+        'Store database is not configured yet. Please add your database credentials in server environment secrets and redeploy.',
+        503,
+        ctx.request
+      );
+    }
     if (!email) return errorJson('Email and password are required.', 400, ctx.request);
 
     const db = getSupabaseAdmin(ctx.env);
@@ -104,15 +248,25 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
 
   // --- STRICT AUTH GUARD FOR ALL REMAINING ADMIN ROUTES ---
-  const staff = await requireStaff(ctx.request, ctx.env);
-  if (!isSupabaseConfigured(ctx.env)) {
-    return errorJson('Supabase server credentials are missing in Cloudflare environment variables.', 503, ctx.request);
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !ctx.request.headers.get('authorization')?.startsWith('Bearer ')) {
+    if (!isSameOriginOrRequestedWith(ctx.request)) {
+      return errorJson('Invalid request origin.', 403, ctx.request);
+    }
   }
-  const db = getSupabaseAdmin(ctx.env);
+  const staff = await requireStaff(ctx.request, ctx.env);
 
   if (sub === 'auth/me' && method === 'GET') {
     return json({ staff }, 200, {}, ctx.request);
   }
+
+  if (!isSupabaseConfigured(ctx.env)) {
+    return errorJson(
+      'Store database is not configured yet. Please add your database credentials in server environment secrets and redeploy.',
+      503,
+      ctx.request
+    );
+  }
+  const db = getSupabaseAdmin(ctx.env);
 
   // --- Safe Idempotent Seed Endpoint (inserts ONLY when tables are empty) ---
   if (sub === 'seed' && method === 'POST') {

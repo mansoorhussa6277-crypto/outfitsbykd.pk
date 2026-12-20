@@ -29,13 +29,21 @@ export function slugify(input: string): string {
 export function corsHeaders(request?: Request): HeadersInit {
   const origin = request?.headers.get('origin');
   const headers: Record<string, string> = {
-    'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
     'Vary': 'Origin',
   };
   if (origin) {
-    headers['Access-Control-Allow-Credentials'] = 'true';
+    const reqHost = (request?.headers.get('x-forwarded-host') || request?.headers.get('host') || '').split(',')[0].trim();
+    try {
+      const parsed = new URL(origin);
+      if (reqHost && parsed.host === reqHost) {
+        headers['Access-Control-Allow-Origin'] = origin;
+        headers['Access-Control-Allow-Credentials'] = 'true';
+      }
+    } catch {
+      // ignore invalid origin header
+    }
   }
   return headers;
 }
