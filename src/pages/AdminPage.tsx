@@ -141,6 +141,13 @@ export function AdminPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [topbarSearch, setTopbarSearch] = useState('');
   const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('30d');
+  const mainScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  }, [tab]);
 
   // Toast stack
   const [toasts, setToasts] = useState<AdminToastItem[]>([]);
@@ -625,14 +632,10 @@ export function AdminPage() {
   };
 
   return (
-    <div
-      className={`admin-theme ${
-        isAiEditorTab ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
-      } flex bg-[#F7F7F8] text-[#1F2937]`}
-    >
-      {/* Desktop Left Sidebar */}
-      <aside className="w-64 shrink-0 border-r border-[#E8E8E8] bg-white hidden lg:flex flex-col justify-between no-print">
-        <div className="flex flex-col flex-1 min-h-0 overflow-y-auto py-5">
+    <div className="admin-theme h-[100dvh] overflow-hidden print:h-auto print:overflow-visible flex bg-[#F7F7F8] text-[#1F2937]">
+      {/* Desktop Left Sidebar — Independent Scroll */}
+      <aside className="w-64 shrink-0 h-full overflow-hidden border-r border-[#E8E8E8] bg-white hidden lg:flex flex-col justify-between no-print">
+        <div className="flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-contain py-5">
           {/* Store Header */}
           <div className="px-5 pb-4 border-b border-[#E8E8E8] flex items-center gap-3">
             {settings?.logo_url ? (
@@ -757,7 +760,7 @@ export function AdminPage() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-black/35" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative z-10 w-72 max-w-[85vw] bg-white h-full border-r border-[#E8E8E8] flex flex-col justify-between overflow-y-auto shadow-xl">
+          <div className="relative z-10 w-72 max-w-[85vw] bg-white h-full border-r border-[#E8E8E8] flex flex-col justify-between overflow-y-auto overscroll-contain shadow-xl">
             <div className="p-4 space-y-4">
               <div className="flex items-center justify-between border-b border-[#E8E8E8] pb-3">
                 <div className="flex items-center gap-2.5">
@@ -848,10 +851,10 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className={`flex-1 min-w-0 flex flex-col ${isAiEditorTab ? 'min-h-0' : 'pb-20 lg:pb-8'}`}>
-        {/* Sticky Top Bar */}
-        <header className="h-16 shrink-0 flex items-center justify-between gap-3 border-b border-[#E8E8E8] bg-white px-4 sm:px-6 sticky top-0 z-30 no-print">
+      {/* Main Content Area — Independent Scroll */}
+      <main className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden print:h-auto print:overflow-visible">
+        {/* Top Bar (fixed above detail scroll area) */}
+        <header className="h-16 shrink-0 flex items-center justify-between gap-3 border-b border-[#E8E8E8] bg-white px-4 sm:px-6 z-30 no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -911,6 +914,13 @@ export function AdminPage() {
           </div>
         </header>
 
+        {/* Independent Scrollable Detail Board */}
+        <div
+          ref={mainScrollRef}
+          className={`flex-1 min-h-0 flex flex-col print:overflow-visible ${
+            isAiEditorTab ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain pb-20 lg:pb-8'
+          }`}
+        >
         {/* Page Container */}
         <div
           className={
@@ -2583,6 +2593,7 @@ export function AdminPage() {
               </Suspense>
             </div>
           )}
+        </div>
         </div>
       </main>
 
