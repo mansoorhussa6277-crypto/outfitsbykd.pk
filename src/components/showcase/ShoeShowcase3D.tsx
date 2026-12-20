@@ -31,7 +31,7 @@ export interface ShoeShowcase3DProps {
 const DEFAULT_STUDIO_BG = '#FFFFFF';
 
 const BASE_SHOE_SIZE: Record<ViewportTier, { w: number; h: number; spacing: number }> = {
-  mobile: { w: 230, h: 168, spacing: 215 },
+  mobile: { w: 256, h: 186, spacing: 360 },
   tablet: { w: 280, h: 204, spacing: 270 },
   desktop: { w: 320, h: 232, spacing: 315 },
 };
@@ -228,14 +228,25 @@ export function ShoeShowcase3D({
           const absRel = Math.abs(rel);
 
           const x = rel * spacing;
-          const arcY = Math.pow(Math.min(absRel, 2.5), 1.45) * (tier === 'mobile' ? 22 : 28);
-          const scale = Math.max(0.56, 1 - absRel * 0.22);
-          const opacity = absRel > 2.15 ? 0 : Math.max(0, 1 - absRel * 0.34);
+          const arcY = Math.pow(Math.min(absRel, 2.5), 1.45) * (tier === 'mobile' ? 14 : 28);
+          const scale =
+            tier === 'mobile'
+              ? Math.max(0.84, 1 - absRel * 0.14)
+              : Math.max(0.56, 1 - absRel * 0.22);
+          const opacity =
+            tier === 'mobile'
+              ? absRel >= 0.72
+                ? 0
+                : Math.max(0, 1 - absRel * 1.45)
+              : absRel > 2.15
+                ? 0
+                : Math.max(0, 1 - absRel * 0.34);
           const rotY = Math.max(-34, Math.min(34, -rel * 16));
           const zIndex = Math.round(50 - absRel * 12);
 
           itemEl.style.transform = `translate3d(${x.toFixed(2)}px, ${arcY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
           itemEl.style.opacity = opacity.toFixed(3);
+          itemEl.style.visibility = opacity <= 0.01 ? 'hidden' : 'visible';
           itemEl.style.zIndex = String(zIndex);
           itemEl.style.pointerEvents = opacity > 0.25 ? 'auto' : 'none';
 
@@ -334,13 +345,14 @@ export function ShoeShowcase3D({
     }
 
     const { spacing } = BASE_SHOE_SIZE[tier];
+    const dragDivisor = tier === 'mobile' ? 210 : Math.max(120, spacing);
     const now = performance.now();
     const dt = Math.max(0.004, (now - drag.lastTime) / 1000);
-    const stepDelta = -(e.clientX - drag.lastX) / Math.max(120, spacing);
+    const stepDelta = -(e.clientX - drag.lastX) / dragDivisor;
     velocityRef.current = Math.max(-9, Math.min(9, stepDelta / dt));
     drag.lastX = e.clientX;
     drag.lastTime = now;
-    positionRef.current = drag.startPos - dx / Math.max(120, spacing);
+    positionRef.current = drag.startPos - dx / dragDivisor;
   };
 
   const finishDrag = (e: React.PointerEvent, cancelled = false) => {

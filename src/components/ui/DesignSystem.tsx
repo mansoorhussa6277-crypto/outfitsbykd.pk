@@ -415,29 +415,6 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
           />
         </button>
 
-        {statusTag && (
-          <span
-            className={`pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] border shadow-xs ${
-              statusTag === 'SALE'
-                ? 'border-[#BBF7D0] bg-[#ECFDF5] text-[#15803D]'
-                : statusTag === 'SOLD OUT'
-                ? 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]'
-                : 'border-[#E8E8E8] bg-white/95 text-[#1F2937]'
-            }`}
-          >
-            {statusTag}
-          </span>
-        )}
-
-        <button
-          type="button"
-          onClick={() => toggleWishlist(product.id)}
-          aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
-          className="keep-round absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center bg-white/95 border border-[#E8E8E8] text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] shadow-xs transition-colors cursor-pointer"
-        >
-          <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#1F2937] text-[#1F2937]' : ''}`} strokeWidth={1.75} />
-        </button>
-
         {/* Slide-up Order Now (opens showcase-style detail drawer) & WhatsApp strip on desktop hover */}
         <div className="hidden md:grid grid-cols-2 absolute inset-x-0 bottom-0 z-10 translate-y-full group-hover:translate-y-0 transition-transform duration-200 ease-out border-t border-[#E8E8E8] bg-white/95 backdrop-blur-xs">
           <button
@@ -460,18 +437,43 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
         </div>
       </div>
 
-      <div className="mt-2.5 px-1 pb-0.5 flex flex-col gap-1">
-        <button
-          type="button"
-          onClick={() => setQuickViewProduct(product)}
-          className="text-left text-xs font-medium text-[#1F2937] hover:text-[#4B5563] transition-colors line-clamp-1 cursor-pointer"
-        >
-          {product.title}
-        </button>
-        <div className="flex items-baseline gap-2 tabular-nums">
-          <span className="text-sm font-semibold text-[#1F2937]">{formatMoney(price, currency)}</span>
-          {Boolean(compareAt && compareAt > price) && (
-            <span className="text-xs text-[#6B7280] line-through">{formatMoney(compareAt!, currency)}</span>
+      <div className="mt-2.5 px-1 pb-0.5 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => setQuickViewProduct(product)}
+            className="flex-1 min-w-0 text-left text-xs font-medium text-[#1F2937] hover:text-[#4B5563] transition-colors line-clamp-1 cursor-pointer"
+          >
+            {product.title}
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleWishlist(product.id)}
+            aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
+            className="keep-round shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-[#E8E8E8] bg-[#F9FAFB] text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors cursor-pointer"
+          >
+            <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#1F2937] text-[#1F2937]' : ''}`} strokeWidth={1.75} />
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 tabular-nums">
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <span className="text-sm font-semibold text-[#1F2937]">{formatMoney(price, currency)}</span>
+            {Boolean(compareAt && compareAt > price) && (
+              <span className="text-[11px] text-[#6B7280] line-through">{formatMoney(compareAt!, currency)}</span>
+            )}
+          </div>
+          {statusTag && (
+            <span
+              className={`shrink-0 text-[10px] font-semibold uppercase tracking-[0.06em] ${
+                statusTag === 'SALE'
+                  ? 'text-[#15803D]'
+                  : statusTag === 'SOLD OUT'
+                  ? 'text-[#DC2626]'
+                  : 'text-[#6B7280]'
+              }`}
+            >
+              {statusTag === 'SALE' && discountPct > 0 ? `${discountPct}% OFF` : statusTag}
+            </span>
           )}
         </div>
       </div>
