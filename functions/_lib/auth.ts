@@ -1,6 +1,6 @@
 import type { CustomerUser, Env, StaffUser } from './types';
 import { HttpError, parseCookies, safeJsonParse } from './http';
-import { getSupabaseAdmin, isSupabaseConfigured, mustMaybe } from './supabase';
+import { getSupabaseAdmin, isSupabaseConfigured, mustMaybe, resolveSupabaseServiceRoleKey } from './supabase';
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -50,10 +50,11 @@ async function sha256Hex(input: string): Promise<string> {
 }
 
 export async function getSigningSecret(env: Env): Promise<string> {
-  const envSecret = env.SESSION_SECRET?.trim();
+  const procEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  const envSecret = (env.SESSION_SECRET || procEnv?.SESSION_SECRET || '').trim();
   if (envSecret && envSecret.length >= 16) return envSecret;
-  const srk = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (srk && srk.length >= 32) {
+  const srk = resolveSupabaseServiceRoleKey(env);
+  if (srk && srk.length >= 24) {
     return sha256Hex(`session_secret:${srk}`);
   }
   throw new HttpError('Authentication service is not configured yet.', 503);

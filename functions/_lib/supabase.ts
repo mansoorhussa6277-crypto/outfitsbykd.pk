@@ -5,16 +5,29 @@ import { HttpError } from './http';
 export const STORAGE_BUCKET = 'store-media';
 export const PROOFS_BUCKET = 'payment-proofs';
 
+function readEnv(env: Env, key: keyof Env): string {
+  const fromEnv = env?.[key];
+  if (typeof fromEnv === 'string' && fromEnv.trim()) return fromEnv.trim();
+  const procEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  const fromProc = procEnv?.[String(key)];
+  if (typeof fromProc === 'string' && fromProc.trim()) return fromProc.trim();
+  return '';
+}
+
 export function resolveSupabaseUrl(env: Env): string {
-  return (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').trim();
+  return readEnv(env, 'SUPABASE_URL') || readEnv(env, 'VITE_SUPABASE_URL');
 }
 
 export function resolveSupabaseAnonKey(env: Env): string {
-  return (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || '').trim();
+  return readEnv(env, 'SUPABASE_ANON_KEY') || readEnv(env, 'VITE_SUPABASE_ANON_KEY');
 }
 
 export function resolveSupabaseServiceRoleKey(env: Env): string {
-  return (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return (
+    readEnv(env, 'SUPABASE_SERVICE_ROLE_KEY') ||
+    readEnv(env, 'SUPABASE_SECRET_KEY') ||
+    readEnv(env, 'SUPABASE_SERVICE_KEY')
+  );
 }
 
 export function isSupabaseConfigured(env: Env): boolean {

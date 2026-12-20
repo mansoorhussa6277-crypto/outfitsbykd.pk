@@ -72,10 +72,31 @@ export async function hydrateProducts(env: Env, products: any[]): Promise<any[]>
     must<any[]>(db.from('product_variants').select('*').in('product_id', ids).order('id', { ascending: true })),
   ]);
 
+  const optionIds = options.map((op) => Number(op.id)).filter((id) => Number.isFinite(id) && id > 0);
+  let optionValues: any[] = [];
+  if (optionIds.length > 0) {
+    try {
+      optionValues = await must<any[]>(
+        db.from('product_option_values').select('*').in('option_id', optionIds).order('id', { ascending: true })
+      );
+    } catch {
+      optionValues = [];
+    }
+  }
+
   const imgMap = new Map<number, any[]>();
   const optMap = new Map<number, any[]>();
+  const optValMap = new Map<number, string[]>();
   const varMap = new Map<number, any[]>();
 
+  for (const ov of optionValues) {
+    const oid = Number(ov.option_id);
+    const arr = optValMap.get(oid) || [];
+    if (ov.value !== undefined && ov.value !== null && String(ov.value).trim()) {
+      arr.push(String(ov.value));
+    }
+    optValMap.set(oid, arr);
+  }
   for (const im of images) {
     const arr = imgMap.get(im.product_id) || [];
     arr.push(im);
@@ -83,7 +104,9 @@ export async function hydrateProducts(env: Env, products: any[]): Promise<any[]>
   }
   for (const op of options) {
     const arr = optMap.get(op.product_id) || [];
-    arr.push({ ...op, values: safeJsonParse<string[]>(op.values, []) });
+    const fromTable = optValMap.get(Number(op.id)) || [];
+    const fallbackInline = safeJsonParse<string[]>(op.values, []);
+    arr.push({ ...op, values: fromTable.length > 0 ? fromTable : fallbackInline });
     optMap.set(op.product_id, arr);
   }
   for (const v of variants) {
@@ -95,18 +118,42 @@ export async function hydrateProducts(env: Env, products: any[]): Promise<any[]>
   return products.map((p) => ({
     ...p,
     tags: safeJsonParse<string[]>(p.tags, []),
+    colors: safeJsonParse<string[]>(p.colors, []),
     images: imgMap.get(p.id) || [],
     options: optMap.get(p.id) || [],
     variants: varMap.get(p.id) || [],
   }));
 }
 
-export async function getAllSettings(env: Env): Promise<Record<string, string>> {
+export async function getAllSettings(env: Env): Promise<Record<string, any>> {
   if (!isSupabaseConfigured(env)) return {};
-  const rows = await must<Array<{ key: string; value: string }>>(
-    getSupabaseAdmin(env).from('settings').select('key, value')
-  );
-  const map: Record<string, string> = {};
-  for (const r of rows) map[r.key] = r.value;
-  return map;
+  try {
+    const { data, error } = await getSupabaseAdmin(env)
+      .from('site_settings')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error || !data) return {};
+    const row = data as Record<string, any>;
+    return {
+      ...row,
+      announcement_messages: safeJsonParse<string[]>(row.announcement_messages, []),
+      announcement_config: safeJsonParse<Record<string, any>>(row.announcement_config, {
+        enabled: true,
+        bg_color: '#18181B',
+        text_color: '#FAF9F6',
+      }),
+      social_links: safeJsonParse<Record<string, any>>(row.social_links, {}),
+      payment_methods: safeJsonParse<Record<string, any>>(row.payment_methods, {
+        cod: false,
+        jazzcash: true,
+        easypaisa: true,
+        bank_transfer: true,
+        card: false,
+      }),
+      bank_details: safeJsonParse<Record<string, any>>(row.bank_details, {}),
+    };
+  } catch {
+    return {};
+  }
 }

@@ -4,6 +4,7 @@ import {
   BarChart3,
   Check,
   Clock,
+  Copy,
   CreditCard,
   ExternalLink,
   Image as ImageIcon,
@@ -122,6 +123,8 @@ export function AdminPage() {
   const [needsClaim, setNeedsClaim] = useState(false);
   const [envPasscodeSet, setEnvPasscodeSet] = useState(false);
   const [supabaseReady, setSupabaseReady] = useState<boolean | null>(null);
+  const [dbUrlReady, setDbUrlReady] = useState<boolean>(true);
+  const [dbKeyReady, setDbKeyReady] = useState<boolean>(true);
   const [forceLoginMode, setForceLoginMode] = useState(false);
   const [staff, setStaff] = useState<StaffUser | null>(null);
 
@@ -141,13 +144,40 @@ export function AdminPage() {
 
   // Toast stack
   const [toasts, setToasts] = useState<AdminToastItem[]>([]);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [tabError, setTabError] = useState<string | null>(null);
   const toastIdRef = useRef(1);
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+  const copyText = useCallback(async (text: string, key: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 1800);
+    } catch {
+      // Clipboard API blocked; text remains selectable
+    }
+  }, []);
   const showToast = useCallback((message: string, tone: 'neutral' | 'success' | 'error' = 'neutral') => {
     const id = toastIdRef.current++;
     setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3400);
+    if (tone !== 'error') {
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3400);
+    }
   }, []);
 
   // Module Data
@@ -251,6 +281,8 @@ export function AdminPage() {
       setNeedsClaim(Boolean(res.needsClaim));
       setEnvPasscodeSet(Boolean(res.envPasscodeSet));
       setSupabaseReady(typeof res.supabaseConfigured === 'boolean' ? res.supabaseConfigured : true);
+      if (typeof res.databaseUrlReady === 'boolean') setDbUrlReady(res.databaseUrlReady);
+      if (typeof res.databaseKeyReady === 'boolean') setDbKeyReady(res.databaseKeyReady);
       if (res.authenticated && res.staff) {
         setStaff(res.staff);
         setAdminProfile({ name: res.staff.name || '', email: res.staff.email || '', new_password: '' });
@@ -270,6 +302,7 @@ export function AdminPage() {
 
   const loadTab = useCallback(async () => {
     if (!staff) return;
+    setTabError(null);
     try {
       if (tab === 'dashboard') {
         setDashData(await apiFetch(`/api/admin/dashboard?range=${dateRange}`, { authScope: 'admin' }));
@@ -338,11 +371,13 @@ export function AdminPage() {
         setMarketingData(await apiFetch('/api/admin/marketing', { authScope: 'admin' }));
       }
     } catch (err: any) {
-      if (String(err?.message || '').toLowerCase().includes('authentication')) {
+      const msg = err?.message || 'Unable to load admin data';
+      if (String(msg).toLowerCase().includes('authentication')) {
         setAdminMemoryToken(null);
         setStaff(null);
       }
-      showToast(err?.message || 'Unable to load admin data', 'error');
+      setTabError(msg);
+      showToast(msg, 'error');
     }
   }, [staff, tab, dateRange, orderSearch, orderStatusFilter, showToast]);
 
@@ -456,7 +491,14 @@ export function AdminPage() {
             <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E] space-y-1.5 leading-relaxed">
               <p className="font-semibold text-[#78350F]">Database Setup Required</p>
               <p>
-                Connect your store database credentials in your server environment secrets and redeploy to enable Admin sign-in.
+                {!dbUrlReady && !dbKeyReady
+                  ? 'Both the database URL and server secret key are missing in your server environment secrets.'
+                  : !dbUrlReady
+                    ? 'The database URL is missing from your server environment secrets (your secret key is detected).'
+                    : 'The database server secret key is missing from your server environment secrets (your database URL is detected).'}
+              </p>
+              <p className="text-[11px] text-[#92400E]">
+                Add the missing value in your hosting runtime Variables &amp; Secrets and redeploy.
               </p>
               {envPasscodeSet && (
                 <p className="text-[11px] text-[#92400E]">
@@ -877,6 +919,40 @@ export function AdminPage() {
               : 'p-4 sm:p-6 lg:p-8 max-w-[1340px] w-full mx-auto space-y-6'
           }
         >
+          {tabError && (
+            <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#DC2626]" />
+                <p className="select-text break-words font-medium">{tabError}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => copyText(tabError, 'tab-error')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#FCA5A5] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#991B1B] hover:bg-[#FEE2E2] cursor-pointer"
+                >
+                  {copiedKey === 'tab-error' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>{copiedKey === 'tab-error' ? 'Copied' : 'Copy'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => loadTab()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#DC2626] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#B91C1C] cursor-pointer"
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTabError(null)}
+                  aria-label="Dismiss error"
+                  className="rounded-lg p-1 text-[#991B1B] hover:bg-[#FEE2E2] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* 1. DASHBOARD */}
           {tab === 'dashboard' && !dashData && <PanelSkeleton />}
           {tab === 'dashboard' && dashData && (
@@ -916,7 +992,7 @@ export function AdminPage() {
                     <Package className="h-4 w-4 text-[#6B7280]" strokeWidth={1.75} />
                   </div>
                   <p className="text-2xl sm:text-3xl font-semibold text-[#1F2937] tabular-nums">
-                    {dashData.metrics.totalProducts ?? 0}
+                    {dashData.metrics?.totalProducts ?? dashData.stats?.productsCount ?? 0}
                   </p>
                   <button
                     type="button"
@@ -933,7 +1009,7 @@ export function AdminPage() {
                     <ShoppingBag className="h-4 w-4 text-[#6B7280]" strokeWidth={1.75} />
                   </div>
                   <p className="text-2xl sm:text-3xl font-semibold text-[#1F2937] tabular-nums">
-                    {dashData.metrics.totalOrders ?? dashData.metrics.ordersCount ?? 0}
+                    {dashData.metrics?.totalOrders ?? dashData.metrics?.ordersCount ?? dashData.stats?.ordersCount ?? 0}
                   </p>
                   <button
                     type="button"
@@ -950,25 +1026,25 @@ export function AdminPage() {
                     <AdminBadge tone="dark">Today</AdminBadge>
                   </div>
                   <p className="text-2xl sm:text-3xl font-semibold text-[#1F2937] tabular-nums">
-                    {dashData.metrics.newOrdersToday ?? 0}
+                    {dashData.metrics?.newOrdersToday ?? 0}
                   </p>
                   <p className="text-xs text-[#6B7280] tabular-nums">
-                    Revenue: <strong className="text-[#1F2937]">{formatMoney(dashData.metrics.revenue || 0, 'PKR')}</strong>
+                    Revenue: <strong className="text-[#1F2937]">{formatMoney(dashData.metrics?.revenue ?? dashData.stats?.revenue ?? 0, 'PKR')}</strong>
                   </p>
                 </AdminCard>
 
                 <AdminCard hoverable className="p-5 space-y-2">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-medium text-[#6B7280]">Out of Stock</p>
-                    <AdminBadge tone={(dashData.metrics.outOfStockCount || 0) > 0 ? 'danger' : 'success'}>
-                      {(dashData.metrics.outOfStockCount || 0) > 0 ? 'Needs Restock' : 'In Stock'}
+                    <AdminBadge tone={(dashData.metrics?.outOfStockCount || 0) > 0 ? 'danger' : 'success'}>
+                      {(dashData.metrics?.outOfStockCount || 0) > 0 ? 'Needs Restock' : 'In Stock'}
                     </AdminBadge>
                   </div>
                   <p className="text-2xl sm:text-3xl font-semibold text-[#1F2937] tabular-nums">
-                    {dashData.metrics.outOfStockCount ?? 0}
+                    {dashData.metrics?.outOfStockCount ?? 0}
                   </p>
                   <p className="text-xs text-[#6B7280] tabular-nums">
-                    {dashData.metrics.lowStockCount || 0} low-stock variant(s)
+                    {dashData.metrics?.lowStockCount || 0} low-stock variant(s)
                   </p>
                 </AdminCard>
               </div>
@@ -989,7 +1065,7 @@ export function AdminPage() {
                   <div className="p-8 text-center text-sm text-[#6B7280]">No orders placed yet.</div>
                 ) : (
                   <div className="divide-y divide-[#E8E8E8]">
-                    {(dashData.latestOrders || dashData.recentOrders.slice(0, 5)).map((o: Order) => {
+                    {(dashData.latestOrders || (dashData.recentOrders || []).slice(0, 5)).map((o: Order) => {
                       const statusMeta = getOrderStatusBadgeMeta(o.order_status);
                       const firstItem = o.items?.[0];
                       const cleanPhone = String(o.phone || '').replace(/\D/g, '').replace(/^0/, '92');
@@ -1057,23 +1133,24 @@ export function AdminPage() {
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-[#1F2937]">Revenue Over Time</h3>
                     <span className="text-xs text-[#6B7280] tabular-nums">
-                      AOV: {formatMoney(dashData.metrics.aov || 0, 'PKR')}
+                      AOV: {formatMoney(dashData.metrics?.aov || 0, 'PKR')}
                     </span>
                   </div>
-                  {dashData.salesByDay.length === 0 ? (
+                  {(dashData.salesByDay || []).length === 0 ? (
                     <p className="text-xs text-[#6B7280] py-8 text-center">No sales recorded in this range.</p>
                   ) : (
                     <div className="flex items-end gap-2 h-44 pt-4">
                       {(() => {
-                        const maxRev = Math.max(...dashData.salesByDay.map((d: any) => d.revenue), 1);
-                        return dashData.salesByDay.map((d: any) => (
+                        const rows = dashData.salesByDay || [];
+                        const maxRev = Math.max(...rows.map((d: any) => Number(d.revenue || 0)), 1);
+                        return rows.map((d: any) => (
                           <div key={d.day} className="flex-1 flex flex-col items-center gap-1.5 min-w-[24px]">
                             <div
                               className="w-full rounded-t bg-[#1F2937] hover:bg-[#374151] transition-colors"
-                              style={{ height: `${Math.max(10, Math.round((d.revenue / maxRev) * 130))}px` }}
-                              title={`${d.day}: Rs. ${Number(d.revenue).toLocaleString()}`}
+                              style={{ height: `${Math.max(10, Math.round((Number(d.revenue || 0) / maxRev) * 130))}px` }}
+                              title={`${d.day}: Rs. ${Number(d.revenue || 0).toLocaleString()}`}
                             />
-                            <span className="text-[10px] font-mono text-[#6B7280]">{d.day.slice(5)}</span>
+                            <span className="text-[10px] font-mono text-[#6B7280]">{String(d.day || '').slice(5)}</span>
                           </div>
                         ));
                       })()}
@@ -1083,11 +1160,11 @@ export function AdminPage() {
 
                 <AdminCard className="lg:col-span-5 p-5 space-y-4">
                   <h3 className="text-sm font-semibold text-[#1F2937]">Sales by City</h3>
-                  {dashData.citySales.length === 0 ? (
+                  {(dashData.citySales || []).length === 0 ? (
                     <p className="text-xs text-[#6B7280] py-8 text-center">No city sales recorded yet.</p>
                   ) : (
                     <div className="space-y-2.5 text-xs">
-                      {dashData.citySales.slice(0, 6).map((c: any) => (
+                      {(dashData.citySales || []).slice(0, 6).map((c: any) => (
                         <div key={c.city} className="flex items-center justify-between border-b border-[#E8E8E8] pb-2">
                           <span className="font-medium text-[#1F2937]">
                             {c.city} ({c.orders})
@@ -1750,7 +1827,7 @@ export function AdminPage() {
                   </AdminButton>
                 </div>
                 <div className="divide-y divide-[#E8E8E8] text-xs tabular-nums">
-                  {settingsData.shippingZones.map((z: ShippingZone) => (
+                  {(settingsData.shippingZones || []).map((z: ShippingZone) => (
                     <div key={z.id} className="py-2.5 flex justify-between gap-2">
                       <span className="text-[#1F2937] font-medium">
                         {z.city} ({z.province}) · <span className="text-[#6B7280] font-normal">{z.estimated_days}</span>
@@ -1821,7 +1898,7 @@ export function AdminPage() {
                     </form>
                   )}
                   <div className="divide-y divide-[#E8E8E8] text-xs">
-                    {settingsData.staff.map((st: StaffUser) => (
+                    {(settingsData.staff || []).map((st: StaffUser) => (
                       <div key={st.id} className="py-2.5 flex justify-between items-center">
                         <span className="text-[#1F2937] font-medium">
                           {st.name} <span className="text-[#6B7280] font-normal">({st.email})</span>
@@ -1835,7 +1912,7 @@ export function AdminPage() {
                 <AdminCard className="p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-[#1F2937]">Recent Activity Log</h3>
                   <div className="divide-y divide-[#E8E8E8] text-xs max-h-64 overflow-y-auto">
-                    {settingsData.auditLogs.map((log: any) => (
+                    {(settingsData.auditLogs || []).map((log: any) => (
                       <div key={log.id} className="py-2.5">
                         <p className="font-medium text-[#1F2937]">
                           {log.action} · {log.entity_type} {log.entity_id || ''}
@@ -2420,13 +2497,13 @@ export function AdminPage() {
 
               <AdminCard className="p-5 space-y-3">
                 <h3 className="text-sm font-semibold text-[#1F2937]">
-                  Abandoned Carts ({marketingData.abandonedCarts.length})
+                  Abandoned Carts ({(marketingData.abandonedCarts || []).length})
                 </h3>
-                {marketingData.abandonedCarts.length === 0 ? (
+                {(marketingData.abandonedCarts || []).length === 0 ? (
                   <p className="text-xs text-[#6B7280]">No abandoned checkouts recorded yet.</p>
                 ) : (
                   <div className="divide-y divide-[#E8E8E8] text-xs">
-                    {marketingData.abandonedCarts.map((c: any) => (
+                    {(marketingData.abandonedCarts || []).map((c: any) => (
                       <div key={c.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <p className="font-medium text-[#1F2937]">{c.email || c.phone || 'Guest'}</p>
@@ -2464,10 +2541,10 @@ export function AdminPage() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <AdminCard className="p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-[#1F2937]">
-                    Newsletter Subscribers ({marketingData.subscribers.length})
+                    Newsletter Subscribers ({(marketingData.subscribers || []).length})
                   </h3>
                   <div className="divide-y divide-[#E8E8E8] text-xs max-h-64 overflow-y-auto">
-                    {marketingData.subscribers.map((s: any) => (
+                    {(marketingData.subscribers || []).map((s: any) => (
                       <div key={s.id} className="py-2 flex justify-between">
                         <span className="text-[#1F2937]">{s.email}</span>
                         <span className="text-[#6B7280]">{new Date(s.subscribed_at).toLocaleDateString()}</span>
@@ -2479,7 +2556,7 @@ export function AdminPage() {
                 <AdminCard className="p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-[#1F2937]">Outbound Email Log</h3>
                   <div className="divide-y divide-[#E8E8E8] text-xs max-h-64 overflow-y-auto">
-                    {marketingData.emailLogs.map((l: any) => (
+                    {(marketingData.emailLogs || []).map((l: any) => (
                       <div key={l.id} className="py-2 space-y-0.5">
                         <p className="font-medium text-[#1F2937]">{l.subject}</p>
                         <p className="text-[#6B7280]">
@@ -2928,24 +3005,50 @@ export function AdminPage() {
         )}
       </AdminModal>
 
-      {/* Clean Light Admin Toast Stack */}
-      <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none no-print">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-lg transition-all admin-fade-in ${
-              t.tone === 'success'
-                ? 'border-[#BBF7D0] bg-[#ECFDF5] text-[#15803D]'
-                : t.tone === 'error'
-                ? 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]'
-                : 'border-[#E8E8E8] bg-white text-[#1F2937]'
-            }`}
-          >
-            {t.tone === 'success' && <Check className="h-4 w-4 shrink-0" />}
-            {t.tone === 'error' && <AlertTriangle className="h-4 w-4 shrink-0" />}
-            <span>{t.message}</span>
-          </div>
-        ))}
+      {/* Clean Light Admin Toast Stack (errors stay visible with Copy + Close) */}
+      <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 max-w-[min(92vw,440px)] pointer-events-none no-print">
+        {toasts.map((t) => {
+          const isError = t.tone === 'error';
+          const key = `toast-${t.id}`;
+          return (
+            <div
+              key={t.id}
+              role={isError ? 'alert' : 'status'}
+              className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-lg transition-all admin-fade-in ${
+                t.tone === 'success'
+                  ? 'border-[#BBF7D0] bg-[#ECFDF5] text-[#15803D]'
+                  : isError
+                  ? 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+                  : 'border-[#E8E8E8] bg-white text-[#1F2937]'
+              }`}
+            >
+              {t.tone === 'success' && <Check className="h-4 w-4 shrink-0 mt-0.5" />}
+              {isError && <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#DC2626]" />}
+              <span className="select-text break-words flex-1 min-w-0 leading-relaxed">{t.message}</span>
+              {isError && (
+                <div className="flex items-center gap-1 shrink-0 ml-1">
+                  <button
+                    type="button"
+                    onClick={() => copyText(t.message, key)}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#FCA5A5] bg-white px-2 py-1 text-[11px] font-medium text-[#991B1B] hover:bg-[#FEE2E2] cursor-pointer"
+                    title="Copy error message"
+                  >
+                    {copiedKey === key ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    <span>{copiedKey === key ? 'Copied' : 'Copy'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => dismissToast(t.id)}
+                    aria-label="Close error message"
+                    className="rounded-md p-1 text-[#991B1B] hover:bg-[#FEE2E2] cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
