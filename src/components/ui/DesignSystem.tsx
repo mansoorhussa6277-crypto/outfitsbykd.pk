@@ -284,6 +284,7 @@ export function ProductImage({
   width,
   height,
   sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw',
+  isFootwear = false,
 }: {
   src?: string | null;
   alt: string;
@@ -295,14 +296,16 @@ export function ProductImage({
   width?: number;
   height?: number;
   sizes?: string;
+  isFootwear?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const failed = Boolean(src && failedSrc === src);
 
   const cleanedSrc = resolveCleanProductImageUrl(src);
   const resolvedSrc = optimizeImageUrl(cleanedSrc, width || 800);
-  const isShoe = isFootwearImageUrl(cleanedSrc);
-  const isWhiteStudio = !isShoe && isWhiteStudioGarmentImageUrl(cleanedSrc);
+  const isShoeAsset = isFootwearImageUrl(cleanedSrc);
+  const isShoe = isShoeAsset || isFootwear;
+  const blendWhiteBg = isWhiteStudioGarmentImageUrl(cleanedSrc) || isShoe || fit === 'contain';
   const effectiveFit = isShoe ? 'contain' : fit;
 
   if (resolvedSrc && resolvedSrc.startsWith('svg:')) {
@@ -354,11 +357,11 @@ export function ProductImage({
         style={
           effectiveFit === 'cover'
             ? { objectPosition }
-            : isShoe
+            : isShoeAsset
             ? { filter: SHOE_CLEAN_SHADOW }
             : undefined
         }
-        className={`h-full w-full ${effectiveFit === 'contain' ? (isShoe ? 'object-contain object-center p-[14%]' : 'object-contain p-2') : 'object-cover'} ${isWhiteStudio ? 'mix-blend-multiply' : ''} ${imgClassName}`}
+        className={`h-full w-full ${effectiveFit === 'contain' ? (isShoe ? 'object-contain object-center p-[10%]' : 'object-contain p-2') : 'object-cover'} ${blendWhiteBg ? 'mix-blend-multiply' : ''} ${imgClassName}`}
       />
     </div>
   );
@@ -407,6 +410,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
             src={activeUrl}
             alt={activeImgObj?.alt_text || product.title}
             fit={cardFit}
+            isFootwear={isFootwear}
             objectPosition={objectPosition}
             width={600}
             height={800}
