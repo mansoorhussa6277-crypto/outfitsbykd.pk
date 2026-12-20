@@ -30,7 +30,7 @@ export interface ToastItem {
 
 interface StoreContextValue {
   routePath: string;
-  navigate: (to: string) => void;
+  navigate: (to: string, options?: { replace?: boolean; preserveScroll?: boolean }) => void;
   goBack: (fallback?: string) => void;
   loadingBootstrap: boolean;
   refreshBootstrap: () => Promise<void>;
@@ -291,9 +291,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const navigate = useCallback(
-    (to: string) => {
+    (to: string, options?: { replace?: boolean; preserveScroll?: boolean }) => {
+      const replace = Boolean(options?.replace);
+      const preserveScroll = Boolean(options?.preserveScroll);
       if (to === window.location.pathname + window.location.search) {
-        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+        if (!preserveScroll) {
+          window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+        }
+        return;
+      }
+      if (replace) {
+        window.history.replaceState({ [SCROLL_KEY_FIELD]: historyKeyRef.current }, '', to);
+        if (!preserveScroll) {
+          pendingScrollRef.current = { type: 'top' };
+        }
+        setRoutePath(to);
         return;
       }
       // Save exact position synchronously right before leaving this page
@@ -301,7 +313,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const nextKey = generateHistoryKey();
       historyKeyRef.current = nextKey;
       window.history.pushState({ [SCROLL_KEY_FIELD]: nextKey }, '', to);
-      pendingScrollRef.current = { type: 'top' };
+      pendingScrollRef.current = preserveScroll ? null : { type: 'top' };
       setRoutePath(to);
     },
     []

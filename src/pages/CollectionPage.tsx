@@ -1,189 +1,138 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Filter, SlidersHorizontal } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
 import { formatMoney } from '../utils/format';
 import { Button, Drawer, ProductCard, ProductCardSkeleton, ProductImage, Skeleton } from '../components/ui/DesignSystem';
-import type { Collection, Product } from '../types/store';
+import type { Collection, CurrencyCode, Product } from '../types/store';
+
+interface CollectionFacets {
+  sizes: Record<string, number>;
+  colors: Record<string, number>;
+  vendors: Record<string, number>;
+  tags: Record<string, number>;
+  priceRange: { min: number; max: number };
+}
 
 interface CachedCollectionEntry {
   collection: Collection | null;
   products: Product[];
   totalCount: number;
   totalPages: number;
-  facets: {
-    sizes: Record<string, number>;
-    colors: Record<string, number>;
-    vendors: Record<string, number>;
-    tags: Record<string, number>;
-    priceRange: { min: number; max: number };
-  };
+  facets: CollectionFacets;
   fetchedAt: number;
 }
 
 const COLLECTION_CACHE_TTL_MS = 5 * 60 * 1000;
 const collectionCache = new Map<string, CachedCollectionEntry>();
+const EMPTY_FACETS: CollectionFacets = { sizes: {}, colors: {}, vendors: {}, tags: {}, priceRange: { min: 0, max: 20000 } };
 
-export function CollectionPage({ slug, isSearch = false, isActive = true }: { slug: string; isSearch?: boolean; isActive?: boolean }) {
-  const { navigate, routePath, currency } = useStore();
-  const [activeQuery, setActiveQuery] = useState<string>(() => (routePath.includes('?') ? routePath.split('?')[1] : ''));
-  useEffect(() => {
-    if (!isActive) return;
-    setActiveQuery(routePath.includes('?') ? routePath.split('?')[1] : '');
-  }, [isActive, routePath]);
-  const cacheKey = `${isSearch ? 'search' : 'col'}:${slug}:${activeQuery}`;
-  const cachedInitial = collectionCache.get(cacheKey);
-  const isInitialFresh = Boolean(cachedInitial && Date.now() - cachedInitial.fetchedAt < COLLECTION_CACHE_TTL_MS);
+function getProductPrice(product: Product): number {
+  const val = Number(product?.variants?.[0]?.price ?? 0);
+  return Number.isFinite(val) ? val : 0;
+}
 
-  const [loading, setLoading] = useState(!isInitialFresh);
-  const [collection, setCollection] = useState<Collection | null>(() => cachedInitial?.collection ?? null);
-  const [products, setProducts] = useState<Product[]>(() => cachedInitial?.products ?? []);
-  const [totalCount, setTotalCount] = useState(() => cachedInitial?.totalCount ?? 0);
-  const [totalPages, setTotalPages] = useState(() => cachedInitial?.totalPages ?? 1);
-  const [facets, setFacets] = useState<CachedCollectionEntry['facets']>(
-    () => cachedInitial?.facets ?? { sizes: {}, colors: {}, vendors: {}, tags: {}, priceRange: { min: 0, max: 20000 } }
-  );
+function computeClientFacets(products: Product[]): CollectionFacets {
+  const sizes: Record<string, number> = {};
+  const colors: Record<string, number> = {};
+  const vendors: Record<string, number> = {};
+  const tags: Record<string, number> = {};
+  let minP = Infinity;
+  let maxP = 0;
 
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  for (const p of products) {
+    const seenSizes = new Set<string>();
+    const seenColors = new Set<string>();
+    for (const v of p.variants || []) {
+      const vp = Number(v.price ?? 0);
+      if (Number.isFinite(vp) && vp > 0) {
+        if (vp < minP) minP = vp;
+        if (vp > maxP) maxP = vp;
+      }
+      const s = String(v.option1 || '').trim();
+      if (s && !seenSizes.has(s)) {
+        seenSizes.add(s);
+        sizes[s] = (sizes[s] || 0) + 1;
+      }
+      const c = String(v.option2 || '').trim();
+      if (c && !seenColors.has(c)) {
+        seenColors.add(c);
+        colors[c] = (colors[c] || 0) + 1;
+      }
+    }
+    const vendor = String(p.vendor || '').trim();
+    if (vendor) vendors[vendor] = (vendors[vendor] || 0) + 1;
+    const rawTags = Array.isArray(p.tags)
+      ? p.tags
+      : typeof p.tags === 'string'
+        ? (p.tags as string).split(',').map((t) => t.trim()).filter(Boolean)
+        : [];
+    for (const tg of rawTags) {
+      if (tg) tags[tg] = (tags[tg] || 0) + 1;
+    }
+  }
 
-  const searchParams = new URLSearchParams(routePath.includes('?') ? routePath.split('?')[1] : '');
-  const q = searchParams.get('q') || '';
-  const size = searchParams.get('size') || '';
-  const color = searchParams.get('color') || '';
-  const brand = searchParams.get('brand') || '';
-  const tag = searchParams.get('tag') || '';
-  const inStock = searchParams.get('in_stock') === 'true';
-  const priceMax = searchParams.get('price_max') || '';
-  const rating = searchParams.get('rating') || '';
-  const sort = searchParams.get('sort') || 'featured';
-  const page = Number(searchParams.get('page') || 1);
-
-  const updateParam = (key: string, val: string) => {
-    const next = new URLSearchParams(routePath.includes('?') ? routePath.split('?')[1] : '');
-    if (!val) next.delete(key);
-    else next.set(key, val);
-    if (key !== 'page') next.delete('page');
-    const base = isSearch ? '/search' : `/collections/${slug}`;
-    const qs = next.toString();
-    navigate(qs ? `${base}?${qs}` : base);
+  return {
+    sizes,
+    colors,
+    vendors,
+    tags,
+    priceRange: {
+      min: Number.isFinite(minP) ? Math.floor(minP) : 0,
+      max: maxP > 0 ? Math.ceil(maxP) : 20000,
+    },
   };
+}
 
-  const clearFilters = () => {
-    navigate(isSearch && q ? `/search?q=${encodeURIComponent(q)}` : `/collections/${slug}`);
-  };
+interface FilterPanelProps {
+  currency: CurrencyCode;
+  size: string;
+  color: string;
+  brand: string;
+  tag: string;
+  inStock: boolean;
+  rating: string;
+  sliderMin: number;
+  sliderMax: number;
+  draftPriceMax: number | null;
+  hasActiveFilters: boolean;
+  facets: CollectionFacets;
+  onUpdateParam: (key: string, val: string) => void;
+  onClearFilters: () => void;
+  onDraftPriceChange: (val: number) => void;
+  onDraftPriceCommit: (val: number) => void;
+}
 
-  const ITEMS_PER_PAGE = 12;
+const FilterPanel = React.memo(function FilterPanel({
+  currency,
+  size,
+  color,
+  brand,
+  tag,
+  inStock,
+  rating,
+  sliderMin,
+  sliderMax,
+  draftPriceMax,
+  hasActiveFilters,
+  facets,
+  onUpdateParam,
+  onClearFilters,
+  onDraftPriceChange,
+  onDraftPriceCommit,
+}: FilterPanelProps) {
+  const effectiveMaxValue = draftPriceMax !== null ? Math.min(Math.max(draftPriceMax, sliderMin), sliderMax) : sliderMax;
+  const showingAny = effectiveMaxValue >= sliderMax;
 
-  useEffect(() => {
-    if (!isActive) return;
-    const hit = collectionCache.get(cacheKey);
-    if (hit && Date.now() - hit.fetchedAt < COLLECTION_CACHE_TTL_MS) {
-      setCollection(hit.collection);
-      setProducts(hit.products);
-      setTotalCount(hit.totalCount);
-      setTotalPages(hit.totalPages);
-      setFacets(hit.facets);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    if (isSearch) {
-      apiFetch<{ products?: Product[] }>(`/api/search?q=${encodeURIComponent(q)}`)
-        .then((res) => {
-          let list = Array.isArray(res?.products) ? res.products : [];
-          if (size) list = list.filter((p) => (p.variants || []).some((v) => v.option1 === size));
-          if (color) list = list.filter((p) => (p.variants || []).some((v) => v.option2 === color));
-          if (inStock) list = list.filter((p) => (p.variants || []).some((v) => v.stock_quantity > 0));
-          if (priceMax) list = list.filter((p) => (p.variants?.[0]?.price || 0) <= Number(priceMax));
-          if (sort === 'price_asc') list.sort((a, b) => (a.variants?.[0]?.price || 0) - (b.variants?.[0]?.price || 0));
-          if (sort === 'price_desc') list.sort((a, b) => (b.variants?.[0]?.price || 0) - (a.variants?.[0]?.price || 0));
-          const computedPages = Math.max(1, Math.ceil(list.length / ITEMS_PER_PAGE));
-          const safePage = Math.min(Math.max(1, page), computedPages);
-          const colObj: Collection = {
-            id: 0,
-            title: q ? `Search Results for "${q}"` : 'Search Catalog',
-            slug: 'search',
-            description: 'Filter and explore matching atelier garments and footwear.',
-            image: '',
-            type: 'automatic',
-            rules: [],
-            sort_order: 0,
-          };
-          const paged = list.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE);
-          const emptyFacets = { sizes: {}, colors: {}, vendors: {}, tags: {}, priceRange: { min: 0, max: 20000 } };
-          collectionCache.set(cacheKey, {
-            collection: colObj,
-            products: paged,
-            totalCount: list.length,
-            totalPages: computedPages,
-            facets: emptyFacets,
-            fetchedAt: Date.now(),
-          });
-          setCollection(colObj);
-          setTotalCount(list.length);
-          setTotalPages(computedPages);
-          setProducts(paged);
-        })
-        .catch(() => {
-          setProducts([]);
-          setTotalCount(0);
-          setTotalPages(1);
-        })
-        .finally(() => setLoading(false));
-      return;
-    }
-
-    const reqParams = new URLSearchParams(routePath.includes('?') ? routePath.split('?')[1] : '');
-    if (!reqParams.has('limit')) {
-      reqParams.set('limit', String(ITEMS_PER_PAGE));
-    }
-    apiFetch<any>(`/api/collections/${slug}?${reqParams.toString()}`)
-      .then((res) => {
-        const nextCol = res?.collection ?? null;
-        const nextProducts = Array.isArray(res?.products) ? res.products : [];
-        const nextTotal = Number(res?.totalCount ?? 0);
-        const nextPages = Math.max(1, Number(res?.totalPages ?? 1));
-        const nextFacets = {
-          sizes: res?.facets?.sizes || {},
-          colors: res?.facets?.colors || {},
-          vendors: res?.facets?.vendors || {},
-          tags: res?.facets?.tags || {},
-          priceRange: res?.facets?.priceRange || { min: 0, max: 20000 },
-        };
-        collectionCache.set(cacheKey, {
-          collection: nextCol,
-          products: nextProducts,
-          totalCount: nextTotal,
-          totalPages: nextPages,
-          facets: nextFacets,
-          fetchedAt: Date.now(),
-        });
-        setCollection(nextCol);
-        setProducts(nextProducts);
-        setTotalCount(nextTotal);
-        setTotalPages(nextPages);
-        setFacets(nextFacets);
-      })
-      .catch(() => {
-        setCollection(null);
-        setProducts([]);
-        setTotalCount(0);
-        setTotalPages(1);
-        setFacets({ sizes: {}, colors: {}, vendors: {}, tags: {}, priceRange: { min: 0, max: 20000 } });
-      })
-      .finally(() => setLoading(false));
-  }, [isActive, slug, activeQuery, cacheKey, isSearch, q, size, color, inStock, priceMax, sort, page]);
-
-  const FilterPanel = () => (
+  return (
     <div className="space-y-6 text-sm text-[#1F2937] rounded-xl border border-[#E8E8E8] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <div className="flex items-center justify-between border-b border-[#E8E8E8] pb-3">
         <span className="font-semibold text-[#1F2937] flex items-center gap-2 uppercase text-xs tracking-[0.12em]">
           <Filter className="h-4 w-4 text-[#1F2937]" />
           Filters
         </span>
-        {(size || color || brand || tag || inStock || priceMax || rating) && (
-          <button type="button" onClick={clearFilters} className="text-xs font-medium text-[#1F2937] hover:underline cursor-pointer">
+        {hasActiveFilters && (
+          <button type="button" onClick={onClearFilters} className="text-xs font-medium text-[#1F2937] hover:underline cursor-pointer">
             Reset All
           </button>
         )}
@@ -194,27 +143,35 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
         <input
           type="checkbox"
           checked={inStock}
-          onChange={(e) => updateParam('in_stock', e.target.checked ? 'true' : '')}
+          onChange={(e) => onUpdateParam('in_stock', e.target.checked ? 'true' : '')}
           className="h-4 w-4 accent-[#1F2937]"
         />
         <span className="text-sm text-[#4B5563]">In Stock Only</span>
       </label>
 
-      {/* Price Ceiling Slider */}
+      {/* Price Ceiling Slider (smooth local drag, commits cleanly without jumping page) */}
       <div className="space-y-2">
         <div className="flex justify-between text-xs font-medium text-[#6B7280]">
           <span>Max Price</span>
-          <span className="tabular-nums text-[#1F2937]">{priceMax ? formatMoney(Number(priceMax), currency) : 'Any'}</span>
+          <span className="tabular-nums text-[#1F2937]">{showingAny ? 'Any' : formatMoney(effectiveMaxValue, currency)}</span>
         </div>
         <input
           type="range"
-          min={3000}
-          max={Math.max(20000, facets?.priceRange?.max ?? 20000)}
+          min={sliderMin}
+          max={sliderMax}
           step={500}
-          value={priceMax || Math.max(20000, facets?.priceRange?.max ?? 20000)}
-          onChange={(e) => updateParam('price_max', e.target.value)}
-          className="w-full accent-[#1F2937]"
+          value={effectiveMaxValue}
+          onChange={(e) => onDraftPriceChange(Number(e.target.value))}
+          onPointerUp={(e) => onDraftPriceCommit(Number((e.target as HTMLInputElement).value))}
+          onMouseUp={(e) => onDraftPriceCommit(Number((e.target as HTMLInputElement).value))}
+          onTouchEnd={(e) => onDraftPriceCommit(Number((e.target as HTMLInputElement).value))}
+          onKeyUp={(e) => onDraftPriceCommit(Number((e.target as HTMLInputElement).value))}
+          className="w-full accent-[#1F2937] cursor-pointer"
         />
+        <div className="flex justify-between text-[11px] tabular-nums text-[#6B7280]">
+          <span>{formatMoney(sliderMin, currency)}</span>
+          <span>{formatMoney(sliderMax, currency)}</span>
+        </div>
       </div>
 
       {/* Size Filter */}
@@ -226,7 +183,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
               <button
                 key={s}
                 type="button"
-                onClick={() => updateParam('size', size === s ? '' : s)}
+                onClick={() => onUpdateParam('size', size === s ? '' : s)}
                 className={`rounded-lg px-2.5 py-1 text-xs border cursor-pointer tabular-nums transition-colors ${
                   size === s ? 'border-[#1F2937] bg-[#1F2937] text-white font-medium' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                 }`}
@@ -247,7 +204,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
               <button
                 key={c}
                 type="button"
-                onClick={() => updateParam('color', color === c ? '' : c)}
+                onClick={() => onUpdateParam('color', color === c ? '' : c)}
                 className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs border cursor-pointer transition-colors ${
                   color === c ? 'border-[#1F2937] bg-[#F7F7F8] font-medium text-[#1F2937]' : 'border-transparent hover:bg-[#F7F7F8] text-[#4B5563]'
                 }`}
@@ -269,7 +226,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
               <button
                 key={v}
                 type="button"
-                onClick={() => updateParam('brand', brand === v ? '' : v)}
+                onClick={() => onUpdateParam('brand', brand === v ? '' : v)}
                 className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${
                   brand === v ? 'bg-[#1F2937] text-white font-medium' : 'text-[#4B5563] hover:bg-[#F7F7F8]'
                 }`}
@@ -290,7 +247,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
             <button
               key={r}
               type="button"
-              onClick={() => updateParam('rating', rating === r ? '' : r)}
+              onClick={() => onUpdateParam('rating', rating === r ? '' : r)}
               className={`rounded-lg px-2.5 py-1 text-xs border cursor-pointer transition-colors ${
                 rating === r ? 'border-[#1F2937] bg-[#1F2937] text-white font-medium' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
               }`}
@@ -310,7 +267,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
               <button
                 key={tg}
                 type="button"
-                onClick={() => updateParam('tag', tag === tg ? '' : tg)}
+                onClick={() => onUpdateParam('tag', tag === tg ? '' : tg)}
                 className={`rounded-lg px-2.5 py-1 text-xs border cursor-pointer transition-colors ${
                   tag === tg ? 'border-[#1F2937] bg-[#1F2937] text-white' : 'border-[#E8E8E8] bg-white text-[#4B5563] hover:border-[#1F2937]'
                 }`}
@@ -323,144 +280,430 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
       )}
     </div>
   );
+});
+
+export function CollectionPage({ slug, isSearch = false, isActive = true }: { slug: string; isSearch?: boolean; isActive?: boolean }) {
+  const { navigate, routePath, currency } = useStore();
+  const [activeQuery, setActiveQuery] = useState<string>(() => (routePath.includes('?') ? routePath.split('?')[1] : ''));
+  useEffect(() => {
+    if (!isActive) return;
+    setActiveQuery(routePath.includes('?') ? routePath.split('?')[1] : '');
+  }, [isActive, routePath]);
+
+  const cacheKey = `${isSearch ? 'search' : 'col'}:${slug}:${activeQuery}`;
+  const cachedInitial = collectionCache.get(cacheKey);
+  const isInitialFresh = Boolean(cachedInitial && Date.now() - cachedInitial.fetchedAt < COLLECTION_CACHE_TTL_MS);
+
+  const [loading, setLoading] = useState(!isInitialFresh);
+  const [collection, setCollection] = useState<Collection | null>(() => cachedInitial?.collection ?? null);
+  const [products, setProducts] = useState<Product[]>(() => cachedInitial?.products ?? []);
+  const [totalCount, setTotalCount] = useState(() => cachedInitial?.totalCount ?? 0);
+  const [totalPages, setTotalPages] = useState(() => cachedInitial?.totalPages ?? 1);
+  const [facets, setFacets] = useState<CollectionFacets>(() => cachedInitial?.facets ?? EMPTY_FACETS);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
+  const searchParams = useMemo(() => new URLSearchParams(activeQuery), [activeQuery]);
+  const q = searchParams.get('q') || '';
+  const size = searchParams.get('size') || '';
+  const color = searchParams.get('color') || '';
+  const brand = searchParams.get('brand') || '';
+  const tag = searchParams.get('tag') || '';
+  const inStock = searchParams.get('in_stock') === 'true';
+  const priceMax = searchParams.get('price_max') || '';
+  const rating = searchParams.get('rating') || '';
+  const sort = searchParams.get('sort') || 'featured';
+  const page = Number(searchParams.get('page') || 1);
+
+  const sliderMin = 0;
+  const sliderMax = useMemo(() => {
+    const rawMax = Number(facets?.priceRange?.max ?? 20000);
+    const rounded = Math.ceil(Math.max(5000, rawMax) / 500) * 500;
+    return Math.max(20000, rounded);
+  }, [facets?.priceRange?.max]);
+
+  const [draftPriceMax, setDraftPriceMax] = useState<number | null>(() => (priceMax ? Number(priceMax) : null));
+  const priceCommitTimerRef = useRef<number | null>(null);
+  const collectionIdentity = `${isSearch ? 'search' : 'col'}:${slug}`;
+  const lastCollectionIdRef = useRef<string>(collectionIdentity);
+  const hasLoadedOnceRef = useRef<boolean>(isInitialFresh);
+
+  useEffect(() => {
+    setDraftPriceMax(priceMax ? Number(priceMax) : null);
+  }, [priceMax, collectionIdentity]);
+
+  useEffect(() => {
+    return () => {
+      if (priceCommitTimerRef.current !== null) {
+        window.clearTimeout(priceCommitTimerRef.current);
+      }
+    };
+  }, []);
+
+  const updateParam = useCallback(
+    (key: string, val: string) => {
+      const next = new URLSearchParams(activeQuery);
+      if (!val) next.delete(key);
+      else next.set(key, val);
+      if (key !== 'page') next.delete('page');
+      const base = isSearch ? '/search' : `/collections/${slug}`;
+      const qs = next.toString();
+      const targetUrl = qs ? `${base}?${qs}` : base;
+      // Preserve scroll position & replace history so clicking filters or sliding min/max never jumps to the top
+      navigate(targetUrl, { replace: key !== 'page', preserveScroll: key !== 'page' });
+    },
+    [activeQuery, isSearch, slug, navigate]
+  );
+
+  const handleDraftPriceChange = useCallback(
+    (val: number) => {
+      setDraftPriceMax(val);
+      if (priceCommitTimerRef.current !== null) {
+        window.clearTimeout(priceCommitTimerRef.current);
+      }
+      priceCommitTimerRef.current = window.setTimeout(() => {
+        priceCommitTimerRef.current = null;
+        updateParam('price_max', val >= sliderMax ? '' : String(val));
+      }, 220);
+    },
+    [updateParam, sliderMax]
+  );
+
+  const handleDraftPriceCommit = useCallback(
+    (val: number) => {
+      if (priceCommitTimerRef.current !== null) {
+        window.clearTimeout(priceCommitTimerRef.current);
+        priceCommitTimerRef.current = null;
+      }
+      const nextVal = val >= sliderMax ? '' : String(val);
+      if (nextVal !== priceMax) {
+        updateParam('price_max', nextVal);
+      }
+    },
+    [sliderMax, priceMax, updateParam]
+  );
+
+  const clearFilters = useCallback(() => {
+    if (priceCommitTimerRef.current !== null) {
+      window.clearTimeout(priceCommitTimerRef.current);
+      priceCommitTimerRef.current = null;
+    }
+    setDraftPriceMax(null);
+    const targetUrl = isSearch && q ? `/search?q=${encodeURIComponent(q)}` : `/collections/${slug}`;
+    navigate(targetUrl, { replace: true, preserveScroll: true });
+  }, [isSearch, q, slug, navigate]);
+
+  const ITEMS_PER_PAGE = 12;
+
+  useEffect(() => {
+    if (!isActive) return;
+    let cancelled = false;
+    const isNewCollection = lastCollectionIdRef.current !== collectionIdentity;
+    if (isNewCollection) {
+      lastCollectionIdRef.current = collectionIdentity;
+      hasLoadedOnceRef.current = false;
+    }
+
+    const hit = collectionCache.get(cacheKey);
+    if (hit && Date.now() - hit.fetchedAt < COLLECTION_CACHE_TTL_MS) {
+      setCollection(hit.collection);
+      setProducts(hit.products);
+      setTotalCount(hit.totalCount);
+      setTotalPages(hit.totalPages);
+      setFacets(hit.facets);
+      setLoading(false);
+      hasLoadedOnceRef.current = true;
+      return;
+    }
+
+    // Only flash skeletons when first opening a collection; keep existing grid calm during filter tweaks
+    if (!hasLoadedOnceRef.current) {
+      setLoading(true);
+    }
+
+    if (isSearch) {
+      apiFetch<{ products?: Product[] }>(`/api/search?q=${encodeURIComponent(q)}`)
+        .then((res) => {
+          if (cancelled) return;
+          const rawList = Array.isArray(res?.products) ? res.products : [];
+          const computedFacets = computeClientFacets(rawList);
+          let list = [...rawList];
+          if (size) list = list.filter((p) => (p.variants || []).some((v) => v.option1 === size));
+          if (color) list = list.filter((p) => (p.variants || []).some((v) => v.option2 === color));
+          if (brand) list = list.filter((p) => String(p.vendor || '').trim() === brand);
+          if (tag) {
+            list = list.filter((p) => {
+              const rawTags = Array.isArray(p.tags)
+                ? p.tags
+                : typeof p.tags === 'string'
+                  ? (p.tags as string).split(',').map((t) => t.trim())
+                  : [];
+              return rawTags.includes(tag);
+            });
+          }
+          if (inStock) list = list.filter((p) => (p.variants || []).some((v) => Number(v.stock_quantity || 0) > 0));
+          if (priceMax) list = list.filter((p) => getProductPrice(p) <= Number(priceMax));
+          if (rating) list = list.filter((p) => Number(p.avg_rating || 0) >= Number(rating));
+          if (sort === 'price_asc') list.sort((a, b) => getProductPrice(a) - getProductPrice(b));
+          if (sort === 'price_desc') list.sort((a, b) => getProductPrice(b) - getProductPrice(a));
+          if (sort === 'az') list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+          const computedPages = Math.max(1, Math.ceil(list.length / ITEMS_PER_PAGE));
+          const safePage = Math.min(Math.max(1, page), computedPages);
+          const colObj: Collection = {
+            id: 0,
+            title: q ? `Search Results for "${q}"` : 'Search Catalog',
+            slug: 'search',
+            description: 'Filter and explore matching atelier garments and footwear.',
+            image: '',
+            type: 'automatic',
+            rules: [],
+            sort_order: 0,
+          };
+          const paged = list.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE);
+          collectionCache.set(cacheKey, {
+            collection: colObj,
+            products: paged,
+            totalCount: list.length,
+            totalPages: computedPages,
+            facets: computedFacets,
+            fetchedAt: Date.now(),
+          });
+          setCollection(colObj);
+          setTotalCount(list.length);
+          setTotalPages(computedPages);
+          setProducts(paged);
+          setFacets(computedFacets);
+          hasLoadedOnceRef.current = true;
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setProducts([]);
+          setTotalCount(0);
+          setTotalPages(1);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const reqParams = new URLSearchParams(activeQuery);
+    if (!reqParams.has('limit')) {
+      reqParams.set('limit', String(ITEMS_PER_PAGE));
+    }
+    apiFetch<any>(`/api/collections/${slug}?${reqParams.toString()}`)
+      .then((res) => {
+        if (cancelled) return;
+        const nextCol = res?.collection ?? null;
+        const nextProducts = Array.isArray(res?.products) ? res.products : [];
+        const nextTotal = Number(res?.totalCount ?? res?.total ?? nextProducts.length);
+        const nextPages = Math.max(1, Number(res?.totalPages ?? 1));
+        const nextFacets: CollectionFacets = res?.facets?.priceRange
+          ? {
+              sizes: res.facets.sizes || {},
+              colors: res.facets.colors || {},
+              vendors: res.facets.vendors || {},
+              tags: res.facets.tags || {},
+              priceRange: res.facets.priceRange,
+            }
+          : computeClientFacets(nextProducts);
+        collectionCache.set(cacheKey, {
+          collection: nextCol,
+          products: nextProducts,
+          totalCount: nextTotal,
+          totalPages: nextPages,
+          facets: nextFacets,
+          fetchedAt: Date.now(),
+        });
+        setCollection(nextCol);
+        setProducts(nextProducts);
+        setTotalCount(nextTotal);
+        setTotalPages(nextPages);
+        setFacets((prev) =>
+          res?.facets?.priceRange || Object.keys(nextFacets.sizes).length > 0 || !hasLoadedOnceRef.current
+            ? nextFacets
+            : prev
+        );
+        hasLoadedOnceRef.current = true;
+      })
+      .catch(() => {
+        if (cancelled) return;
+        if (!hasLoadedOnceRef.current) {
+          setCollection(null);
+          setProducts([]);
+          setTotalCount(0);
+          setTotalPages(1);
+          setFacets(EMPTY_FACETS);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive, slug, collectionIdentity, activeQuery, cacheKey, isSearch, q, size, color, brand, tag, inStock, priceMax, rating, sort, page]);
+
+  const hasActiveFilters = Boolean(size || color || brand || tag || inStock || priceMax || rating);
+
+  const filterPanelProps: FilterPanelProps = {
+    currency,
+    size,
+    color,
+    brand,
+    tag,
+    inStock,
+    rating,
+    sliderMin,
+    sliderMax,
+    draftPriceMax,
+    hasActiveFilters,
+    facets,
+    onUpdateParam: updateParam,
+    onClearFilters: clearFilters,
+    onDraftPriceChange: handleDraftPriceChange,
+    onDraftPriceCommit: handleDraftPriceCommit,
+  };
 
   return (
     <div className="w-full bg-[#F4F5F7] min-h-[70vh]">
       <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] py-8 space-y-8">
-      {/* Collection Banner */}
-      {loading && !collection ? (
-        <div className="rounded-2xl border border-[#E2E4E8] bg-[#EFEFF2] p-6 sm:p-10 space-y-3">
-          <Skeleton className="h-3 w-28" />
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-4 w-full max-w-xl" />
-        </div>
-      ) : (
-        collection && (
-          <div className="rounded-2xl border border-[#E2E4E8] bg-[#EFEFF2] overflow-hidden grid grid-cols-1 md:grid-cols-12">
-            <div className="md:col-span-8 p-6 sm:p-10 flex flex-col justify-center space-y-2">
-              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
-                {collection.type === 'automatic' ? 'Curated Edit' : 'Atelier Collection'}
-              </p>
-              <h1 className="text-3xl sm:text-4xl font-semibold text-[#1F2937]">{collection.title}</h1>
-              <p className="text-sm text-[#6B7280] max-w-2xl leading-relaxed">{collection.description}</p>
+        {/* Collection Banner */}
+        {loading && !collection ? (
+          <div className="rounded-2xl border border-[#E2E4E8] bg-[#EFEFF2] p-6 sm:p-10 space-y-3">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-4 w-full max-w-xl" />
+          </div>
+        ) : (
+          collection && (
+            <div className="rounded-2xl border border-[#E2E4E8] bg-[#EFEFF2] overflow-hidden grid grid-cols-1 md:grid-cols-12">
+              <div className="md:col-span-8 p-6 sm:p-10 flex flex-col justify-center space-y-2">
+                <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
+                  {collection.type === 'automatic' ? 'Curated Edit' : 'Atelier Collection'}
+                </p>
+                <h1 className="text-3xl sm:text-4xl font-semibold text-[#1F2937]">{collection.title}</h1>
+                <p className="text-sm text-[#6B7280] max-w-2xl leading-relaxed">{collection.description}</p>
+              </div>
+              {collection.image && (
+                <div className="md:col-span-4 aspect-[4/3] md:aspect-auto bg-[#EFEFF2]">
+                  <ProductImage
+                    src={collection.image}
+                    alt={collection.title}
+                    fit={collection.slug === 'footwear' ? 'contain' : 'cover'}
+                    className="h-full w-full"
+                  />
+                </div>
+              )}
             </div>
-            {collection.image && (
-              <div className="md:col-span-4 aspect-[4/3] md:aspect-auto bg-[#EFEFF2]">
-                <ProductImage
-                  src={collection.image}
-                  alt={collection.title}
-                  fit={collection.slug === 'footwear' ? 'contain' : 'cover'}
-                  className="h-full w-full"
-                />
+          )
+        )}
+
+        {/* Toolbar: Count, Mobile Filter Button & Sorting */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E8E8E8] pb-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileFilterOpen(true)}
+              className="lg:hidden inline-flex items-center gap-2 rounded-lg border border-[#E8E8E8] bg-white px-3.5 py-2 text-xs font-medium text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#1F2937]" />
+              <span>Filters</span>
+            </button>
+            <span className="text-xs text-[#6B7280] tabular-nums">{totalCount} pieces</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="sort-select" className="text-xs text-[#6B7280]">
+              Sort by:
+            </label>
+            <select
+              id="sort-select"
+              value={sort}
+              onChange={(e) => updateParam('sort', e.target.value)}
+              className="rounded-lg border border-[#E8E8E8] bg-white px-3 py-1.5 text-xs font-medium text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+            >
+              <option value="featured">Featured</option>
+              <option value="best_selling">Best Selling</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="newest">Newest</option>
+              <option value="az">Alphabetical, A-Z</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Main Content Split: Sidebar + Product Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <aside className="hidden lg:block lg:col-span-3">
+            <FilterPanel {...filterPanelProps} />
+          </aside>
+
+          <div className="lg:col-span-9 space-y-8">
+            {loading ? (
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-[12px] md:gap-[20px]">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <ProductCardSkeleton key={i} />
+                ))}
+              </div>
+            ) : (products || []).length === 0 ? (
+              <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] p-12 text-center space-y-3">
+                {hasActiveFilters || q ? (
+                  <>
+                    <p className="text-xl font-semibold text-[#1F2937]">No pieces match those filters</p>
+                    <p className="text-sm text-[#6B7280]">Try adjusting your price range, size, or clearing active filters.</p>
+                    <Button variant="outline" onClick={clearFilters}>
+                      Clear Filters
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xl font-semibold text-[#1F2937]">Collection Coming Soon</p>
+                    <p className="text-sm text-[#6B7280]">New pieces are currently being added to this collection.</p>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-[12px] md:gap-[20px]">
+                {(products || []).map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            )}
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2 pt-4">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pNum) => (
+                  <button
+                    key={pNum}
+                    type="button"
+                    onClick={() => updateParam('page', String(pNum))}
+                    className={`h-9 min-w-[36px] rounded-lg px-3 border text-xs font-medium tabular-nums cursor-pointer transition-colors ${
+                      page === pNum ? 'border-[#1F2937] bg-[#1F2937] text-white' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:bg-[#F7F7F8]'
+                    }`}
+                  >
+                    {pNum}
+                  </button>
+                ))}
               </div>
             )}
           </div>
-        )
-      )}
-
-      {/* Toolbar: Count, Mobile Filter Button & Sorting */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E8E8E8] pb-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileFilterOpen(true)}
-            className="lg:hidden inline-flex items-center gap-2 rounded-lg border border-[#E8E8E8] bg-white px-3.5 py-2 text-xs font-medium text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#1F2937]" />
-            <span>Filters</span>
-          </button>
-          <span className="text-xs text-[#6B7280] tabular-nums">{totalCount} pieces</span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="sort-select" className="text-xs text-[#6B7280]">
-            Sort by:
-          </label>
-          <select
-            id="sort-select"
-            value={sort}
-            onChange={(e) => updateParam('sort', e.target.value)}
-            className="rounded-lg border border-[#E8E8E8] bg-white px-3 py-1.5 text-xs font-medium text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
-          >
-            <option value="featured">Featured</option>
-            <option value="best_selling">Best Selling</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-            <option value="newest">Newest</option>
-            <option value="az">Alphabetical, A-Z</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Main Content Split: Sidebar + Product Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <aside className="hidden lg:block lg:col-span-3">
-          <FilterPanel />
-        </aside>
-
-        <div className="lg:col-span-9 space-y-8">
-          {loading ? (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-[12px] md:gap-[20px]">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <ProductCardSkeleton key={i} />
-              ))}
+        {/* Mobile Filters Drawer */}
+        <Drawer open={mobileFilterOpen} onClose={() => setMobileFilterOpen(false)} title="Filter Collection" side="left">
+          <div className="p-6">
+            <FilterPanel {...filterPanelProps} />
+            <div className="mt-6 pt-4 border-t border-[#E8E8E8]">
+              <Button className="w-full" onClick={() => setMobileFilterOpen(false)}>
+                Show {totalCount} Pieces
+              </Button>
             </div>
-          ) : (products || []).length === 0 ? (
-            <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] p-12 text-center space-y-3">
-              {size || color || brand || tag || inStock || priceMax || rating || q ? (
-                <>
-                  <p className="text-xl font-semibold text-[#1F2937]">No pieces match those filters</p>
-                  <p className="text-sm text-[#6B7280]">Try adjusting your price range, size, or clearing active filters.</p>
-                  <Button variant="outline" onClick={clearFilters}>
-                    Clear Filters
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <p className="text-xl font-semibold text-[#1F2937]">Collection Coming Soon</p>
-                  <p className="text-sm text-[#6B7280]">New pieces are currently being added to this collection.</p>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-[12px] md:gap-[20px]">
-              {(products || []).map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          )}
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 pt-4">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pNum) => (
-                <button
-                  key={pNum}
-                  type="button"
-                  onClick={() => updateParam('page', String(pNum))}
-                  className={`h-9 min-w-[36px] rounded-lg px-3 border text-xs font-medium tabular-nums cursor-pointer transition-colors ${
-                    page === pNum ? 'border-[#1F2937] bg-[#1F2937] text-white' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:bg-[#F7F7F8]'
-                  }`}
-                >
-                  {pNum}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Mobile Filters Drawer */}
-      <Drawer open={mobileFilterOpen} onClose={() => setMobileFilterOpen(false)} title="Filter Collection" side="left">
-        <div className="p-6">
-          <FilterPanel />
-          <div className="mt-6 pt-4 border-t border-[#E8E8E8]">
-            <Button className="w-full" onClick={() => setMobileFilterOpen(false)}>
-              Show {totalCount} Pieces
-            </Button>
           </div>
-        </div>
-      </Drawer>
+        </Drawer>
       </div>
     </div>
   );
