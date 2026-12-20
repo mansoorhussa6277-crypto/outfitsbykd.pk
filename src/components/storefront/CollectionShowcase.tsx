@@ -55,15 +55,16 @@ const BAG_DIMS = {
   desktop: { boxWidth: 196, boxHeight: 134, sideWidth: 28, mouthHeight: 16 },
 } as const;
 
-const CARD_WIDTH: Record<ViewportTier, number> = { mobile: 152, tablet: 176, desktop: 196 };
-const STEP_X: Record<ViewportTier, number> = { mobile: 120, tablet: 136, desktop: 150 };
-const PARTING_PX: Record<ViewportTier, number> = { mobile: 15, tablet: 16, desktop: 17 };
+const CARD_WIDTH: Record<ViewportTier, number> = { mobile: 158, tablet: 192, desktop: 224 };
+const SIDE_SCALE_X: Record<ViewportTier, number> = { mobile: 0.44, tablet: 0.48, desktop: 0.50 };
+const OPEN_SCALE: Record<ViewportTier, number> = { mobile: 1.0, tablet: 1.06, desktop: 1.10 };
+const MAX_STEP_X: Record<ViewportTier, number> = { mobile: 36, tablet: 46, desktop: 54 };
+const MIN_STEP_X: Record<ViewportTier, number> = { mobile: 22, tablet: 28, desktop: 34 };
+const CLEAR_GAP_PX: Record<ViewportTier, number> = { mobile: 10, tablet: 14, desktop: 18 };
 
-const ROPE_Y_EDGE = 16;
-const ROPE_SAG_PX = 34;
+const ROD_Y = 26;
 const HOOK_TOP_RATIO = 14 / 800;
-const HOVER_SCALE = 1.13;
-const TURN_DURATION_MS = 580;
+const TURN_DURATION_MS = 460;
 
 function getViewportTier(width: number): ViewportTier {
   if (width < 768) return 'mobile';
@@ -542,29 +543,41 @@ export function CollectionShowcase({
 
   const cardWidth = CARD_WIDTH[viewportTier];
   const cardHeight = Math.round((cardWidth * 4) / 3);
-  const stepX = STEP_X[viewportTier];
   const hookOffsetY = Math.round(cardHeight * HOOK_TOP_RATIO);
-  const stageHeight = cardHeight + 115;
+  const stageHeight = cardHeight + 76;
 
-  const isScrollable = total >= 2;
-  const repeatCount = useMemo(() => {
-    if (total < 2) return 1;
-    const minLoopWidth = Math.max(stageWidth + cardWidth * 2, total * stepX);
-    return Math.max(1, Math.ceil(minLoopWidth / Math.max(1, total * stepX)));
-  }, [total, stageWidth, cardWidth, stepX]);
+  // Dynamic tight boutique rack geometry (fixed, zero sliding, guaranteed no clipping or overlap)
+  const rackLayout = useMemo(() => {
+    const W = Math.max(320, stageWidth);
+    const sideScaleX = SIDE_SCALE_X[viewportTier];
+    const openScale = OPEN_SCALE[viewportTier];
+    const clearGap = CLEAR_GAP_PX[viewportTier];
+    const halfFront = cardWidth * (470 / 600) * 0.5 * openScale;
+    const halfSide = cardWidth * (350 / 600) * 0.5 * sideScaleX;
+    const sidePad = 14;
+    const availForSteps = Math.max(0, W - sidePad * 2 - halfFront * 2 - clearGap * 2 - halfSide * 2);
+    const stepX =
+      total > 1
+        ? Math.max(MIN_STEP_X[viewportTier], Math.min(MAX_STEP_X[viewportTier], availForSteps / (total - 1)))
+        : MAX_STEP_X[viewportTier];
+    const partPx = total > 1 ? Math.max(0, Math.ceil(halfFront + clearGap - (stepX - halfSide))) : 0;
+    const baseSpan = (Math.max(1, total) - 1) * stepX;
+    const rowStartX = W / 2 - baseSpan / 2;
+    return { stepX, partPx, halfFront, halfSide, clearGap, sideScaleX, openScale, baseSpan, rowStartX };
+  }, [stageWidth, total, viewportTier, cardWidth]);
 
+  const { stepX } = rackLayout;
+
+  // Render each garment EXACTLY ONCE on the fixed steel rod
   const wheelSlots = useMemo(() => {
     if (total === 0) return [];
-    const slots: Array<{ slotKey: string; dress: ShowcaseDress; dressIdx: number; slotIdx: number }> = [];
-    for (let c = 0; c < repeatCount; c++) {
-      for (let d = 0; d < total; d++) {
-        const dress = dresses[d];
-        const slotIdx = c * total + d;
-        slots.push({ slotKey: `${dress.id}__s${slotIdx}`, dress, dressIdx: d, slotIdx });
-      }
-    }
-    return slots;
-  }, [dresses, total, repeatCount]);
+    return dresses.map((dress, dressIdx) => ({
+      slotKey: `${dress.id}__s${dressIdx}`,
+      dress,
+      dressIdx,
+      slotIdx: dressIdx,
+    }));
+  }, [dresses, total]);
 
   // Refs for direct 180-FPS DOM transforms (no React state per pointer move / frame)
   const showcaseRootRef = useRef<HTMLElement | null>(null);
@@ -592,7 +605,6 @@ export function CollectionShowcase({
     x: number;
     targetX: number;
     vel: number;
-    rackVelX: number;
     mode: 'idle' | 'drag' | 'inertia' | 'target';
     rafId: number | null;
     lastTime: number;
@@ -602,7 +614,6 @@ export function CollectionShowcase({
     x: 0,
     targetX: 0,
     vel: 0,
-    rackVelX: 0,
     mode: 'idle',
     rafId: null,
     lastTime: 0,
@@ -610,22 +621,46 @@ export function CollectionShowcase({
     samples: [],
   });
 
+  const rodRef = useRef<HTMLDivElement | null>(null);
+  const stackShadowRef = useRef<HTMLDivElement | null>(null);
+  const renderedCentersRef = useRef<{
+    centers: number[];
+    minEdge: number;
+    maxEdge: number;
+  }>({ centers: [], minEdge: 0, maxEdge: 0 });
   const dragRef = useRef<{
     active: boolean;
     dragging: boolean;
     pointerId: number | null;
+    pointerType: string;
     startClientX: number;
     startClientY: number;
-    startScrollX: number;
+    lastClientX: number;
+    lastTime: number;
+    totalMoveX: number;
+    activeKey: string | null;
+    activeIdx: number;
     captured: boolean;
   }>({
     active: false,
     dragging: false,
     pointerId: null,
+    pointerType: 'touch',
     startClientX: 0,
     startClientY: 0,
-    startScrollX: 0,
+    lastClientX: 0,
+    lastTime: 0,
+    totalMoveX: 0,
+    activeKey: null,
+    activeIdx: -1,
     captured: false,
+  });
+
+  // Track last hovered mouse position for gentle speed-responsive sway on desktop hover
+  const hoverMotionRef = useRef<{ slotKey: string | null; lastX: number; lastTime: number }>({
+    slotKey: null,
+    lastX: 0,
+    lastTime: 0,
   });
 
   const renderStateRef = useRef({
@@ -633,7 +668,7 @@ export function CollectionShowcase({
     total,
     stageWidth,
     cardWidth,
-    stepX,
+    rackLayout,
     hookOffsetY,
     viewportTier,
     prefersReducedMotion,
@@ -642,14 +677,13 @@ export function CollectionShowcase({
     buyAnimPhase,
     buyingDressId,
     buyingSlotKey,
-    isScrollable,
   });
   renderStateRef.current = {
     wheelSlots,
     total,
     stageWidth,
     cardWidth,
-    stepX,
+    rackLayout,
     hookOffsetY,
     viewportTier,
     prefersReducedMotion,
@@ -658,7 +692,6 @@ export function CollectionShowcase({
     buyAnimPhase,
     buyingDressId,
     buyingSlotKey,
-    isScrollable,
   };
 
   const renderFrame = useCallback((now: number, dt = 0): boolean => {
@@ -666,16 +699,12 @@ export function CollectionShowcase({
       wheelSlots: slots,
       stageWidth: W,
       cardWidth: cw,
-      stepX: sx,
+      rackLayout: layout,
       hookOffsetY: hOffY,
-      viewportTier: tier,
       prefersReducedMotion: reduced,
-      supportsHover: canHover,
-      touchActiveKey: tKey,
       buyAnimPhase: phase,
       buyingDressId: buyId,
       buyingSlotKey: buySlotKey,
-      isScrollable: scrollable,
     } = renderStateRef.current;
 
     const count = slots.length;
@@ -704,61 +733,65 @@ export function CollectionShowcase({
       }
     }
 
-    const activeTurnKey = canHover ? activeHoveredSlotRef.current : tKey;
-    const activeTurnBoost = activeTurnKey ? easeInOutCubic(turnStatesRef.current[activeTurnKey]?.p ?? 0) : 0;
-
-    const partPx = PARTING_PX[tier];
-    const scrollX = physRef.current.x;
-    const circumference = count * sx;
-
-    let activeWrappedRel = 0;
-    const wrappedRels = new Array<number>(count);
-    let nearestDist = Infinity;
-    let nearestDressIdx = 0;
-
-    for (let i = 0; i < count; i++) {
-      const slot = slots[i];
-      let rel = 0;
-      if (scrollable) {
-        const rawRel = slot.slotIdx * sx + sx / 2 - scrollX - W / 2;
-        rel = ((((rawRel % circumference) + circumference + circumference / 2) % circumference) - circumference / 2);
+    // Track the active open garment (hover or touch), OR smoothly track the highest-p closing garment
+    // so neighbors glide cleanly back together instead of snapping when hand/finger is lifted
+    let activeTurnKey = activeHoveredSlotRef.current || touchActiveKeyRef.current;
+    let activeTurnSlotIdx = activeTurnKey ? slots.findIndex((s) => s.slotKey === activeTurnKey) : -1;
+    if (activeTurnSlotIdx < 0) {
+      let bestP = 0.001;
+      for (let i = 0; i < count; i++) {
+        const candidateP = turnStatesRef.current[slots[i].slotKey]?.p ?? 0;
+        if (candidateP > bestP) {
+          bestP = candidateP;
+          activeTurnSlotIdx = i;
+          activeTurnKey = slots[i].slotKey;
+        }
       }
-      wrappedRels[i] = rel;
-      if (slot.slotKey === activeTurnKey) {
-        activeWrappedRel = rel;
-      }
-      const absDist = Math.abs(rel);
-      if (absDist < nearestDist) {
-        nearestDist = absDist;
-        nearestDressIdx = slot.dressIdx;
+    }
+    const activeTurnBoost =
+      activeTurnKey && activeTurnSlotIdx >= 0
+        ? easeInOutCubic(turnStatesRef.current[activeTurnKey]?.p ?? 0)
+        : 0;
+
+    const { stepX: sx, partPx, halfSide, sideScaleX, openScale, rowStartX } = layout;
+
+    // Gentle edge-safe shift only when an outer garment opens, keeping every garment inside the viewport
+    let rowShiftX = 0;
+    if (activeTurnSlotIdx >= 0 && activeTurnBoost > 0.001) {
+      const leftMostRaw = rowStartX - partPx * activeTurnBoost - halfSide;
+      const rightMostRaw = rowStartX + (count - 1) * sx + partPx * activeTurnBoost + halfSide;
+      if (leftMostRaw < 12) {
+        rowShiftX += 12 - leftMostRaw;
+      } else if (rightMostRaw > W - 12) {
+        rowShiftX -= rightMostRaw - (W - 12);
       }
     }
 
     const tSec = now * 0.001;
-    const rackVelX = physRef.current.rackVelX;
+    let minGarmentEdgeX = W;
+    let maxGarmentEdgeX = 0;
 
+    const nextCenters: number[] = new Array(count);
     for (let i = 0; i < count; i++) {
       const slot = slots[i];
       const key = slot.slotKey;
       const st = turnStatesRef.current[key];
-      const e = easeInOutCubic(st?.p ?? 0);
-      const wrappedRel = wrappedRels[i];
+      const p = st?.p ?? 0;
+      const e = easeInOutCubic(p);
 
+      // Part left/right neighbors away cleanly with ZERO overlap when active garment opens front view
       let nudgeX = 0;
-      if (activeTurnKey && key !== activeTurnKey && activeTurnBoost > 0.001) {
-        const diff = wrappedRel - activeWrappedRel;
-        if (Math.abs(diff) < W) {
-          nudgeX = (diff < 0 ? -1 : 1) * partPx * activeTurnBoost;
-        }
+      if (activeTurnSlotIdx >= 0 && i !== activeTurnSlotIdx && activeTurnBoost > 0.001) {
+        nudgeX = (i < activeTurnSlotIdx ? -1 : 1) * partPx * activeTurnBoost;
       }
 
-      const centerX = W / 2 + wrappedRel + nudgeX;
-      const u = Math.max(0, Math.min(1, centerX / W));
-      const ropeY = ROPE_Y_EDGE + 4 * ROPE_SAG_PX * u * (1 - u);
-      const slopeRad = Math.atan(((4 * ROPE_SAG_PX) / W) * (1 - 2 * u));
-      const slopeDeg = slopeRad * (180 / Math.PI);
+      const centerX = rowStartX + i * sx + nudgeX + rowShiftX;
+      nextCenters[i] = centerX;
+      const visHalf = halfSide + (layout.halfFront - halfSide) * e;
+      if (centerX - visHalf < minGarmentEdgeX) minGarmentEdgeX = centerX - visHalf;
+      if (centerX + visHalf > maxGarmentEdgeX) maxGarmentEdgeX = centerX + visHalf;
 
-      // Speed-responsive sharp pendulum bend from the hook pivot with smooth damped recovery
+      // Axis-only pendulum shake physics (grabbed/dragged speed drives intensity directly, recovers smoothly)
       if (!swingStatesRef.current[key]) {
         swingStatesRef.current[key] = { angle: 0, vel: 0 };
       }
@@ -767,14 +800,13 @@ export function CollectionShowcase({
         sw.angle = 0;
         sw.vel = 0;
       } else if (dt > 0) {
-        const weightVar = 0.9 + (slot.dressIdx % 4) * 0.065;
-        const targetBendDeg = Math.max(-30, Math.min(30, rackVelX * 0.026 * weightVar));
-        const k = 128 * (0.92 + (slot.dressIdx % 3) * 0.08);
-        const c = 13.2;
-        const accel = (targetBendDeg - sw.angle) * k - sw.vel * c;
+        const k = 155 * (0.94 + (i % 3) * 0.05);
+        const c = 10.5;
+        const accel = -sw.angle * k - sw.vel * c;
         sw.vel += accel * dt;
         sw.angle += sw.vel * dt;
-        if (Math.abs(sw.angle) < 0.01 && Math.abs(sw.vel) < 0.04 && Math.abs(targetBendDeg) < 0.01) {
+        sw.angle = Math.max(-34, Math.min(34, sw.angle));
+        if (Math.abs(sw.angle) < 0.02 && Math.abs(sw.vel) < 0.08) {
           sw.angle = 0;
           sw.vel = 0;
         } else {
@@ -782,7 +814,7 @@ export function CollectionShowcase({
         }
       }
 
-      // Realistic sharp empty-hanger recoil when the garment lifts off
+      // Realistic sharp empty-hanger recoil when the garment lifts off on Buy Now
       const recoil = hangerRecoilRef.current;
       const isRecoiling = !reduced && recoil !== null && recoil.slotKey === key;
       let recoilSwingDeg = 0;
@@ -791,11 +823,8 @@ export function CollectionShowcase({
       if (isRecoiling && recoil) {
         const recoilT = Math.max(0, (now - recoil.startTime) * 0.001);
         if (recoilT < 2.35) {
-          // Sharp initial whip + brisk multi-swing damped oscillation (light empty wood hanger)
           recoilSwingDeg = -28 * Math.exp(-2.15 * recoilT) * Math.sin(18.5 * recoilT);
-          // Crisp upward pop as garment weight unloads from the wire hook
           recoilHopY = -7.5 * Math.exp(-7.2 * recoilT) * Math.cos(25 * recoilT);
-          // Light organic Y-axis flutter around the chrome hook pivot
           recoilYawDeg = 18 * Math.exp(-2.3 * recoilT) * Math.sin(13.5 * recoilT);
           anyTurning = true;
         } else {
@@ -803,30 +832,28 @@ export function CollectionShowcase({
         }
       }
 
-      // Soft, slow organic sway around each garment's hanging hook axis
-      const swayPhase = slot.dressIdx * 1.17 + slot.slotIdx * 0.43;
-      const idleSwingDeg = reduced || isRecoiling
-        ? 0
-        : (Math.sin(tSec * 0.78 + swayPhase) * 1.15 + Math.sin(tSec * 0.36 + swayPhase * 1.6) * 0.45) *
-          (1 - 0.55 * e);
-      const idleYawDeg = reduced
-        ? 0
-        : (Math.sin(tSec * 0.62 + swayPhase * 1.3) * 2.4 + Math.sin(tSec * 0.29 + swayPhase * 2.1) * 0.9) *
-          (1 - e);
-      const bendYawDeg = reduced ? 0 : sw.angle * 0.28 * (1 - e);
+      // Very gentle slow organic sway while idle
+      const swayPhase = i * 1.23;
+      const idleSwingDeg =
+        reduced || isRecoiling
+          ? 0
+          : (Math.sin(tSec * 0.72 + swayPhase) * 0.65 + Math.sin(tSec * 0.31 + swayPhase * 1.5) * 0.25) *
+            (1 - 0.6 * e);
+      const bendYawDeg = reduced ? 0 : sw.angle * 0.32 * (1 - 0.4 * e);
 
-      const scaleFactor = 1 + (HOVER_SCALE - 1) * e;
-      const tiltDeg = slopeDeg * (1 - 0.65 * e) + idleSwingDeg + sw.angle + recoilSwingDeg;
+      const scaleFactor = 1 + (openScale - 1) * e;
+      const tiltDeg = idleSwingDeg + sw.angle + recoilSwingDeg;
 
       const slotEl = slotRefs.current[key];
       if (slotEl) {
         const tx = centerX - cw / 2;
-        const ty = ropeY - hOffY + recoilHopY;
+        const ty = ROD_Y - hOffY + recoilHopY;
         slotEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scaleFactor.toFixed(4)}) rotate(${tiltDeg.toFixed(2)}deg)`;
 
         const isBuyingSlot = phase !== 'idle' && (buySlotKey ? key === buySlotKey : slot.dress.id === buyId);
-        const isTop = isBuyingSlot || key === activeTurnKey || (st?.p ?? 0) > 0.05;
-        slotEl.style.zIndex = isBuyingSlot ? '55' : isTop ? '40' : '10';
+        const isTop = isBuyingSlot || key === activeTurnKey || p > 0.05;
+        // Closed stack layers naturally left-to-right just like the reference image
+        slotEl.style.zIndex = isBuyingSlot ? '55' : isTop ? '40' : String(10 + i);
       }
 
       const innerEl = innerRefs.current[key];
@@ -835,31 +862,53 @@ export function CollectionShowcase({
       if (isRecoiling && innerEl) {
         innerEl.style.transform = `rotateY(${recoilYawDeg.toFixed(2)}deg)`;
       } else if (innerEl && sideFaceEl && frontFaceEl) {
-        const p = st?.p ?? 0;
         if (reduced) {
           innerEl.style.transform = 'rotateY(0deg)';
           sideFaceEl.style.visibility = p < 0.5 ? 'visible' : 'hidden';
+          sideFaceEl.style.transform = `scaleX(${sideScaleX.toFixed(3)})`;
           frontFaceEl.style.visibility = p < 0.5 ? 'hidden' : 'visible';
+          frontFaceEl.style.transform = 'scaleX(1)';
         } else if (p < 0.5) {
-          const deg = p * 180 + idleYawDeg + bendYawDeg;
-          innerEl.style.transform = `rotateY(${deg.toFixed(3)}deg)`;
+          const halfT = p / 0.5;
+          const deg = halfT * 90 + bendYawDeg;
+          const sxFace = sideScaleX + (0.86 - sideScaleX) * halfT;
+          innerEl.style.transform = `rotateY(${deg.toFixed(2)}deg)`;
           sideFaceEl.style.visibility = 'visible';
+          sideFaceEl.style.transform = `scaleX(${sxFace.toFixed(3)})`;
           frontFaceEl.style.visibility = 'hidden';
         } else {
-          const deg = -(1 - p) * 180 + idleYawDeg + bendYawDeg;
-          innerEl.style.transform = `rotateY(${deg.toFixed(3)}deg)`;
+          const halfT = (p - 0.5) / 0.5;
+          const deg = -(1 - halfT) * 90 + bendYawDeg;
+          const sxFace = 0.88 + 0.12 * halfT;
+          innerEl.style.transform = `rotateY(${deg.toFixed(2)}deg)`;
           sideFaceEl.style.visibility = 'hidden';
           frontFaceEl.style.visibility = 'visible';
+          frontFaceEl.style.transform = `scaleX(${sxFace.toFixed(3)})`;
         }
       }
     }
 
-    if (nearestDressIdx !== centerIdxRef.current) {
-      centerIdxRef.current = nearestDressIdx;
-      if (!activeHoveredSlotRef.current && !detailsOpenRef.current) {
-        setSelectedIndex(nearestDressIdx);
-      }
+    // Update fixed steel rod width to hug the hanging garment group cleanly (with end margins)
+    if (rodRef.current && count > 0) {
+      const rodLeft = Math.max(12, minGarmentEdgeX - 36);
+      const rodRight = Math.min(W - 12, maxGarmentEdgeX + 36);
+      rodRef.current.style.left = `${rodLeft.toFixed(1)}px`;
+      rodRef.current.style.width = `${Math.max(120, rodRight - rodLeft).toFixed(1)}px`;
     }
+
+    // Update soft left-cast studio shadow beneath the tightly packed row (matches reference image)
+    if (stackShadowRef.current && count > 0) {
+      const shLeft = Math.max(0, minGarmentEdgeX - 30);
+      const shWidth = Math.max(80, maxGarmentEdgeX - minGarmentEdgeX + 46);
+      stackShadowRef.current.style.left = `${shLeft.toFixed(1)}px`;
+      stackShadowRef.current.style.width = `${shWidth.toFixed(1)}px`;
+    }
+
+    renderedCentersRef.current = {
+      centers: nextCenters,
+      minEdge: minGarmentEdgeX,
+      maxEdge: maxGarmentEdgeX,
+    };
 
     return anyTurning;
   }, []);
@@ -871,49 +920,13 @@ export function CollectionShowcase({
 
     const tick = (now: number) => {
       const p = physRef.current;
-      const { stepX: sx, stageWidth: W, prefersReducedMotion: reduced } = renderStateRef.current;
+      const { prefersReducedMotion: reduced } = renderStateRef.current;
       const dt = Math.min(0.05, Math.max(0.001, (now - p.lastTime) / 1000));
       p.lastTime = now;
 
-      const prevX = p.x;
-
-      if (p.mode === 'drag') {
-        const follow = reduced ? 1 : 1 - Math.exp(-52 * dt);
-        p.x += (p.targetX - p.x) * follow;
-      } else if (p.mode === 'inertia') {
-        p.x += p.vel * dt;
-        p.vel *= Math.exp(-2.35 * dt);
-        if (Math.abs(p.vel) < 38) {
-          const nearestStep = Math.round((p.x + W / 2 - sx / 2) / sx);
-          p.targetX = nearestStep * sx + sx / 2 - W / 2;
-          p.mode = 'target';
-        }
-      } else if (p.mode === 'target') {
-        if (reduced) {
-          p.x = p.targetX;
-          p.vel = 0;
-          p.mode = 'idle';
-        } else {
-          const diff = p.targetX - p.x;
-          const accel = diff * 165 - p.vel * 25;
-          p.vel += accel * dt;
-          p.x += p.vel * dt;
-          if (Math.abs(p.targetX - p.x) < 0.35 && Math.abs(p.vel) < 4) {
-            p.x = p.targetX;
-            p.vel = 0;
-            p.mode = 'idle';
-          }
-        }
-      }
-
-      const rawRackVel = reduced ? 0 : Math.max(-2000, Math.min(2000, -(p.x - prevX) / dt));
-      const velLerp = rawRackVel === 0 ? 1 - Math.exp(-22 * dt) : 1 - Math.exp(-34 * dt);
-      p.rackVelX += (rawRackVel - p.rackVelX) * velLerp;
-      if (Math.abs(p.rackVelX) < 0.5 && Math.abs(rawRackVel) < 0.5) p.rackVelX = 0;
-
       const keepTurning = renderFrame(now, dt);
       const keepSwaying = !reduced && inViewRef.current && !document.hidden;
-      if (p.mode !== 'idle' || keepTurning || keepSwaying || p.rackVelX !== 0) {
+      if (keepTurning || keepSwaying) {
         p.rafId = window.requestAnimationFrame(tick);
       } else {
         p.rafId = null;
@@ -978,6 +991,35 @@ export function CollectionShowcase({
     [prefersReducedMotion, wakeRaf]
   );
 
+  // Smoothly recover all garments back to their slim tightly-packed resting state
+  const closeAllGarments = useCallback(() => {
+    hoverMotionRef.current.slotKey = null;
+    if (activeHoveredSlotRef.current) {
+      activeHoveredSlotRef.current = null;
+      setHoveredDressIdx(null);
+    }
+    if (touchActiveKeyRef.current) {
+      touchActiveKeyRef.current = null;
+      setTouchActiveKey(null);
+    }
+    for (let i = 0; i < wheelSlots.length; i++) {
+      setItemTurnTarget(wheelSlots[i].slotKey, 0);
+    }
+    wakeRaf();
+  }, [wheelSlots, setItemTurnTarget, wakeRaf]);
+
+  // Recover opened touch garment when user taps outside the rack stage
+  useEffect(() => {
+    if (!touchActiveKey || detailsOpen) return;
+    const onDocPointerDown = (ev: PointerEvent) => {
+      const stageEl = stageRef.current;
+      if (stageEl && ev.target instanceof Node && stageEl.contains(ev.target)) return;
+      closeAllGarments();
+    };
+    document.addEventListener('pointerdown', onDocPointerDown);
+    return () => document.removeEventListener('pointerdown', onDocPointerDown);
+  }, [touchActiveKey, detailsOpen, closeAllGarments]);
+
   // Measure full stage width via ResizeObserver
   useEffect(() => {
     const el = stageRef.current;
@@ -996,65 +1038,55 @@ export function CollectionShowcase({
     return () => window.removeEventListener('resize', measure);
   }, [loading, total]);
 
-  // Center initial dress cleanly
-  const initialCenteredRef = useRef(false);
+  // Repaint cleanly on geometry/state changes
   useEffect(() => {
     if (total === 0 || stageWidth <= 0) return;
-    if (!initialCenteredRef.current) {
-      initialCenteredRef.current = true;
-      const sp = physRef.current;
-      const focusCenter = computedInitialIdx * stepX + stepX / 2;
-      const initX = focusCenter - stageWidth / 2;
-      sp.x = initX;
-      sp.targetX = initX;
-      sp.initialized = true;
-    }
     renderFrame(performance.now());
-  }, [total, stageWidth, stepX, computedInitialIdx, renderFrame, removedFromHanger, buyAnimPhase, repeatCount]);
+  }, [total, stageWidth, rackLayout, renderFrame, removedFromHanger, buyAnimPhase]);
 
-  const slideByStep = useCallback(
-    (steps: number) => {
-      if (!isScrollable || buyAnimPhase !== 'idle' || total === 0) return;
-      activeHoveredSlotRef.current = null;
-      if (touchActiveKeyRef.current) {
-        setItemTurnTarget(touchActiveKeyRef.current, 0);
-        setTouchActiveKey(null);
+  // Open a specific garment in place (closes any previously opened garment, NO rack movement)
+  const focusDressInPlace = useCallback(
+    (targetIdx: number) => {
+      if (buyAnimPhase !== 'idle' || total === 0) return;
+      const clampedIdx = Math.max(0, Math.min(total - 1, targetIdx));
+      const targetSlot = wheelSlots[clampedIdx];
+      if (!targetSlot) return;
+
+      setHasInteracted(true);
+      setSelectedIndex(clampedIdx);
+      centerIdxRef.current = clampedIdx;
+
+      for (let i = 0; i < wheelSlots.length; i++) {
+        const s = wheelSlots[i];
+        setItemTurnTarget(s.slotKey, s.slotKey === targetSlot.slotKey ? 1 : 0);
       }
-      const sp = physRef.current;
-      const W = renderStateRef.current.stageWidth;
-      const baseTarget = sp.mode === 'target' ? sp.targetX : sp.x;
-      const currentStepIdx = Math.round((baseTarget + W / 2 - stepX / 2) / stepX);
-      const nextStepIdx = currentStepIdx + steps;
-      sp.targetX = nextStepIdx * stepX + stepX / 2 - W / 2;
-      sp.mode = 'target';
-      const nextDressIdx = ((nextStepIdx % total) + total) % total;
-      centerIdxRef.current = nextDressIdx;
-      setSelectedIndex(nextDressIdx);
+
+      if (supportsHover) {
+        activeHoveredSlotRef.current = targetSlot.slotKey;
+        setHoveredDressIdx(clampedIdx);
+      } else {
+        touchActiveKeyRef.current = targetSlot.slotKey;
+        setTouchActiveKey(targetSlot.slotKey);
+      }
       wakeRaf();
     },
-    [isScrollable, buyAnimPhase, total, stepX, setItemTurnTarget, wakeRaf]
+    [buyAnimPhase, total, wheelSlots, supportsHover, setItemTurnTarget, wakeRaf]
   );
 
   const goToDressIndex = useCallback(
     (targetIdx: number) => {
-      if (!isScrollable || buyAnimPhase !== 'idle' || total === 0) return;
-      const sp = physRef.current;
-      const W = renderStateRef.current.stageWidth;
-      const baseTarget = sp.mode === 'target' ? sp.targetX : sp.x;
-      const currentStepIdx = Math.round((baseTarget + W / 2 - stepX / 2) / stepX);
-      const currentDressIdx = ((currentStepIdx % total) + total) % total;
-      let delta = targetIdx - currentDressIdx;
-      if (delta > total / 2) delta -= total;
-      if (delta < -total / 2) delta += total;
-      if (delta === 0) {
-        centerIdxRef.current = targetIdx;
-        setSelectedIndex(targetIdx);
-        return;
-      }
-      setHasInteracted(true);
-      slideByStep(delta);
+      focusDressInPlace(targetIdx);
     },
-    [isScrollable, buyAnimPhase, total, stepX, slideByStep]
+    [focusDressInPlace]
+  );
+
+  const slideByStep = useCallback(
+    (steps: number) => {
+      if (buyAnimPhase !== 'idle' || total === 0) return;
+      const nextIdx = (selectedIndex + steps + total) % total;
+      focusDressInPlace(nextIdx);
+    },
+    [buyAnimPhase, total, selectedIndex, focusDressInPlace]
   );
 
   // Keyboard navigation
@@ -1088,88 +1120,224 @@ export function CollectionShowcase({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [detailsOpen, embedded, buyAnimPhase, slideByStep]);
 
-  // Pointer drag + horizontal wheel handlers (infinite circular wheel)
-  const handleWheel = (e: React.WheelEvent) => {
-    if (!isScrollable || buyAnimPhase !== 'idle') return;
-    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 2) {
-      setHasInteracted(true);
-      activeHoveredSlotRef.current = null;
-      const sp = physRef.current;
-      sp.x += e.deltaX;
-      sp.targetX = sp.x;
-      sp.mode = 'idle';
+  // Feed horizontal pointer velocity directly into a garment's hook-axis shake (NO moving!)
+  const impulseGarmentShake = useCallback(
+    (slotKey: string, slotIdx: number, vxPxPerSec: number) => {
+      if (prefersReducedMotion || !slotKey) return;
+      if (!swingStatesRef.current[slotKey]) {
+        swingStatesRef.current[slotKey] = { angle: 0, vel: 0 };
+      }
+      const sw = swingStatesRef.current[slotKey];
+      // Slow movement -> gentle small swing; fast movement -> fast sharp swing
+      const impulse = Math.max(-240, Math.min(240, vxPxPerSec * 0.14));
+      sw.vel = Math.max(-340, Math.min(340, sw.vel * 0.35 + impulse));
+      sw.angle = Math.max(-30, Math.min(30, sw.angle + vxPxPerSec * 0.0045));
+
+      // Subtle sympathetic jostle on immediate hanging neighbors
+      const prevSlot = wheelSlots[slotIdx - 1];
+      const nextSlot = wheelSlots[slotIdx + 1];
+      if (prevSlot) {
+        const psw = (swingStatesRef.current[prevSlot.slotKey] ||= { angle: 0, vel: 0 });
+        psw.vel = Math.max(-180, Math.min(180, psw.vel + impulse * 0.18));
+      }
+      if (nextSlot) {
+        const nsw = (swingStatesRef.current[nextSlot.slotKey] ||= { angle: 0, vel: 0 });
+        nsw.vel = Math.max(-180, Math.min(180, nsw.vel + impulse * 0.18));
+      }
       wakeRaf();
-    }
+    },
+    [prefersReducedMotion, wheelSlots, wakeRaf]
+  );
+
+  // Hit-test fixed un-nudged base slots so mobile touch scrubbing never jitters!
+  const hitTestBaseSlotIndex = useCallback(
+    (clientX: number): number => {
+      const stageEl = stageRef.current;
+      if (!stageEl || total === 0) return -1;
+      const rect = stageEl.getBoundingClientRect();
+      const localX = clientX - rect.left;
+      const { rowStartX, stepX: sx } = rackLayout;
+      const raw = Math.round((localX - rowStartX) / Math.max(1, sx));
+      return Math.max(0, Math.min(total - 1, raw));
+    },
+    [total, rackLayout]
+  );
+
+  // Hit-test actual rendered garment centers for crisp desktop hover/click with zero invisible-margin hijacking
+  const hitTestRenderedSlot = useCallback(
+    (clientX: number, keepActiveOpen = true): number => {
+      const stageEl = stageRef.current;
+      if (!stageEl || total === 0) return -1;
+      const rect = stageEl.getBoundingClientRect();
+      const localX = clientX - rect.left;
+      const { centers, minEdge, maxEdge } = renderedCentersRef.current;
+      if (centers.length !== total) return hitTestBaseSlotIndex(clientX);
+
+      // While a garment is already open on hover, keep a forgiving hitbox so parted neighbors never flicker
+      const activeKey = supportsHover ? activeHoveredSlotRef.current : touchActiveKeyRef.current;
+      if (keepActiveOpen && activeKey) {
+        const activeIdx = wheelSlots.findIndex((s) => s.slotKey === activeKey);
+        if (activeIdx >= 0) {
+          const ac = centers[activeIdx];
+          if (Math.abs(localX - ac) <= rackLayout.halfFront * 0.96) {
+            return activeIdx;
+          }
+        }
+      }
+
+      if (localX < minEdge - 14 || localX > maxEdge + 14) return -1;
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      for (let i = 0; i < total; i++) {
+        const d = Math.abs(localX - centers[i]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    },
+    [total, wheelSlots, supportsHover, rackLayout.halfFront, hitTestBaseSlotIndex]
+  );
+
+  const handleWheel = () => {
+    // Fixed rack: horizontal wheel sliding disabled intentionally
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (buyAnimPhase !== 'idle' || !isScrollable) return;
+    if (buyAnimPhase !== 'idle' || total === 0) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('[data-no-drag="true"]')) return;
 
+    const hitIdx = e.pointerType === 'mouse' ? hitTestRenderedSlot(e.clientX, true) : hitTestBaseSlotIndex(e.clientX);
+    const hitSlot = hitIdx >= 0 ? wheelSlots[hitIdx] : null;
+    const now = performance.now();
     dragRef.current = {
       active: true,
       dragging: false,
       pointerId: e.pointerId,
+      pointerType: e.pointerType,
       startClientX: e.clientX,
       startClientY: e.clientY,
-      startScrollX: physRef.current.x,
+      lastClientX: e.clientX,
+      lastTime: now,
+      totalMoveX: 0,
+      activeKey: hitSlot?.slotKey || null,
+      activeIdx: hitIdx,
       captured: false,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
-    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    const now = performance.now();
 
-    const dx = e.clientX - drag.startClientX;
-    const dy = e.clientY - drag.startClientY;
+    // Active drag / touch-scrub handling
+    if (drag.active && drag.pointerId === e.pointerId) {
+      const dx = e.clientX - drag.startClientX;
+      const dy = e.clientY - drag.startClientY;
+      const dtSec = Math.max(0.008, (now - drag.lastTime) / 1000);
+      const stepDx = e.clientX - drag.lastClientX;
+      const vx = Math.max(-2400, Math.min(2400, stepDx / dtSec));
+      drag.lastClientX = e.clientX;
+      drag.lastTime = now;
+      drag.totalMoveX += Math.abs(stepDx);
 
-    if (!drag.dragging) {
-      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx) * 1.1) {
-        drag.active = false;
-        return;
-      }
-      if (Math.abs(dx) < 6) return;
+      if (!drag.dragging) {
+        if (drag.pointerType !== 'mouse' && Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx) * 1.1) {
+          drag.active = false;
+          return;
+        }
+        if (Math.abs(dx) < 6) return;
 
-      drag.dragging = true;
-      didDragRef.current = true;
-      setHasInteracted(true);
-      activeHoveredSlotRef.current = null;
-      if (touchActiveKeyRef.current) {
-        setItemTurnTarget(touchActiveKeyRef.current, 0);
-        setTouchActiveKey(null);
-      }
-      stageRef.current?.classList.add('is-dragging');
-      if (!drag.captured) {
-        try {
-          stageRef.current?.setPointerCapture(e.pointerId);
-          drag.captured = true;
-        } catch {
-          // ignore
+        drag.dragging = true;
+        didDragRef.current = true;
+        setHasInteracted(true);
+        if (!drag.captured) {
+          try {
+            stageRef.current?.setPointerCapture(e.pointerId);
+            drag.captured = true;
+          } catch {
+            // ignore
+          }
         }
       }
-      physRef.current.mode = 'drag';
-      physRef.current.vel = 0;
-      physRef.current.samples = [{ t: performance.now(), x: physRef.current.x }];
+
+      if (drag.pointerType === 'mouse') {
+        // Desktop grab-and-shake: shakes the grabbed garment in place on its own axis (NO moving!)
+        if (drag.activeKey && drag.activeIdx >= 0) {
+          impulseGarmentShake(drag.activeKey, drag.activeIdx, vx);
+        }
+      } else {
+        // Mobile touch scrub left↔right: opens whichever garment finger reaches, closes previous, shakes by finger speed!
+        const hitIdx = hitTestBaseSlotIndex(e.clientX);
+        const hitSlot = hitIdx >= 0 ? wheelSlots[hitIdx] : null;
+        if (hitSlot) {
+          if (touchActiveKeyRef.current !== hitSlot.slotKey) {
+            if (touchActiveKeyRef.current) {
+              setItemTurnTarget(touchActiveKeyRef.current, 0);
+            }
+            touchActiveKeyRef.current = hitSlot.slotKey;
+            setTouchActiveKey(hitSlot.slotKey);
+            setSelectedIndex(hitIdx);
+            centerIdxRef.current = hitIdx;
+            setItemTurnTarget(hitSlot.slotKey, 1);
+          }
+          drag.activeKey = hitSlot.slotKey;
+          drag.activeIdx = hitIdx;
+          impulseGarmentShake(hitSlot.slotKey, hitIdx, vx);
+        }
+      }
+      return;
     }
 
-    const nextX = drag.startScrollX - dx;
-    const now = performance.now();
-    const sp = physRef.current;
-    sp.targetX = nextX;
-    sp.samples.push({ t: now, x: nextX });
-    while (sp.samples.length > 2 && now - sp.samples[0].t > 100) {
-      sp.samples.shift();
+    // Desktop passive hover (no drag): pixel-accurate hit-testing parts neighbors cleanly with zero overlap
+    if (!supportsHover || e.pointerType !== 'mouse' || buyAnimPhase !== 'idle') return;
+    const hitIdx = hitTestRenderedSlot(e.clientX, true);
+    const hitSlot = hitIdx >= 0 ? wheelSlots[hitIdx] : null;
+    const prevKey = activeHoveredSlotRef.current;
+
+    if (!hitSlot) {
+      hoverMotionRef.current.slotKey = null;
+      if (prevKey) {
+        activeHoveredSlotRef.current = null;
+        setHoveredDressIdx(null);
+        setItemTurnTarget(prevKey, 0);
+      }
+      return;
     }
-    wakeRaf();
+
+    if (prevKey !== hitSlot.slotKey) {
+      setHasInteracted(true);
+      if (prevKey) setItemTurnTarget(prevKey, 0);
+      activeHoveredSlotRef.current = hitSlot.slotKey;
+      setHoveredDressIdx(hitIdx);
+      setSelectedIndex(hitIdx);
+      centerIdxRef.current = hitIdx;
+      setItemTurnTarget(hitSlot.slotKey, 1);
+      hoverMotionRef.current = { slotKey: hitSlot.slotKey, lastX: e.clientX, lastTime: now };
+    } else {
+      const hm = hoverMotionRef.current;
+      const dtSec = Math.max(0.01, (now - hm.lastTime) / 1000);
+      const stepDx = e.clientX - hm.lastX;
+      if (Math.abs(stepDx) > 1.5) {
+        const vx = Math.max(-1600, Math.min(1600, stepDx / dtSec));
+        impulseGarmentShake(hitSlot.slotKey, hitIdx, vx * 0.42);
+      }
+      hm.slotKey = hitSlot.slotKey;
+      hm.lastX = e.clientX;
+      hm.lastTime = now;
+    }
   };
 
   const finishDrag = (e: React.PointerEvent, cancelled = false) => {
     const drag = dragRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
+    const wasDragging = drag.dragging;
+    const wasTouch = drag.pointerType !== 'mouse';
     drag.active = false;
+    drag.dragging = false;
 
     if (drag.captured) {
       try {
@@ -1179,71 +1347,55 @@ export function CollectionShowcase({
       }
       drag.captured = false;
     }
-    stageRef.current?.classList.remove('is-dragging');
 
-    if (!drag.dragging) return;
-    drag.dragging = false;
-
-    const sp = physRef.current;
-    const now = performance.now();
-    const recent = sp.samples.filter((s) => now - s.t <= 100);
-    let vel = 0;
-    if (!cancelled && recent.length >= 2) {
-      const first = recent[0];
-      const last = recent[recent.length - 1];
-      const dtSec = (last.t - first.t) / 1000;
-      if (dtSec > 0.004) {
-        vel = Math.max(-6500, Math.min(6500, (last.x - first.x) / dtSec));
+    // When lifting finger after a touch drag/scrub (or on cancel), immediately recover garment back to side profile
+    if (wasTouch && (wasDragging || cancelled)) {
+      closeAllGarments();
+    } else if (!wasTouch) {
+      // Desktop: if mouse released outside stage or outside rack, recover back cleanly
+      const stageEl = stageRef.current;
+      const rect = stageEl?.getBoundingClientRect();
+      const outsideStage =
+        !rect ||
+        e.clientX < rect.left ||
+        e.clientX > rect.right ||
+        e.clientY < rect.top ||
+        e.clientY > rect.bottom;
+      if (cancelled || outsideStage || hitTestRenderedSlot(e.clientX, true) < 0) {
+        closeAllGarments();
       }
     }
-    sp.samples = [];
-    sp.vel = vel;
 
-    if (prefersReducedMotion) {
-      const nearestStep = Math.round((sp.x + stageWidth / 2 - stepX / 2) / stepX);
-      const target = nearestStep * stepX + stepX / 2 - stageWidth / 2;
-      sp.x = target;
-      sp.targetX = target;
-      sp.vel = 0;
-      sp.mode = 'idle';
-      renderFrame(now);
-    } else if (!cancelled && Math.abs(vel) >= 55) {
-      sp.mode = 'inertia';
-      wakeRaf();
-    } else {
-      const nearestStep = Math.round((sp.x + stageWidth / 2 - stepX / 2) / stepX);
-      sp.targetX = nearestStep * stepX + stepX / 2 - stageWidth / 2;
-      sp.mode = 'target';
-      wakeRaf();
-    }
+    if (!wasDragging) return;
 
     window.setTimeout(() => {
       didDragRef.current = false;
-    }, 60);
+    }, 90);
   };
 
-  const handleOuterEnter = (slotKey: string, dressIdx: number, e: React.PointerEvent) => {
-    if (!supportsHover || e.pointerType !== 'mouse' || buyAnimPhase !== 'idle') return;
-    if (dragRef.current.dragging || physRef.current.mode === 'inertia') return;
-
-    setHasInteracted(true);
-    const prevKey = activeHoveredSlotRef.current;
-    if (prevKey && prevKey !== slotKey) {
-      setItemTurnTarget(prevKey, 0);
-    }
-    activeHoveredSlotRef.current = slotKey;
-    setHoveredDressIdx(dressIdx);
-    setSelectedIndex(dressIdx);
-    setItemTurnTarget(slotKey, 1);
+  const handleStageLeave = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    closeAllGarments();
   };
 
-  const handleOuterLeave = (slotKey: string, e: React.PointerEvent) => {
-    if (!supportsHover || e.pointerType !== 'mouse') return;
-    if (activeHoveredSlotRef.current === slotKey) {
-      activeHoveredSlotRef.current = null;
-      setHoveredDressIdx(null);
+  const handleStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (buyAnimPhase !== 'idle' || total === 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-no-drag="true"]')) return;
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
     }
-    setItemTurnTarget(slotKey, 0);
+
+    const hitIdx = hitTestRenderedSlot(e.clientX, true);
+    if (hitIdx < 0) {
+      closeAllGarments();
+      return;
+    }
+    const hitSlot = wheelSlots[hitIdx];
+    if (!hitSlot) return;
+
+    handleItemClick(hitSlot.slotKey, hitIdx);
   };
 
   const handleItemClick = (slotKey: string, dressIdx: number) => {
@@ -1254,10 +1406,13 @@ export function CollectionShowcase({
     }
     setHasInteracted(true);
 
+    // Mobile: first tap opens front view (parts neighbors, closes previous); second tap opens details drawer
     if (!supportsHover && touchActiveKey !== slotKey) {
       if (touchActiveKey) setItemTurnTarget(touchActiveKey, 0);
+      touchActiveKeyRef.current = slotKey;
       setTouchActiveKey(slotKey);
       setSelectedIndex(dressIdx);
+      centerIdxRef.current = dressIdx;
       setItemTurnTarget(slotKey, 1);
       return;
     }
@@ -1680,29 +1835,9 @@ export function CollectionShowcase({
       return;
     }
 
-    const sp = physRef.current;
-    const circumference = wheelSlots.length * stepX;
-    let bestSlot = wheelSlots.find((s) => s.dress.id === activeDress.id) || wheelSlots[0];
-    if (bestSlot && isScrollable && circumference > 0) {
-      let bestAbs = Infinity;
-      let bestRel = 0;
-      for (const s of wheelSlots) {
-        if (s.dress.id !== activeDress.id) continue;
-        const rawRel = s.slotIdx * stepX + stepX / 2 - sp.x - stageWidth / 2;
-        const rel = ((((rawRel % circumference) + circumference + circumference / 2) % circumference) - circumference / 2);
-        if (Math.abs(rel) < bestAbs) {
-          bestAbs = Math.abs(rel);
-          bestRel = rel;
-          bestSlot = s;
-        }
-      }
-      sp.x = sp.x + bestRel;
-      sp.targetX = sp.x;
-      sp.vel = 0;
-      sp.mode = 'idle';
-    }
-
-    const slotKey = bestSlot ? bestSlot.slotKey : activeDress.id;
+    const matchedSlot =
+      wheelSlots.find((s) => s.dress.id === activeDress.id) || wheelSlots[selectedIndex] || wheelSlots[0];
+    const slotKey = matchedSlot ? matchedSlot.slotKey : activeDress.id;
     if (!turnStatesRef.current[slotKey]) {
       turnStatesRef.current[slotKey] = { p: 1, startP: 1, targetP: 1, startTime: performance.now(), duration: 1 };
     } else {
@@ -1740,11 +1875,6 @@ export function CollectionShowcase({
     });
   };
 
-  const ropeSvgPath = useMemo(() => {
-    const w = Math.max(320, stageWidth);
-    const ctrlY = ROPE_Y_EDGE + 2 * ROPE_SAG_PX;
-    return `M -24 ${ROPE_Y_EDGE} Q ${w / 2} ${ctrlY} ${w + 24} ${ROPE_Y_EDGE}`;
-  }, [stageWidth]);
 
   if (loading) {
     return (
@@ -1820,12 +1950,12 @@ export function CollectionShowcase({
           }`}
         >
           {supportsHover
-            ? 'Hover any piece to turn front · Click to view details'
-            : 'Tap once to preview front · Tap again for details'}
+            ? 'Hover any piece to open · Drag to shake · Click for details'
+            : 'Swipe or tap to preview · Tap again for details'}
         </p>
       </div>
 
-      {/* Hanging Garment Rope Stage */}
+      {/* Fixed Boutique Steel Rail Stage (tightly packed like reference image, zero rack scrolling) */}
       <div
         ref={stageRef}
         onWheel={handleWheel}
@@ -1833,29 +1963,38 @@ export function CollectionShowcase({
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishDrag(e, false)}
         onPointerCancel={(e) => finishDrag(e, true)}
+        onPointerLeave={handleStageLeave}
+        onClick={handleStageClick}
         style={{ height: `${stageHeight}px` }}
-        className="showcase-rack-stage relative z-10 w-full overflow-hidden touch-pan-y select-none"
+        className="relative z-10 w-full cursor-pointer overflow-hidden touch-pan-y select-none"
       >
-        <svg
+        {/* Soft left-cast depth shadow behind the packed garment row (matches reference image) */}
+        <div
+          ref={stackShadowRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[120px] w-full overflow-visible"
+          className="pointer-events-none absolute top-[54px] bottom-[34px] rounded-full opacity-90"
+          style={{
+            background:
+              'radial-gradient(ellipse 65% 50% at 32% 52%, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.06) 52%, transparent 80%)',
+            filter: 'blur(16px)',
+          }}
+        />
+
+        {/* Sleek Horizontal Brushed Steel Hanging Rod */}
+        <div
+          ref={rodRef}
+          aria-hidden="true"
+          style={{ top: `${ROD_Y - 4}px`, height: '7px' }}
+          className="pointer-events-none absolute z-[1] rounded-full shadow-[0_3px_6px_rgba(0,0,0,0.16)]"
         >
-          <path
-            d={ropeSvgPath}
-            fill="none"
-            stroke="rgba(0, 0, 0, 0.10)"
-            strokeWidth={4}
-            transform="translate(0, 3)"
-            strokeLinecap="round"
+          <div
+            className="h-full w-full rounded-full"
+            style={{
+              background:
+                'linear-gradient(180deg, #E5E7EB 0%, #FFFFFF 34%, #9CA3AF 68%, #6B7280 100%)',
+            }}
           />
-          <path
-            d={ropeSvgPath}
-            fill="none"
-            stroke="rgba(31, 41, 55, 0.42)"
-            strokeWidth={1.75}
-            strokeLinecap="round"
-          />
-        </svg>
+        </div>
 
         {wheelSlots.map((slot) => {
           const { slotKey, dress, dressIdx } = slot;
@@ -1877,7 +2016,7 @@ export function CollectionShowcase({
                 height: `${cardHeight}px`,
                 transformOrigin: `50% ${hookOffsetY}px`,
               }}
-              className="showcase-slot absolute"
+              className="showcase-slot pointer-events-none absolute"
             >
               <div
                 ref={(el) => {
@@ -1885,9 +2024,6 @@ export function CollectionShowcase({
                 }}
                 role="button"
                 tabIndex={0}
-                onPointerEnter={(e) => handleOuterEnter(slotKey, dressIdx, e)}
-                onPointerLeave={(e) => handleOuterLeave(slotKey, e)}
-                onClick={() => handleItemClick(slotKey, dressIdx)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -1895,7 +2031,7 @@ export function CollectionShowcase({
                   }
                 }}
                 aria-label={`${dress.name} — view outfit details`}
-                className="showcase-outer-3d relative h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F2937]/70"
+                className="showcase-outer-3d pointer-events-none relative h-full w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F2937]/70"
               >
                 <div
                   ref={(el) => {

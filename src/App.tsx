@@ -96,6 +96,7 @@ function StoreRouter() {
   const isProductRoute = pathname.startsWith('/products/');
 
   const [hasVisitedHome, setHasVisitedHome] = useState(isHomeRoute);
+  const [hasOpenedQuickView, setHasOpenedQuickView] = useState(Boolean(quickViewProduct));
   const [cachedCollection, setCachedCollection] = useState<{ slug: string; isSearch: boolean } | null>(() => {
     if (pathname.startsWith('/collections/')) {
       return { slug: pathname.replace('/collections/', '').split('/')[0] || 'all', isSearch: false };
@@ -110,13 +111,16 @@ function StoreRouter() {
     if (isHomeRoute && !hasVisitedHome) {
       setHasVisitedHome(true);
     }
+    if (quickViewProduct && !hasOpenedQuickView) {
+      setHasOpenedQuickView(true);
+    }
     if (pathname.startsWith('/collections/')) {
       const slug = pathname.replace('/collections/', '').split('/')[0] || 'all';
       setCachedCollection({ slug, isSearch: false });
     } else if (pathname === '/search') {
       setCachedCollection({ slug: 'all', isSearch: true });
     }
-  }, [isHomeRoute, hasVisitedHome, pathname]);
+  }, [isHomeRoute, hasVisitedHome, quickViewProduct, hasOpenedQuickView, pathname]);
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return (
@@ -200,7 +204,7 @@ function StoreRouter() {
           <PredictiveSearchOverlay />
         </Suspense>
       )}
-      {quickViewProduct && (
+      {hasOpenedQuickView && (
         <Suspense fallback={null}>
           <QuickViewModal />
         </Suspense>

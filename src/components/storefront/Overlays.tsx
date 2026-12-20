@@ -484,10 +484,12 @@ export function QuickViewModal() {
   const cleanImageUrl = resolveCleanProductImageUrl(firstValidImageUrl);
   const isFootwearItem =
     quickViewProduct?.product_type?.toLowerCase() === 'footwear' || isFootwearImageUrl(cleanImageUrl);
-  const price = activeVariant?.price ?? 0;
-  const compareAt = activeVariant?.compare_at_price ?? null;
+  const price = Number(activeVariant?.price ?? 0);
+  const compareAt = activeVariant?.compare_at_price != null ? Number(activeVariant.compare_at_price) : null;
   const hasSale = Boolean(compareAt && compareAt > price);
-  const inStock = activeVariant ? activeVariant.stock_quantity > 0 || activeVariant.allow_backorder : false;
+  const inStock = activeVariant
+    ? Number(activeVariant.stock_quantity ?? 0) > 0 || Boolean(activeVariant.allow_backorder)
+    : false;
   const opt1 = quickViewProduct?.options[0];
   const opt2 = quickViewProduct?.options[1];
   const variantLabel = [selectedOpt1, selectedOpt2].filter(Boolean).join(' / ');
@@ -502,8 +504,7 @@ export function QuickViewModal() {
 
   const handleShopNow = () => {
     if (!quickViewProduct || !activeVariant || !inStock) return;
-    setQuickViewProduct(null);
-    setCheckoutItem({
+    const nextItem: ExpressCheckoutItem = {
       product_id: quickViewProduct.id,
       variant_id: activeVariant.id,
       title: quickViewProduct.title,
@@ -512,8 +513,10 @@ export function QuickViewModal() {
       price,
       quantity: 1,
       image: cleanImageUrl,
-      weight: activeVariant.weight || 0.6,
-    });
+      weight: Number(activeVariant.weight || 0.6),
+    };
+    setQuickViewProduct(null);
+    setCheckoutItem(nextItem);
   };
 
   const handleAddToCartOnly = async () => {
@@ -544,7 +547,11 @@ export function QuickViewModal() {
       <DetailDrawerShell
         open={Boolean(quickViewProduct)}
         onClose={() => setQuickViewProduct(null)}
-        eyebrow={quickViewProduct?.product_type || 'Atelier Piece'}
+        eyebrow={
+          quickViewProduct?.product_type
+            ? `${quickViewProduct.product_type} Details`
+            : 'Atelier Piece Details'
+        }
         title={quickViewProduct?.title || ''}
       >
         {quickViewProduct && (
