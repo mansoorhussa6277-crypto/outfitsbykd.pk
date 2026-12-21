@@ -1,3 +1,15 @@
+/
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/index.html
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/admin
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/admin/*
+  Cache-Control: no-store, no-cache, must-revalidate
+
 /src/assets/images/*.webp
   Cache-Control: public, max-age=31536000, immutable
 

@@ -56,7 +56,7 @@ export function createDefaultHeroSlide(overrides: Partial<HeroSlide> = {}): Hero
     secondaryLink: '',
     textAlign: 'left',
     verticalAlign: 'bottom',
-    textColor: '#1F2937',
+    textColor: '#EAE7E1',
     fontSize: 'lg',
     ...overrides,
   };
@@ -105,8 +105,8 @@ export function normalizeHeroConfig(section?: Partial<HomepageSection> | null): 
 
       const rawSlideColor = String(s.textColor || '').trim().toLowerCase();
       const normalizedSlideColor =
-        !rawSlideColor || ['#fff', '#ffffff', '#f2efe9', '#faf9f6', '#f7f7f8'].includes(rawSlideColor)
-          ? '#1F2937'
+        !rawSlideColor || ['#fff', '#ffffff', '#f2efe9', '#faf9f6', '#f7f7f8', '#1f2937'].includes(rawSlideColor)
+          ? '#EAE7E1'
           : s.textColor;
 
       return createDefaultHeroSlide({

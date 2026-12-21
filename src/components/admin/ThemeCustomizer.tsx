@@ -453,11 +453,11 @@ export function ThemeCustomizer({
 
             {previewSlide && (() => {
               const rawText = String(previewSlide.textColor || '').trim().toLowerCase();
-              const isWhiteOrEmpty =
-                !rawText || ['#ffffff', '#f2efe9', '#faf9f6', '#fff', '#f7f7f8'].includes(rawText);
-              const normalizedText = isWhiteOrEmpty
-                ? '#1F2937'
-                : previewSlide.textColor || '#1F2937';
+              const isDefaultOrWhite =
+                !rawText || ['#ffffff', '#f2efe9', '#faf9f6', '#fff', '#f7f7f8', '#1f2937'].includes(rawText);
+              const normalizedText = isDefaultOrWhite
+                ? '#EAE7E1'
+                : previewSlide.textColor || '#EAE7E1';
               return (
                 <div
                   style={{ minHeight: `${previewHeightPx}px` }}
@@ -502,6 +502,9 @@ export function ThemeCustomizer({
                           ? 'text-2xl sm:text-4xl'
                           : 'text-xl sm:text-3xl'
                       }`}
+                      style={{
+                        textShadow: isDefaultOrWhite ? '0 1px 10px rgba(0, 0, 0, 0.28)' : 'none',
+                      }}
                     >
                       {previewSlide.heading}
                     </p>
@@ -973,10 +976,10 @@ export function ThemeCustomizer({
                     type="color"
                     value={
                       !currentSlide.textColor ||
-                      ['#fff', '#ffffff', '#f2efe9', '#faf9f6', '#f7f7f8'].includes(
+                      ['#fff', '#ffffff', '#f2efe9', '#faf9f6', '#f7f7f8', '#1f2937'].includes(
                         String(currentSlide.textColor).trim().toLowerCase()
                       )
-                        ? '#1F2937'
+                        ? '#EAE7E1'
                         : currentSlide.textColor
                     }
                     onChange={(e) => updateSlide({ textColor: e.target.value })}

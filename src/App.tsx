@@ -5,36 +5,119 @@ import { StoreFooter } from './components/layout/StoreFooter';
 import { ProductCardSkeleton, Skeleton } from './components/ui/DesignSystem';
 import { HomePage } from './pages/HomePage';
 
-const GlobalExtras = lazy(() =>
+function isChunkLoadError(err: unknown): boolean {
+  const msg = String((err as any)?.message || err || '').toLowerCase();
+  return (
+    msg.includes('failed to fetch dynamically imported module') ||
+    msg.includes('error loading dynamically imported module') ||
+    msg.includes('importing a module script failed') ||
+    msg.includes('loading chunk') ||
+    msg.includes('chunkloaderror')
+  );
+}
+
+function triggerOneTimeChunkReload(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const key = 'obkd_chunk_reload_ts';
+    const last = Number(window.sessionStorage.getItem(key) || '0');
+    const now = Date.now();
+    if (now - last < 15000) return false;
+    window.sessionStorage.setItem(key, String(now));
+    if ('caches' in window && typeof window.caches?.keys === 'function') {
+      window.caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((k) => window.caches.delete(k))))
+        .catch(() => {})
+        .finally(() => {
+          const url = new URL(window.location.href);
+          url.searchParams.set('_v', String(now));
+          window.location.replace(url.toString());
+        });
+      return true;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('_v', String(now));
+    window.location.replace(url.toString());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    try {
+      return await factory();
+    } catch (err) {
+      if (isChunkLoadError(err)) {
+        await new Promise((r) => window.setTimeout(r, 250));
+        try {
+          return await factory();
+        } catch (retryErr) {
+          if (triggerOneTimeChunkReload()) {
+            return new Promise<{ default: T }>(() => {});
+          }
+          throw retryErr;
+        }
+      }
+      throw err;
+    }
+  });
+}
+
+class SilentErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: Error) {
+    console.warn('Optional widget failed to render:', error);
+  }
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
+
+const GlobalExtras = lazyWithRetry(() =>
   import('./components/storefront/GlobalExtras').then((m) => ({ default: m.GlobalExtras }))
 );
 
-const CartSideDrawer = lazy(() =>
+const CartSideDrawer = lazyWithRetry(() =>
   import('./components/storefront/Overlays').then((m) => ({ default: m.CartSideDrawer }))
 );
-const PredictiveSearchOverlay = lazy(() =>
+const PredictiveSearchOverlay = lazyWithRetry(() =>
   import('./components/storefront/Overlays').then((m) => ({ default: m.PredictiveSearchOverlay }))
 );
-const QuickViewModal = lazy(() =>
+const QuickViewModal = lazyWithRetry(() =>
   import('./components/storefront/Overlays').then((m) => ({ default: m.QuickViewModal }))
 );
 
-const CollectionShowcasePage = lazy(() =>
+const CollectionShowcasePage = lazyWithRetry(() =>
   import('./pages/CollectionShowcasePage').then((m) => ({ default: m.CollectionShowcasePage }))
 );
-const CollectionPage = lazy(() => import('./pages/CollectionPage').then((m) => ({ default: m.CollectionPage })));
-const ProductPage = lazy(() => import('./pages/ProductPage').then((m) => ({ default: m.ProductPage })));
-const CartPage = lazy(() => import('./pages/CartAndCheckoutPages').then((m) => ({ default: m.CartPage })));
-const CheckoutPage = lazy(() => import('./pages/CartAndCheckoutPages').then((m) => ({ default: m.CheckoutPage })));
-const ThankYouPage = lazy(() => import('./pages/CartAndCheckoutPages').then((m) => ({ default: m.ThankYouPage })));
-const AccountPage = lazy(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.AccountPage })));
-const BlogListPage = lazy(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.BlogListPage })));
-const NotFoundPage = lazy(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.NotFoundPage })));
-const StaticContentPage = lazy(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.StaticContentPage })));
-const TrackOrderPage = lazy(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.TrackOrderPage })));
-const WishlistPage = lazy(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.WishlistPage })));
-const PaymentPage = lazy(() => import('./pages/PaymentPage').then((m) => ({ default: m.PaymentPage })));
-const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const CollectionPage = lazyWithRetry(() => import('./pages/CollectionPage').then((m) => ({ default: m.CollectionPage })));
+const ProductPage = lazyWithRetry(() => import('./pages/ProductPage').then((m) => ({ default: m.ProductPage })));
+const CartPage = lazyWithRetry(() => import('./pages/CartAndCheckoutPages').then((m) => ({ default: m.CartPage })));
+const CheckoutPage = lazyWithRetry(() => import('./pages/CartAndCheckoutPages').then((m) => ({ default: m.CheckoutPage })));
+const ThankYouPage = lazyWithRetry(() => import('./pages/CartAndCheckoutPages').then((m) => ({ default: m.ThankYouPage })));
+const AccountPage = lazyWithRetry(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.AccountPage })));
+const BlogListPage = lazyWithRetry(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.BlogListPage })));
+const NotFoundPage = lazyWithRetry(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.NotFoundPage })));
+const StaticContentPage = lazyWithRetry(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.StaticContentPage })));
+const TrackOrderPage = lazyWithRetry(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.TrackOrderPage })));
+const WishlistPage = lazyWithRetry(() => import('./pages/AccountAndTrackPages').then((m) => ({ default: m.WishlistPage })));
+const PaymentPage = lazyWithRetry(() => import('./pages/PaymentPage').then((m) => ({ default: m.PaymentPage })));
+const AdminPage = lazyWithRetry(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 function RouteFallback() {
   return (
@@ -124,10 +207,16 @@ function StoreRouter() {
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return (
-      <Suspense fallback={<AdminFallback />}>
-        <AdminPage />
-        <GlobalExtras />
-      </Suspense>
+      <>
+        <Suspense fallback={<AdminFallback />}>
+          <AdminPage />
+        </Suspense>
+        <SilentErrorBoundary>
+          <Suspense fallback={null}>
+            <GlobalExtras />
+          </Suspense>
+        </SilentErrorBoundary>
+      </>
     );
   }
 
@@ -233,6 +322,9 @@ class AppErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error) {
     console.error('Storefront render error:', error);
+    if (isChunkLoadError(error)) {
+      triggerOneTimeChunkReload();
+    }
   }
 
   render() {
@@ -245,6 +337,11 @@ class AppErrorBoundary extends React.Component<
             <p className="text-xs text-[#6B7280] leading-relaxed">
               We encountered an unexpected error loading this page. Clear cached session data and reload to continue.
             </p>
+            {this.state.message && (
+              <p className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3 py-2 text-[11px] font-mono text-[#6B7280] break-words">
+                {this.state.message}
+              </p>
+            )}
             <div className="flex items-center justify-center gap-3 pt-2">
               <button
                 type="button"
@@ -253,10 +350,24 @@ class AppErrorBoundary extends React.Component<
                     window.localStorage.removeItem('obkd_bootstrap_cache_v1');
                     window.localStorage.removeItem('obkd_home_cache_v1');
                     window.sessionStorage.removeItem('obkd_scroll_positions_v1');
+                    window.sessionStorage.removeItem('obkd_chunk_reload_ts');
                   } catch {
                     // Ignore storage errors
                   }
-                  window.location.reload();
+                  const reload = () => {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('_v', String(Date.now()));
+                    window.location.replace(url.toString());
+                  };
+                  if ('caches' in window && typeof window.caches?.keys === 'function') {
+                    window.caches
+                      .keys()
+                      .then((keys) => Promise.all(keys.map((k) => window.caches.delete(k))))
+                      .catch(() => {})
+                      .finally(reload);
+                  } else {
+                    reload();
+                  }
                 }}
                 className="rounded-lg border border-[#1F2937] bg-[#1F2937] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#374151] transition-colors cursor-pointer"
               >

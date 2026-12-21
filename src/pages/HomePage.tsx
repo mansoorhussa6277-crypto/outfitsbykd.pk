@@ -92,14 +92,15 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
 
   const { displayDesktop, displayMobile } = resolveHeroBannerSources(current);
   const rawText = (current.textColor || '').trim().toLowerCase();
-  const isWhiteOrEmpty =
+  const isDefaultOrWhite =
     !rawText ||
     rawText === '#fff' ||
     rawText === '#ffffff' ||
     rawText === '#f2efe9' ||
     rawText === '#faf9f6' ||
-    rawText === '#f7f7f8';
-  const effectiveTextColor = isWhiteOrEmpty ? '#1F2937' : current.textColor;
+    rawText === '#f7f7f8' ||
+    rawText === '#1f2937';
+  const effectiveTextColor = isDefaultOrWhite ? '#EAE7E1' : current.textColor;
 
   return (
     <section
@@ -169,7 +170,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
         />
       )}
 
-      {/* Slide Content: ONLY left-aligned main heading & Shop Now button (zero overlay, zero white halo) */}
+      {/* Slide Content: ONLY left-aligned main heading (soft dull white) & Shop Now button */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
         <div
           key={current.id}
@@ -178,7 +179,10 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
         >
           <h1
             className={`${HEADING_SIZE_CLASS[current.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
-            style={{ color: effectiveTextColor }}
+            style={{
+              color: effectiveTextColor,
+              textShadow: isDefaultOrWhite ? '0 1px 10px rgba(0, 0, 0, 0.28)' : 'none',
+            }}
           >
             {current.heading}
           </h1>

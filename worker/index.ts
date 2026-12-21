@@ -161,7 +161,19 @@ export default {
       }
 
       if (env.ASSETS) {
-        return await env.ASSETS.fetch(request);
+        const assetRes = await env.ASSETS.fetch(request);
+        const ct = assetRes.headers.get('content-type') || '';
+        if (ct.includes('text/html')) {
+          const headers = new Headers(assetRes.headers);
+          headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+          headers.set('Pragma', 'no-cache');
+          return new Response(assetRes.body, {
+            status: assetRes.status,
+            statusText: assetRes.statusText,
+            headers,
+          });
+        }
+        return assetRes;
       }
 
       return new Response('Not found', { status: 404 });

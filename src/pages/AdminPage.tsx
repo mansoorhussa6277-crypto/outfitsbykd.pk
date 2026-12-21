@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -59,26 +59,59 @@ import {
   AdminSectionHeader,
   AdminSelect,
 } from '../components/admin/AdminUI';
-import { getOrderStatusBadgeMeta } from '../components/admin/AdminOrdersManager';
+import { getOrderStatusBadgeMeta } from '../components/admin/adminOrderUtils';
+import { AdminProductsManager } from '../components/admin/AdminProductsManager';
+import { AdminShowcaseManager } from '../components/admin/AdminShowcaseManager';
+import { AdminCategoriesManager } from '../components/admin/AdminCategoriesManager';
+import { AdminOrdersManager } from '../components/admin/AdminOrdersManager';
+import { ThemeCustomizer } from '../components/admin/ThemeCustomizer';
+import { AiWebsiteEditor } from '../components/admin/AiWebsiteEditor';
 
-const AdminProductsManager = lazy(() =>
-  import('../components/admin/AdminProductsManager').then((m) => ({ default: m.AdminProductsManager }))
-);
-const AdminShowcaseManager = lazy(() =>
-  import('../components/admin/AdminShowcaseManager').then((m) => ({ default: m.AdminShowcaseManager }))
-);
-const AdminCategoriesManager = lazy(() =>
-  import('../components/admin/AdminCategoriesManager').then((m) => ({ default: m.AdminCategoriesManager }))
-);
-const AdminOrdersManager = lazy(() =>
-  import('../components/admin/AdminOrdersManager').then((m) => ({ default: m.AdminOrdersManager }))
-);
-const ThemeCustomizer = lazy(() =>
-  import('../components/admin/ThemeCustomizer').then((m) => ({ default: m.ThemeCustomizer }))
-);
-const AiWebsiteEditor = lazy(() =>
-  import('../components/admin/AiWebsiteEditor').then((m) => ({ default: m.AiWebsiteEditor }))
-);
+class AdminTabErrorBoundary extends React.Component<
+  { tabKey: string; onReset?: () => void; children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { tabKey: string; onReset?: () => void; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected error in this section.' };
+  }
+
+  componentDidUpdate(prevProps: { tabKey: string }) {
+    if (prevProps.tabKey !== this.props.tabKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('Admin tab render error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-6 text-center space-y-3">
+          <p className="text-sm font-semibold text-[#991B1B]">Unable to display this section</p>
+          <p className="text-xs text-[#7F1D1D] break-words">{this.state.message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false, message: '' });
+              this.props.onReset?.();
+            }}
+            className="rounded-lg border border-[#1F2937] bg-[#1F2937] px-4 py-2 text-xs font-medium text-white hover:bg-[#374151] cursor-pointer"
+          >
+            Reload Section
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 type AdminTab =
   | 'dashboard'
@@ -968,6 +1001,7 @@ export function AdminPage() {
             </div>
           )}
 
+          <AdminTabErrorBoundary tabKey={tab} onReset={loadTab}>
           {/* 1. DASHBOARD */}
           {tab === 'dashboard' && !dashData && <PanelSkeleton />}
           {tab === 'dashboard' && dashData && (
@@ -1076,70 +1110,84 @@ export function AdminPage() {
                   </AdminButton>
                 </div>
 
-                {(dashData.latestOrders || dashData.recentOrders || []).length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#6B7280]">No orders placed yet.</div>
-                ) : (
-                  <div className="divide-y divide-[#E8E8E8]">
-                    {(dashData.latestOrders || (dashData.recentOrders || []).slice(0, 5)).map((o: Order) => {
-                      const statusMeta = getOrderStatusBadgeMeta(o.order_status);
-                      const firstItem = o.items?.[0];
-                      const cleanPhone = String(o.phone || '').replace(/\D/g, '').replace(/^0/, '92');
-                      return (
-                        <div
-                          key={o.id}
-                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-[#F7F7F8] transition-colors"
-                        >
-                          <div className="flex items-start sm:items-center gap-3 min-w-0">
-                            <span className="font-mono text-xs font-semibold text-[#1F2937] bg-[#F3F4F6] border border-[#E8E8E8] rounded-md px-2.5 py-1 shrink-0">
-                              {o.order_number}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium text-[#1F2937] truncate">
-                                {o.shipping_address?.name || o.email}
-                                <span className="font-normal text-[#6B7280] ml-2">{o.phone}</span>
-                              </p>
-                              <p className="text-xs text-[#6B7280] truncate mt-0.5">
-                                {firstItem
-                                  ? `${firstItem.title} (${firstItem.variant_title})`
-                                  : o.shipping_address?.city || 'Order'}
-                                {(o.items?.length || 0) > 1 ? ` +${o.items!.length - 1} more` : ''} ·{' '}
-                                {new Date(o.created_at).toLocaleDateString()}
-                              </p>
+                {(() => {
+                  const rawOrders = Array.isArray(dashData.latestOrders)
+                    ? dashData.latestOrders
+                    : Array.isArray(dashData.recentOrders)
+                    ? dashData.recentOrders.slice(0, 5)
+                    : [];
+                  if (rawOrders.length === 0) {
+                    return <div className="p-8 text-center text-sm text-[#6B7280]">No orders placed yet.</div>;
+                  }
+                  return (
+                    <div className="divide-y divide-[#E8E8E8]">
+                      {rawOrders.filter(Boolean).map((o: Order) => {
+                        const statusMeta = getOrderStatusBadgeMeta(o.order_status);
+                        const orderItems = Array.isArray(o.items) ? o.items : [];
+                        const firstItem = orderItems[0];
+                        const shippingAddr =
+                          o.shipping_address && typeof o.shipping_address === 'object' ? o.shipping_address : null;
+                        const cleanPhone = String(o.phone || '').replace(/\D/g, '').replace(/^0/, '92');
+                        const createdDate = o.created_at ? new Date(o.created_at) : null;
+                        const dateLabel =
+                          createdDate && !Number.isNaN(createdDate.getTime()) ? createdDate.toLocaleDateString() : '';
+                        return (
+                          <div
+                            key={o.id}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-[#F7F7F8] transition-colors"
+                          >
+                            <div className="flex items-start sm:items-center gap-3 min-w-0">
+                              <span className="font-mono text-xs font-semibold text-[#1F2937] bg-[#F3F4F6] border border-[#E8E8E8] rounded-md px-2.5 py-1 shrink-0">
+                                {o.order_number}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-[#1F2937] truncate">
+                                  {shippingAddr?.name || o.email}
+                                  <span className="font-normal text-[#6B7280] ml-2">{o.phone}</span>
+                                </p>
+                                <p className="text-xs text-[#6B7280] truncate mt-0.5">
+                                  {firstItem
+                                    ? `${firstItem.title} (${firstItem.variant_title})`
+                                    : shippingAddr?.city || 'Order'}
+                                  {orderItems.length > 1 ? ` +${orderItems.length - 1} more` : ''}
+                                  {dateLabel ? ` · ${dateLabel}` : ''}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                              <span className="text-sm font-semibold text-[#1F2937] tabular-nums">
+                                {formatMoney(o.total, 'PKR')}
+                              </span>
+                              <AdminBadge tone={statusMeta.tone}>{statusMeta.label}</AdminBadge>
+                              {cleanPhone && (
+                                <a
+                                  href={`https://wa.me/${cleanPhone}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 text-[11px] font-medium text-[#15803D] hover:bg-[#DCFCE7]"
+                                >
+                                  <MessageCircle className="h-3 w-3" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              )}
+                              <AdminButton
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setDashboardOrderToOpen(o);
+                                  setTab('orders');
+                                }}
+                              >
+                                View
+                              </AdminButton>
                             </div>
                           </div>
-
-                          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                            <span className="text-sm font-semibold text-[#1F2937] tabular-nums">
-                              {formatMoney(o.total, 'PKR')}
-                            </span>
-                            <AdminBadge tone={statusMeta.tone}>{statusMeta.label}</AdminBadge>
-                            {cleanPhone && (
-                              <a
-                                href={`https://wa.me/${cleanPhone}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 text-[11px] font-medium text-[#15803D] hover:bg-[#DCFCE7]"
-                              >
-                                <MessageCircle className="h-3 w-3" />
-                                <span>WhatsApp</span>
-                              </a>
-                            )}
-                            <AdminButton
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setDashboardOrderToOpen(o);
-                                setTab('orders');
-                              }}
-                            >
-                              View
-                            </AdminButton>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </AdminCard>
 
               {/* Secondary Analytics Grid */}
@@ -1151,21 +1199,21 @@ export function AdminPage() {
                       AOV: {formatMoney(dashData.metrics?.aov || 0, 'PKR')}
                     </span>
                   </div>
-                  {(dashData.salesByDay || []).length === 0 ? (
+                  {(!Array.isArray(dashData.salesByDay) || dashData.salesByDay.length === 0) ? (
                     <p className="text-xs text-[#6B7280] py-8 text-center">No sales recorded in this range.</p>
                   ) : (
                     <div className="flex items-end gap-2 h-44 pt-4">
                       {(() => {
-                        const rows = dashData.salesByDay || [];
-                        const maxRev = Math.max(...rows.map((d: any) => Number(d.revenue || 0)), 1);
-                        return rows.map((d: any) => (
-                          <div key={d.day} className="flex-1 flex flex-col items-center gap-1.5 min-w-[24px]">
+                        const rows = Array.isArray(dashData.salesByDay) ? dashData.salesByDay : [];
+                        const maxRev = Math.max(...rows.map((d: any) => Number(d?.revenue || 0)), 1);
+                        return rows.map((d: any, i: number) => (
+                          <div key={d?.day || i} className="flex-1 flex flex-col items-center gap-1.5 min-w-[24px]">
                             <div
                               className="w-full rounded-t bg-[#1F2937] hover:bg-[#374151] transition-colors"
-                              style={{ height: `${Math.max(10, Math.round((Number(d.revenue || 0) / maxRev) * 130))}px` }}
-                              title={`${d.day}: Rs. ${Number(d.revenue || 0).toLocaleString()}`}
+                              style={{ height: `${Math.max(10, Math.round((Number(d?.revenue || 0) / maxRev) * 130))}px` }}
+                              title={`${d?.day || ''}: Rs. ${Number(d?.revenue || 0).toLocaleString()}`}
                             />
-                            <span className="text-[10px] font-mono text-[#6B7280]">{String(d.day || '').slice(5)}</span>
+                            <span className="text-[10px] font-mono text-[#6B7280]">{String(d?.day || '').slice(5)}</span>
                           </div>
                         ));
                       })()}
@@ -1175,17 +1223,17 @@ export function AdminPage() {
 
                 <AdminCard className="lg:col-span-5 p-5 space-y-4">
                   <h3 className="text-sm font-semibold text-[#1F2937]">Sales by City</h3>
-                  {(dashData.citySales || []).length === 0 ? (
+                  {(!Array.isArray(dashData.citySales) || dashData.citySales.length === 0) ? (
                     <p className="text-xs text-[#6B7280] py-8 text-center">No city sales recorded yet.</p>
                   ) : (
                     <div className="space-y-2.5 text-xs">
-                      {(dashData.citySales || []).slice(0, 6).map((c: any) => (
-                        <div key={c.city} className="flex items-center justify-between border-b border-[#E8E8E8] pb-2">
+                      {(Array.isArray(dashData.citySales) ? dashData.citySales : []).slice(0, 6).map((c: any, i: number) => (
+                        <div key={c?.city || i} className="flex items-center justify-between border-b border-[#E8E8E8] pb-2">
                           <span className="font-medium text-[#1F2937]">
-                            {c.city} ({c.orders})
+                            {c?.city || 'Unknown'} ({c?.orders || 0})
                           </span>
                           <span className="font-mono font-semibold tabular-nums text-[#1F2937]">
-                            {formatMoney(c.revenue, 'PKR')}
+                            {formatMoney(c?.revenue || 0, 'PKR')}
                           </span>
                         </div>
                       ))}
@@ -1198,96 +1246,86 @@ export function AdminPage() {
 
           {/* 2. PRODUCTS */}
           {tab === 'products' && (
-            <Suspense fallback={<PanelSkeleton />}>
-              <AdminProductsManager
-                products={products}
-                categories={categories}
-                lowStockThreshold={Number(settings?.low_stock_threshold ?? 5)}
-                globalSearch={topbarSearch}
-                onRefresh={async () => {
-                  window.dispatchEvent(new Event('obkd:catalog-updated'));
-                  window.dispatchEvent(new Event('obkd:showcase-updated'));
-                  await loadTab();
-                  await refreshBootstrap();
-                }}
-                showToast={showToast}
-              />
-            </Suspense>
+            <AdminProductsManager
+              products={products}
+              categories={categories}
+              lowStockThreshold={Number(settings?.low_stock_threshold ?? 5)}
+              globalSearch={topbarSearch}
+              onRefresh={async () => {
+                window.dispatchEvent(new Event('obkd:catalog-updated'));
+                window.dispatchEvent(new Event('obkd:showcase-updated'));
+                await loadTab();
+                await refreshBootstrap();
+              }}
+              showToast={showToast}
+            />
           )}
 
           {/* 3. COLLECTION & SHOES SHOWCASE */}
           {tab === 'showcase' && (
-            <Suspense fallback={<PanelSkeleton />}>
-              <AdminShowcaseManager
-                items={showcaseItems}
-                products={products}
-                collections={collectionsList}
-                config={showcaseConfig}
-                onRefresh={async () => {
-                  window.dispatchEvent(new Event('obkd:showcase-updated'));
-                  await loadTab();
-                  await refreshBootstrap();
-                }}
-                showToast={showToast}
-              />
-            </Suspense>
+            <AdminShowcaseManager
+              items={showcaseItems}
+              products={products}
+              collections={collectionsList}
+              config={showcaseConfig}
+              onRefresh={async () => {
+                window.dispatchEvent(new Event('obkd:showcase-updated'));
+                await loadTab();
+                await refreshBootstrap();
+              }}
+              showToast={showToast}
+            />
           )}
 
           {/* 4. CATEGORIES */}
           {tab === 'categories' && (
-            <Suspense fallback={<PanelSkeleton />}>
-              <AdminCategoriesManager
-                categories={categories}
-                onRefresh={async () => {
-                  await loadTab();
-                  await refreshBootstrap();
-                }}
-                showToast={showToast}
-              />
-            </Suspense>
+            <AdminCategoriesManager
+              categories={categories}
+              onRefresh={async () => {
+                await loadTab();
+                await refreshBootstrap();
+              }}
+              showToast={showToast}
+            />
           )}
 
           {/* 5. ORDERS */}
           {tab === 'orders' && (
-            <Suspense fallback={<PanelSkeleton />}>
-              <AdminOrdersManager
-                orders={orders}
-                returnsList={returnsList}
-                settings={settings}
-                searchQuery={orderSearch}
-                onSearchChange={setOrderSearch}
-                statusFilter={orderStatusFilter}
-                onStatusFilterChange={setOrderStatusFilter}
-                onRefresh={loadTab}
-                onApprovePayment={(order) => setApprovingOrder(order)}
-                onRejectPayment={(order) => {
-                  setRejectReason('');
-                  setRejectingOrder(order);
-                }}
-                onViewProof={(url) => setProofPreviewUrl(url)}
-                selectedOrderFromDashboard={dashboardOrderToOpen}
-                onClearDashboardOrder={() => setDashboardOrderToOpen(null)}
-                showToast={showToast}
-              />
-            </Suspense>
+            <AdminOrdersManager
+              orders={orders}
+              returnsList={returnsList}
+              settings={settings}
+              searchQuery={orderSearch}
+              onSearchChange={setOrderSearch}
+              statusFilter={orderStatusFilter}
+              onStatusFilterChange={setOrderStatusFilter}
+              onRefresh={loadTab}
+              onApprovePayment={(order) => setApprovingOrder(order)}
+              onRejectPayment={(order) => {
+                setRejectReason('');
+                setRejectingOrder(order);
+              }}
+              onViewProof={(url) => setProofPreviewUrl(url)}
+              selectedOrderFromDashboard={dashboardOrderToOpen}
+              onClearDashboardOrder={() => setDashboardOrderToOpen(null)}
+              showToast={showToast}
+            />
           )}
 
           {/* 6. HERO BANNER & 14. THEME & SECTIONS */}
           {(tab === 'hero' || tab === 'theme') && !contentData && <PanelSkeleton />}
           {(tab === 'hero' || tab === 'theme') && contentData && (
-            <Suspense fallback={<PanelSkeleton />}>
-              <ThemeCustomizer
-                contentData={contentData}
-                setContentData={setContentData}
-                settings={settings}
-                uploadGalleryPhoto={uploadGalleryPhoto}
-                uploadDataUrl={uploadDataUrl}
-                refreshBootstrap={refreshBootstrap}
-                loadTab={loadTab}
-                showToast={showToast}
-                initialPanel={tab === 'hero' ? 'banner' : 'sections'}
-              />
-            </Suspense>
+            <ThemeCustomizer
+              contentData={contentData}
+              setContentData={setContentData}
+              settings={settings}
+              uploadGalleryPhoto={uploadGalleryPhoto}
+              uploadDataUrl={uploadDataUrl}
+              refreshBootstrap={refreshBootstrap}
+              loadTab={loadTab}
+              showToast={showToast}
+              initialPanel={tab === 'hero' ? 'banner' : 'sections'}
+            />
           )}
 
           {/* 7. SETTINGS */}
@@ -2593,16 +2631,15 @@ export function AdminPage() {
           {/* 15. AI WEBSITE EDITOR */}
           {tab === 'ai-editor' && (staff.role === 'owner' || staff.role === 'manager') && (
             <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-[#E8E8E8] bg-white text-[#1F2937] overflow-hidden p-2 sm:p-4">
-              <Suspense fallback={<PanelSkeleton />}>
-                <AiWebsiteEditor
-                  staffRole={staff.role}
-                  onOpenSettings={() => setTab('settings')}
-                  onStoreMutated={refreshBootstrap}
-                  showToast={showToast}
-                />
-              </Suspense>
+              <AiWebsiteEditor
+                staffRole={staff.role}
+                onOpenSettings={() => setTab('settings')}
+                onStoreMutated={refreshBootstrap}
+                showToast={showToast}
+              />
             </div>
           )}
+          </AdminTabErrorBoundary>
         </div>
         </div>
       </main>
