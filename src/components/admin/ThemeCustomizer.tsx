@@ -452,8 +452,10 @@ export function ThemeCustomizer({
             </div>
 
             {previewSlide && (() => {
-              const rawText = String(previewSlide.textColor || '').toLowerCase();
-              const normalizedText = ['#ffffff', '#f2efe9', '#faf9f6', '#fff'].includes(rawText)
+              const rawText = String(previewSlide.textColor || '').trim().toLowerCase();
+              const isWhiteOrEmpty =
+                !rawText || ['#ffffff', '#f2efe9', '#faf9f6', '#fff', '#f7f7f8'].includes(rawText);
+              const normalizedText = isWhiteOrEmpty
                 ? '#1F2937'
                 : previewSlide.textColor || '#1F2937';
               return (
@@ -487,18 +489,9 @@ export function ThemeCustomizer({
                     />
                   )}
                   <div
-                    className={`relative z-10 w-full px-6 flex flex-col gap-2 ${
-                      previewSlide.textAlign === 'center'
-                        ? 'items-center text-center'
-                        : previewSlide.textAlign === 'right'
-                        ? 'items-end text-right'
-                        : 'items-start text-left'
-                    }`}
+                    className="relative z-10 w-full px-6 flex flex-col items-start text-left gap-2.5"
                     style={{ color: normalizedText }}
                   >
-                    {previewSlide.eyebrow && (
-                      <span className="text-[9px] uppercase tracking-[0.2em] opacity-80">{previewSlide.eyebrow}</span>
-                    )}
                     <p
                       className={`font-semibold leading-tight max-w-md ${
                         previewSlide.fontSize === 'sm'
@@ -512,11 +505,8 @@ export function ThemeCustomizer({
                     >
                       {previewSlide.heading}
                     </p>
-                    {previewSlide.subheading && (
-                      <p className="text-[11px] opacity-85 max-w-sm line-clamp-2">{previewSlide.subheading}</p>
-                    )}
                     {previewSlide.buttonText && (
-                      <span className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#1F2937] px-3.5 py-1.5 text-[10px] uppercase tracking-[0.12em] font-medium text-white">
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#1F2937] px-3.5 py-1.5 text-[10px] uppercase tracking-[0.12em] font-semibold text-white">
                         {previewSlide.buttonText} <ArrowRight className="h-3 w-3" />
                       </span>
                     )}
@@ -930,29 +920,12 @@ export function ThemeCustomizer({
 
             {/* Copy & Placement */}
             <AdminCard className="lg:col-span-6 p-5 space-y-4">
-              <h3 className="text-sm font-semibold text-[#1F2937]">Slide {activeSlideIdx + 1} Text & Placement</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <AdminInput
-                  label="Eyebrow Label"
-                  value={currentSlide.eyebrow}
-                  onChange={(e) => updateSlide({ eyebrow: e.target.value })}
-                  placeholder="Autumn / Summer Atelier Edit"
-                />
-                <AdminInput
-                  label="Heading"
-                  value={currentSlide.heading}
-                  onChange={(e) => updateSlide({ heading: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#374151] mb-1.5">Sub-heading</label>
-                <textarea
-                  rows={2}
-                  value={currentSlide.subheading}
-                  onChange={(e) => updateSlide({ subheading: e.target.value })}
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3.5 py-2 text-xs text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
-                />
-              </div>
+              <h3 className="text-sm font-semibold text-[#1F2937]">Slide {activeSlideIdx + 1} Text & Button</h3>
+              <AdminInput
+                label="Heading"
+                value={currentSlide.heading}
+                onChange={(e) => updateSlide({ heading: e.target.value })}
+              />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <AdminInput
                   label="Button Text"
@@ -967,34 +940,8 @@ export function ThemeCustomizer({
                   placeholder="/collections/all"
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <AdminInput
-                  label="Secondary Button Text"
-                  value={currentSlide.secondaryText || ''}
-                  onChange={(e) => updateSlide({ secondaryText: e.target.value })}
-                  placeholder="New Arrivals"
-                />
-                <AdminInput
-                  label="Secondary Button Link"
-                  value={currentSlide.secondaryLink || ''}
-                  onChange={(e) => updateSlide({ secondaryLink: e.target.value })}
-                  placeholder="/collections/new-arrivals"
-                />
-              </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-                <div>
-                  <label className="block text-[11px] font-medium text-[#374151] mb-1">Horizontal Align</label>
-                  <select
-                    value={currentSlide.textAlign}
-                    onChange={(e) => updateSlide({ textAlign: e.target.value as any })}
-                    className="w-full rounded-lg border border-[#E8E8E8] bg-white px-2.5 py-2 text-xs text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
-                  >
-                    <option value="left">Left</option>
-                    <option value="center">Center</option>
-                    <option value="right">Right</option>
-                  </select>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <div>
                   <label className="block text-[11px] font-medium text-[#374151] mb-1">Vertical Align</label>
                   <select
@@ -1024,7 +971,14 @@ export function ThemeCustomizer({
                   <label className="block text-[11px] font-medium text-[#374151] mb-1">Text Color</label>
                   <input
                     type="color"
-                    value={currentSlide.textColor}
+                    value={
+                      !currentSlide.textColor ||
+                      ['#fff', '#ffffff', '#f2efe9', '#faf9f6', '#f7f7f8'].includes(
+                        String(currentSlide.textColor).trim().toLowerCase()
+                      )
+                        ? '#1F2937'
+                        : currentSlide.textColor
+                    }
                     onChange={(e) => updateSlide({ textColor: e.target.value })}
                     className="h-[34px] w-full rounded-lg border border-[#E8E8E8] bg-white cursor-pointer"
                   />

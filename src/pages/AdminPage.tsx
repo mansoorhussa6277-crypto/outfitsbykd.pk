@@ -2726,11 +2726,11 @@ export function AdminPage() {
                 </label>
               </div>
               {editingCollection.image && (
-                <div className="h-28 w-full overflow-hidden rounded-lg border border-[#E8E8E8] bg-[#F7F7F8]">
+                <div className="mx-auto aspect-[3/4] h-48 overflow-hidden rounded-lg border border-[#E8E8E8] bg-[#EFEFF2] p-2 flex items-center justify-center">
                   <img
                     src={editingCollection.image}
                     alt={editingCollection.title || 'Collection'}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain mix-blend-multiply"
                   />
                 </div>
               )}

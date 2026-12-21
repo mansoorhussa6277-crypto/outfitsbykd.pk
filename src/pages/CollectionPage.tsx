@@ -3,7 +3,18 @@ import { Filter, SlidersHorizontal } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
 import { formatMoney } from '../utils/format';
-import { Button, Drawer, ProductCard, ProductCardSkeleton, ProductImage, Skeleton } from '../components/ui/DesignSystem';
+import {
+  Button,
+  Drawer,
+  ProductCard,
+  ProductCardSkeleton,
+  ProductImage,
+  Skeleton,
+  isBagKeyword,
+  isFootwearImageUrl,
+  isFootwearKeyword,
+  resolveCleanProductImageUrl,
+} from '../components/ui/DesignSystem';
 import type { Collection, CurrencyCode, Product } from '../types/store';
 
 interface CollectionFacets {
@@ -587,16 +598,33 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
                 <h1 className="text-3xl sm:text-4xl font-semibold text-[#1F2937]">{collection.title}</h1>
                 <p className="text-sm text-[#6B7280] max-w-2xl leading-relaxed">{collection.description}</p>
               </div>
-              {collection.image && (
-                <div className="md:col-span-4 aspect-[4/3] md:aspect-auto bg-[#EFEFF2]">
-                  <ProductImage
-                    src={collection.image}
-                    alt={collection.title}
-                    fit={collection.slug === 'footwear' ? 'contain' : 'cover'}
-                    className="h-full w-full"
-                  />
-                </div>
-              )}
+              {collection.image && (() => {
+                const cleanBannerImg = resolveCleanProductImageUrl(collection.image);
+                const isFootwearCol =
+                  isFootwearKeyword(collection.slug) ||
+                  isFootwearKeyword(collection.title) ||
+                  isFootwearImageUrl(cleanBannerImg);
+                const isBagCol =
+                  isBagKeyword(collection.slug) ||
+                  isBagKeyword(collection.title) ||
+                  isBagKeyword(cleanBannerImg);
+                const isContainedCol = isFootwearCol || isBagCol;
+                return (
+                  <div className="md:col-span-4 flex items-center justify-center p-4 sm:p-5 bg-[#EFEFF2]">
+                    <div className="relative aspect-[3/4] w-full max-w-[220px] sm:max-w-[240px] shrink-0 overflow-hidden rounded-xl bg-[#EFEFF2]">
+                      <ProductImage
+                        src={collection.image}
+                        alt={collection.title}
+                        fit={isContainedCol ? 'contain' : 'cover'}
+                        isFootwear={isFootwearCol}
+                        autoContainWide
+                        objectPosition={isContainedCol ? '50% 50%' : '50% 0%'}
+                        className="h-full w-full"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )
         )}

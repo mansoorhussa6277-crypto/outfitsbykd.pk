@@ -7,6 +7,7 @@ import type { Product, ProductVariant, ShowcaseConfig } from '../../types/store'
 import { DetailDrawerShell } from './DetailDrawerShell';
 import { ZoomableFrontImage } from './ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from './ShopifyCheckoutModal';
+import { isKnownTransparentCutoutUrl } from '../ui/DesignSystem';
 import type { ShoeItem } from './shoesData';
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
@@ -694,10 +695,12 @@ export function ShoeShowcase3D({
                       onError={() =>
                         setFailedImages((prev) => ({ ...prev, [shoe.id]: true }))
                       }
-                      style={{
-                        filter: SHOE_DROP_SHADOW,
-                      }}
-                      className="h-full w-full object-contain select-none pointer-events-none"
+                      style={
+                        isKnownTransparentCutoutUrl(shoe.image)
+                          ? { filter: SHOE_DROP_SHADOW }
+                          : undefined
+                      }
+                      className="h-full w-full object-contain mix-blend-multiply select-none pointer-events-none"
                     />
                   )}
                 </div>
@@ -756,11 +759,14 @@ export function ShoeShowcase3D({
       >
         {activeShoe && (
           <>
-            {/* Front-only zoomable studio view */}
+            {/* Front-only zoomable studio view blended seamlessly without white box */}
             <ZoomableFrontImage
               src={failedImages[activeShoe.id] ? '' : activeShoe.image}
               alt={activeShoe.name}
-              shadowFilter={SHOE_DROP_SHADOW}
+              shadowFilter={isKnownTransparentCutoutUrl(activeShoe.image) ? SHOE_DROP_SHADOW : 'none'}
+              surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+              paddingClassName="p-6 sm:p-8"
+              imgClassName="mix-blend-multiply"
               containerClassName="h-[240px] sm:h-[270px] max-w-[300px]"
             />
 

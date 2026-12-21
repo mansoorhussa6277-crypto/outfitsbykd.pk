@@ -12,7 +12,10 @@ import {
   ProductImage,
   RatingStars,
   Skeleton,
+  isBagKeyword,
   isFootwearImageUrl,
+  isFootwearKeyword,
+  isKnownTransparentCutoutUrl,
   isWhiteStudioGarmentImageUrl,
   resolveCleanProductImageUrl,
 } from '../components/ui/DesignSystem';
@@ -312,35 +315,43 @@ export function ProductPage({ slug }: { slug: string }) {
         {/* Left: Zoomable Studio Viewer (PC hover-follow zoom, Mobile tap zoom + drag pan) */}
         <div className="lg:col-span-7 lg:sticky lg:top-24 space-y-4">
           <div className="relative">
-            <ZoomableFrontImage
-              src={resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)}
-              alt={product.images[activeImageIdx]?.alt_text || product.title}
-              shadowFilter={
-                isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                  ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
-                  : 'none'
-              }
-              surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
-              paddingClassName={
-                product.product_type?.toLowerCase() === 'footwear' ||
-                isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                  ? 'p-10 sm:p-14'
-                  : 'px-4 py-4'
-              }
-              imgClassName={
-                product.product_type?.toLowerCase() === 'footwear' ||
-                isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)) ||
-                isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                  ? 'mix-blend-multiply'
-                  : ''
-              }
-              containerClassName={
-                product.product_type?.toLowerCase() === 'footwear' ||
-                isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                  ? 'aspect-[4/3] max-h-[420px] w-full max-w-[540px]'
-                  : 'aspect-[3/4] max-h-[78vh] w-full max-w-[540px]'
-              }
-            />
+            {(() => {
+              const activeImgSrc = resolveCleanProductImageUrl(product.images[activeImageIdx]?.url);
+              const isShoeProd =
+                isFootwearKeyword(product.product_type) ||
+                isFootwearKeyword(product.title) ||
+                isFootwearImageUrl(activeImgSrc);
+              const isBagProd =
+                isBagKeyword(product.product_type) || isBagKeyword(product.title);
+              const isCutout = isKnownTransparentCutoutUrl(activeImgSrc);
+              return (
+                <ZoomableFrontImage
+                  src={activeImgSrc}
+                  alt={product.images[activeImageIdx]?.alt_text || product.title}
+                  shadowFilter={
+                    isCutout
+                      ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+                      : 'none'
+                  }
+                  surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+                  paddingClassName={isShoeProd || isBagProd ? 'p-8 sm:p-12' : 'px-4 py-4'}
+                  imgClassName={
+                    isShoeProd ||
+                    isBagProd ||
+                    product.image_fit === 'contain' ||
+                    isWhiteStudioGarmentImageUrl(activeImgSrc) ||
+                    isCutout
+                      ? 'mix-blend-multiply'
+                      : ''
+                  }
+                  containerClassName={
+                    isShoeProd
+                      ? 'aspect-[4/3] max-h-[420px] w-full max-w-[540px]'
+                      : 'aspect-[3/4] max-h-[78vh] w-full max-w-[540px]'
+                  }
+                />
+              );
+            })()}
 
             {product.images.length > 1 && (
               <>
@@ -957,30 +968,39 @@ export function ProductPage({ slug }: { slug: string }) {
               : 'aspect-[3/4] max-h-[76vh]'
           }`}
         >
-          <ZoomableFrontImage
-            src={resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)}
-            alt={product.images[activeImageIdx]?.alt_text || product.title}
-            shadowFilter={
-              isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
-                : 'none'
-            }
-            surfaceClassName="border-0 bg-[#EFEFF2]"
-            paddingClassName={
-              product.product_type?.toLowerCase() === 'footwear' ||
-              isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                ? 'p-10 sm:p-14'
-                : 'px-4 py-4'
-            }
-            imgClassName={
-              product.product_type?.toLowerCase() === 'footwear' ||
-              isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)) ||
-              isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                ? 'mix-blend-multiply'
-                : ''
-            }
-            containerClassName="h-full w-full max-w-none"
-          />
+          {(() => {
+            const activeImgSrc = resolveCleanProductImageUrl(product.images[activeImageIdx]?.url);
+            const isShoeProd =
+              isFootwearKeyword(product.product_type) ||
+              isFootwearKeyword(product.title) ||
+              isFootwearImageUrl(activeImgSrc);
+            const isBagProd =
+              isBagKeyword(product.product_type) || isBagKeyword(product.title);
+            const isCutout = isKnownTransparentCutoutUrl(activeImgSrc);
+            return (
+              <ZoomableFrontImage
+                src={activeImgSrc}
+                alt={product.images[activeImageIdx]?.alt_text || product.title}
+                shadowFilter={
+                  isCutout
+                    ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+                    : 'none'
+                }
+                surfaceClassName="border-0 bg-[#EFEFF2]"
+                paddingClassName={isShoeProd || isBagProd ? 'p-8 sm:p-12' : 'px-4 py-4'}
+                imgClassName={
+                  isShoeProd ||
+                  isBagProd ||
+                  product.image_fit === 'contain' ||
+                  isWhiteStudioGarmentImageUrl(activeImgSrc) ||
+                  isCutout
+                    ? 'mix-blend-multiply'
+                    : ''
+                }
+                containerClassName="h-full w-full max-w-none"
+              />
+            );
+          })()}
           {product.images.length > 1 && (
             <>
               <button

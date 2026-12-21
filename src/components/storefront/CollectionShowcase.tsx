@@ -8,6 +8,7 @@ import { ZoomableFrontImage } from '../showcase/ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from '../showcase/ShopifyCheckoutModal';
 import { SEED_SHOWCASE_DRESSES } from '../../data/seedCatalog';
 import { AutoFitGarmentFace } from './AutoFitGarmentHanger';
+import { isBagKeyword, isFootwearKeyword, isKnownTransparentCutoutUrl } from '../ui/DesignSystem';
 import type { Product, ProductVariant, ShowcaseConfig, ShowcaseDress } from '../../types/store';
 
 interface CollectionShowcaseProps {
@@ -2125,11 +2126,21 @@ export function CollectionShowcase({
       >
         {activeDress && (
           <>
-            {/* Front-only zoomable studio view */}
+            {/* Front-only zoomable studio view blended seamlessly without white box */}
             <ZoomableFrontImage
               src={activeDress.frontImage}
               alt={activeDress.name}
-              shadowFilter={DETAILS_VIEWER_SHADOW}
+              shadowFilter={isKnownTransparentCutoutUrl(activeDress.frontImage) ? DETAILS_VIEWER_SHADOW : 'none'}
+              surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+              paddingClassName={
+                activeDress.id.startsWith('kd-shoe-') ||
+                isFootwearKeyword(activeDress.name) ||
+                isFootwearKeyword(activeDress.fabric) ||
+                isBagKeyword(activeDress.name)
+                  ? 'p-6 sm:p-8'
+                  : 'px-4 py-4'
+              }
+              imgClassName="mix-blend-multiply"
               containerClassName="h-[260px] sm:h-[300px] max-w-[300px]"
             />
 

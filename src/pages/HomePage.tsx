@@ -5,7 +5,7 @@ import { apiFetch } from '../utils/api';
 import { normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
 import { getReturnDays } from '../utils/returnPolicy';
 import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
-import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isFootwearImageUrl, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
+import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isBagKeyword, isFootwearImageUrl, isFootwearKeyword, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
 import { CollectionShowcase } from '../components/storefront/CollectionShowcase';
 import { ShoeShowcase3D } from '../components/showcase/ShoeShowcase3D';
 import type { BlogPost, HeroSlide, HomepageSection, Product, Review } from '../types/store';
@@ -86,35 +86,20 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
   const verticalClass =
     current.verticalAlign === 'top'
       ? 'items-start pt-14 sm:pt-20 pb-10'
+      : current.verticalAlign === 'middle'
+      ? 'items-center py-12'
       : 'items-end pt-12 pb-8 md:pb-[52px]';
-
-  const alignWrapperClass =
-    current.textAlign === 'center'
-      ? 'items-center text-center mx-auto'
-      : current.textAlign === 'right'
-      ? 'items-center text-center lg:items-end lg:text-right mx-auto lg:ml-auto lg:mr-0'
-      : 'items-center text-center lg:items-start lg:text-left mx-auto lg:mx-0';
-
-  const buttonRowAlign =
-    current.textAlign === 'center'
-      ? 'justify-center'
-      : current.textAlign === 'right'
-      ? 'justify-center lg:justify-end'
-      : 'justify-center lg:justify-start';
 
   const { displayDesktop, displayMobile } = resolveHeroBannerSources(current);
   const rawText = (current.textColor || '').trim().toLowerCase();
-  const isLightText =
+  const isWhiteOrEmpty =
     !rawText ||
     rawText === '#fff' ||
     rawText === '#ffffff' ||
     rawText === '#f2efe9' ||
     rawText === '#faf9f6' ||
     rawText === '#f7f7f8';
-  const effectiveTextColor = isLightText ? '#FFFFFF' : current.textColor;
-  const heroTextShadow = isLightText
-    ? '0 2px 12px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.45)'
-    : '0 1px 8px rgba(255, 255, 255, 0.65)';
+  const effectiveTextColor = isWhiteOrEmpty ? '#1F2937' : current.textColor;
 
   return (
     <section
@@ -184,41 +169,25 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
         />
       )}
 
-      {/* Slide Content: crisp typography written directly on the clear banner image (no white fog) */}
+      {/* Slide Content: ONLY left-aligned main heading & Shop Now button (zero overlay, zero white halo) */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
         <div
           key={current.id}
-          className={`${hasInteractedRef.current ? 'hero-slide-enter ' : ''}flex flex-col gap-3 sm:gap-3.5 max-w-2xl ${alignWrapperClass}`}
+          className={`${hasInteractedRef.current ? 'hero-slide-enter ' : ''}flex flex-col items-start text-left gap-4 sm:gap-5 max-w-2xl mr-auto ml-0`}
           style={{ color: effectiveTextColor }}
         >
-          {current.eyebrow && (
-            <p
-              className="text-[11px] font-semibold uppercase tracking-[0.22em]"
-              style={{ color: effectiveTextColor, textShadow: heroTextShadow }}
-            >
-              {current.eyebrow}
-            </p>
-          )}
           <h1
             className={`${HEADING_SIZE_CLASS[current.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
-            style={{ color: effectiveTextColor, textShadow: heroTextShadow }}
+            style={{ color: effectiveTextColor }}
           >
             {current.heading}
           </h1>
-          {current.subheading && (
-            <p
-              className="text-[clamp(0.95rem,1.4vw,1.1rem)] font-medium max-w-xl leading-relaxed"
-              style={{ color: effectiveTextColor, textShadow: heroTextShadow, opacity: 0.96 }}
-            >
-              {current.subheading}
-            </p>
-          )}
           {current.buttonText && (
-            <div className={`flex flex-wrap items-center pt-2 ${buttonRowAlign}`}>
+            <div className="flex flex-wrap items-center justify-start pt-1">
               <button
                 type="button"
                 onClick={() => navigate(current.buttonLink || '/collections/all')}
-                className="inline-flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#1F2937] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] shadow-md transition-colors duration-200 cursor-pointer"
+                className="inline-flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#1F2937] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] shadow-sm transition-colors duration-200 cursor-pointer"
               >
                 <span>{current.buttonText}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -557,10 +526,16 @@ export function HomePage() {
                         .filter((c) => c.slug !== 'all' && c.slug !== 'new-arrivals')
                         .slice(0, 4)
                         .map((col) => {
+                          const cleanColImg = resolveCleanProductImageUrl(col.image);
                           const isFootwearCol =
-                            col.slug === 'footwear' ||
-                            col.title?.toLowerCase().includes('footwear') ||
-                            isFootwearImageUrl(resolveCleanProductImageUrl(col.image));
+                            isFootwearKeyword(col.slug) ||
+                            isFootwearKeyword(col.title) ||
+                            isFootwearImageUrl(cleanColImg);
+                          const isBagCol =
+                            isBagKeyword(col.slug) ||
+                            isBagKeyword(col.title) ||
+                            isBagKeyword(cleanColImg);
+                          const isContainedCol = isFootwearCol || isBagCol;
                           return (
                             <button
                               key={col.id}
@@ -572,12 +547,14 @@ export function HomePage() {
                                 <ProductImage
                                   src={col.image}
                                   alt={col.title}
-                                  fit={isFootwearCol ? 'contain' : 'cover'}
-                                  objectPosition={isFootwearCol ? '50% 50%' : '50% 0%'}
+                                  fit={isContainedCol ? 'contain' : 'cover'}
+                                  isFootwear={isFootwearCol}
+                                  autoContainWide
+                                  objectPosition={isContainedCol ? '50% 50%' : '50% 0%'}
                                   eager
                                   className="h-full w-full"
                                   imgClassName={
-                                    isFootwearCol
+                                    isContainedCol
                                       ? 'transition-transform duration-700 ease-out group-hover:scale-[1.04]'
                                       : 'collection-desktop-tablet-img transition-transform duration-700 ease-out group-hover:scale-105'
                                   }

@@ -3,7 +3,17 @@ import { MessageCircle, Minus, Plus, Search, ShoppingBag, Tag, Trash2, X } from 
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
 import { formatMoney } from '../../utils/format';
-import { Button, Drawer, ProductImage, isFootwearImageUrl, isWhiteStudioGarmentImageUrl, resolveCleanProductImageUrl } from '../ui/DesignSystem';
+import {
+  Button,
+  Drawer,
+  ProductImage,
+  isBagKeyword,
+  isFootwearImageUrl,
+  isFootwearKeyword,
+  isKnownTransparentCutoutUrl,
+  isWhiteStudioGarmentImageUrl,
+  resolveCleanProductImageUrl,
+} from '../ui/DesignSystem';
 import { DetailDrawerShell } from '../showcase/DetailDrawerShell';
 import { ZoomableFrontImage } from '../showcase/ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from '../showcase/ShopifyCheckoutModal';
@@ -487,7 +497,12 @@ export function QuickViewModal() {
     (Array.isArray(quickViewProduct?.images) ? quickViewProduct.images : []).find((img) => Boolean(img?.url && String(img.url).trim()))?.url || '';
   const cleanImageUrl = resolveCleanProductImageUrl(firstValidImageUrl);
   const isFootwearItem =
-    (quickViewProduct?.product_type || '').toLowerCase() === 'footwear' || isFootwearImageUrl(cleanImageUrl);
+    isFootwearKeyword(quickViewProduct?.product_type) ||
+    isFootwearKeyword(quickViewProduct?.title) ||
+    isFootwearImageUrl(cleanImageUrl);
+  const isBagItem =
+    isBagKeyword(quickViewProduct?.product_type) ||
+    isBagKeyword(quickViewProduct?.title);
   const price = Number(activeVariant?.price ?? 0);
   const compareAt = activeVariant?.compare_at_price != null ? Number(activeVariant.compare_at_price) : null;
   const hasSale = Boolean(compareAt && compareAt > price);
@@ -561,14 +576,22 @@ export function QuickViewModal() {
       >
         {quickViewProduct && (
           <>
-            {/* Front-only zoomable studio view with soft dull focus surface */}
+            {/* Front-only zoomable studio view blended seamlessly without white box */}
             <ZoomableFrontImage
               src={cleanImageUrl}
               alt={quickViewProduct.title}
-              shadowFilter={isFootwearImageUrl(cleanImageUrl) ? QUICKVIEW_ITEM_SHADOW : 'none'}
+              shadowFilter={isKnownTransparentCutoutUrl(cleanImageUrl) ? QUICKVIEW_ITEM_SHADOW : 'none'}
               surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
-              paddingClassName={isFootwearItem ? 'p-10 sm:p-12' : 'px-4 py-4'}
-              imgClassName={isFootwearItem || isWhiteStudioGarmentImageUrl(cleanImageUrl) ? 'mix-blend-multiply' : ''}
+              paddingClassName={isFootwearItem || isBagItem ? 'p-6 sm:p-8' : 'px-4 py-4'}
+              imgClassName={
+                isFootwearItem ||
+                isBagItem ||
+                quickViewProduct.image_fit === 'contain' ||
+                isWhiteStudioGarmentImageUrl(cleanImageUrl) ||
+                isKnownTransparentCutoutUrl(cleanImageUrl)
+                  ? 'mix-blend-multiply'
+                  : ''
+              }
               containerClassName="h-[260px] sm:h-[300px] max-w-[320px]"
             />
 

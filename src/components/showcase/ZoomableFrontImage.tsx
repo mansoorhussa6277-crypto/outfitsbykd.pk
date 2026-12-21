@@ -29,9 +29,9 @@ function clamp(val: number, min: number, max: number): number {
 export function ZoomableFrontImage({
   src,
   alt,
-  shadowFilter = DEFAULT_SHADOW,
+  shadowFilter = 'none',
   containerClassName = 'h-[260px] sm:h-[300px] max-w-[300px]',
-  surfaceClassName = 'border-[#ECEEF1] bg-[#FAFAFB]',
+  surfaceClassName = 'border-[#E2E4E8] bg-[#EFEFF2]',
   paddingClassName = 'px-4 py-4',
   imgClassName = '',
   zoomScale = 2.4,
@@ -204,22 +204,24 @@ export function ZoomableFrontImage({
 
   const isActiveZoom = touchZoomed || hoverZoom;
 
+  const activeFilter = shadowFilter && shadowFilter !== 'none' ? shadowFilter : undefined;
+
   const imgStyle: React.CSSProperties = touchZoomed
     ? {
-        filter: shadowFilter,
+        ...(activeFilter ? { filter: activeFilter } : {}),
         transformOrigin: '50% 50%',
         transform: `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) scale(${zoomScale})`,
         transition: isDragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
       }
     : hoverZoom
     ? {
-        filter: shadowFilter,
+        ...(activeFilter ? { filter: activeFilter } : {}),
         transformOrigin: `${hoverOrigin.x.toFixed(2)}% ${hoverOrigin.y.toFixed(2)}%`,
         transform: `scale(${zoomScale})`,
         transition: 'transform 180ms ease-out',
       }
     : {
-        filter: shadowFilter,
+        ...(activeFilter ? { filter: activeFilter } : {}),
         transformOrigin: '50% 50%',
         transform: 'translate3d(0px, 0px, 0) scale(1)',
         transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',

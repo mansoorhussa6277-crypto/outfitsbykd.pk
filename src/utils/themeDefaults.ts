@@ -46,15 +46,14 @@ export function createDefaultHeroSlide(overrides: Partial<HeroSlide> = {}): Hero
     focalX: 50,
     focalY: 35,
     overlayColor: '#FFFFFF',
-    overlayOpacity: 35,
-    eyebrow: 'Autumn / Summer Atelier Edit',
+    overlayOpacity: 0,
+    eyebrow: '',
     heading: 'Crafted for Warm Days & Quiet Evenings',
-    subheading:
-      'Long-staple Egyptian cotton, washed European flax, and hand-burnished Peshawari leather — tailored with delivery all over Pakistan.',
+    subheading: '',
     buttonText: 'Shop Now',
     buttonLink: '/collections/all',
-    secondaryText: 'New Arrivals',
-    secondaryLink: '/collections/new-arrivals',
+    secondaryText: '',
+    secondaryLink: '',
     textAlign: 'left',
     verticalAlign: 'bottom',
     textColor: '#1F2937',
@@ -104,6 +103,12 @@ export function normalizeHeroConfig(section?: Partial<HomepageSection> | null): 
         resolvedMobile = String(content.heroBannerMobile || '');
       }
 
+      const rawSlideColor = String(s.textColor || '').trim().toLowerCase();
+      const normalizedSlideColor =
+        !rawSlideColor || ['#fff', '#ffffff', '#f2efe9', '#faf9f6', '#f7f7f8'].includes(rawSlideColor)
+          ? '#1F2937'
+          : s.textColor;
+
       return createDefaultHeroSlide({
         id: String(s.id || `slide-${i + 1}`),
         visible: s.visible !== false,
@@ -113,17 +118,17 @@ export function normalizeHeroConfig(section?: Partial<HomepageSection> | null): 
         focalX: clampNum(s.focalX, 0, 100, 50),
         focalY: clampNum(s.focalY, 0, 100, 35),
         overlayColor: s.overlayColor || '#FFFFFF',
-        overlayOpacity: clampNum(s.overlayOpacity, 0, 90, 35),
-        eyebrow: s.eyebrow ?? '',
+        overlayOpacity: 0,
+        eyebrow: '',
         heading: s.heading ?? section?.title ?? 'Crafted for Warm Days & Quiet Evenings',
-        subheading: s.subheading ?? section?.subtitle ?? '',
+        subheading: '',
         buttonText: s.buttonText ?? content.ctaText ?? 'Shop Now',
         buttonLink: s.buttonLink ?? content.ctaUrl ?? '/collections/all',
-        secondaryText: s.secondaryText ?? '',
-        secondaryLink: s.secondaryLink ?? '/collections/new-arrivals',
-        textAlign: s.textAlign === 'center' || s.textAlign === 'right' ? s.textAlign : 'left',
+        secondaryText: '',
+        secondaryLink: '',
+        textAlign: 'left',
         verticalAlign: s.verticalAlign === 'top' || s.verticalAlign === 'middle' ? s.verticalAlign : 'bottom',
-        textColor: s.textColor || '#1F2937',
+        textColor: normalizedSlideColor,
         fontSize: ['sm', 'md', 'lg', 'xl'].includes(s.fontSize) ? s.fontSize : 'lg',
       });
     });
@@ -145,13 +150,13 @@ export function normalizeHeroConfig(section?: Partial<HomepageSection> | null): 
         id: 'slide-1',
         heroBannerDesktop: topDesktop,
         heroBannerMobile: topMobile,
-        eyebrow: content.eyebrow || 'Autumn / Summer Atelier Edit',
+        eyebrow: '',
         heading: section?.title || 'Crafted for Warm Days & Quiet Evenings',
-        subheading: section?.subtitle || '',
+        subheading: '',
         buttonText: content.ctaText || 'Shop Now',
         buttonLink: content.ctaUrl || '/collections/all',
-        secondaryText: content.secondaryText || '',
-        secondaryLink: content.secondaryUrl || '/collections/new-arrivals',
+        secondaryText: '',
+        secondaryLink: '',
       }),
     ],
     slider,

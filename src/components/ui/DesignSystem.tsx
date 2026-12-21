@@ -23,6 +23,23 @@ export function isFootwearImageUrl(src?: string | null): boolean {
   return /\/shoe_[a-z_]+/i.test(String(src || ''));
 }
 
+export function isKnownTransparentCutoutUrl(src?: string | null): boolean {
+  const s = String(src || '');
+  return /\/(?:shoe_[a-z_]+_cutout|cutout_[a-z_]+)/i.test(s) || /_cutout\.(?:webp|png)(?:\?|$)/i.test(s);
+}
+
+export function isFootwearKeyword(text?: string | null): boolean {
+  return /(?:footwear|shoe|shoes|sneaker|trainer|runner|loafer|boot|sandal|chappal|peshawari|khussa|heel|flat|mule|slipper|moccasin)/i.test(
+    String(text || '')
+  );
+}
+
+export function isBagKeyword(text?: string | null): boolean {
+  return /(?:^|\b)(?:bag|bags|handbag|handbags|tote|totes|purse|purses|clutch|clutches|crossbody|satchel|backpack|wallet|pouch)(?:\b|$)/i.test(
+    String(text || '')
+  );
+}
+
 export function isWhiteStudioGarmentImageUrl(src?: string | null): boolean {
   return /\/(?:garment_|showcase_)[a-z0-9_]+/i.test(String(src || ''));
 }
@@ -285,6 +302,7 @@ export function ProductImage({
   height,
   sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw',
   isFootwear = false,
+  autoContainWide = false,
 }: {
   src?: string | null;
   alt: string;
@@ -297,16 +315,20 @@ export function ProductImage({
   height?: number;
   sizes?: string;
   isFootwear?: boolean;
+  autoContainWide?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [wideSrcMap, setWideSrcMap] = useState<Record<string, boolean>>({});
   const failed = Boolean(src && failedSrc === src);
 
   const cleanedSrc = resolveCleanProductImageUrl(src);
   const resolvedSrc = optimizeImageUrl(cleanedSrc, width || 800);
   const isShoeAsset = isFootwearImageUrl(cleanedSrc);
+  const isCutoutAsset = isKnownTransparentCutoutUrl(cleanedSrc);
   const isShoe = isShoeAsset || isFootwear;
-  const blendWhiteBg = isWhiteStudioGarmentImageUrl(cleanedSrc) || isShoe || fit === 'contain';
-  const effectiveFit = isShoe ? 'contain' : fit;
+  const shouldAutoContain = Boolean(autoContainWide && wideSrcMap[cleanedSrc]);
+  const effectiveFit = isShoe || shouldAutoContain ? 'contain' : fit;
+  const blendWhiteBg = isWhiteStudioGarmentImageUrl(cleanedSrc) || isShoe || effectiveFit === 'contain';
 
   if (resolvedSrc && resolvedSrc.startsWith('svg:')) {
     const kind = resolvedSrc.replace('svg:', '').toLowerCase();
@@ -343,7 +365,7 @@ export function ProductImage({
   }
 
   return (
-    <div className={`relative isolate overflow-hidden ${isShoe ? 'flex items-center justify-center ' : ''}bg-[#EFEFF2] ${className}`}>
+    <div className={`relative isolate overflow-hidden ${effectiveFit === 'contain' ? 'flex items-center justify-center ' : ''}bg-[#EFEFF2] ${className}`}>
       <img
         src={resolvedSrc}
         alt={alt}
@@ -353,15 +375,25 @@ export function ProductImage({
         decoding={eager ? 'sync' : 'async'}
         fetchPriority={eager ? 'high' : 'auto'}
         referrerPolicy="no-referrer"
+        onLoad={(e) => {
+          if (!autoContainWide || !cleanedSrc) return;
+          const img = e.currentTarget;
+          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+            const isWide = img.naturalWidth / img.naturalHeight >= 0.92;
+            setWideSrcMap((prev) =>
+              prev[cleanedSrc] === isWide ? prev : { ...prev, [cleanedSrc]: isWide }
+            );
+          }
+        }}
         onError={() => setFailedSrc(src || null)}
         style={
           effectiveFit === 'cover'
             ? { objectPosition }
-            : isShoeAsset
+            : isCutoutAsset
             ? { filter: SHOE_CLEAN_SHADOW }
             : undefined
         }
-        className={`h-full w-full ${effectiveFit === 'contain' ? (isShoe ? 'object-contain object-center p-[10%]' : 'object-contain p-2') : 'object-cover'} ${blendWhiteBg ? 'mix-blend-multiply' : ''} ${imgClassName}`}
+        className={`h-full w-full ${effectiveFit === 'contain' ? (isShoe ? 'object-contain object-center p-[10%]' : 'object-contain object-center p-3 sm:p-4') : 'object-cover'} ${blendWhiteBg ? 'mix-blend-multiply' : ''} ${shouldAutoContain ? imgClassName.replace('collection-desktop-tablet-img', '').trim() : imgClassName}`}
       />
     </div>
   );
@@ -385,8 +417,13 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
   const activeImgObj = hovered && secondaryObj ? secondaryObj : primaryObj;
   const activeUrl = resolveCleanProductImageUrl(activeImgObj?.url);
   const isFootwear =
-    (product.product_type || '').toLowerCase() === 'footwear' || isFootwearImageUrl(activeUrl);
-  const cardFit = product.image_fit === 'contain' || isFootwear ? 'contain' : 'cover';
+    isFootwearKeyword(product.product_type) ||
+    isFootwearKeyword(product.title) ||
+    isFootwearImageUrl(activeUrl);
+  const isBag =
+    isBagKeyword(product.product_type) ||
+    isBagKeyword(product.title);
+  const cardFit = product.image_fit === 'contain' || isFootwear || isBag ? 'contain' : 'cover';
   const objectPosition = `${activeImgObj?.focal_x ?? 50}% ${activeImgObj?.focal_y ?? 0}%`;
 
   const statusTag = !inStock ? 'SOLD OUT' : discountPct > 0 ? 'SALE' : product.is_new ? 'NEW' : null;
@@ -413,6 +450,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
             alt={activeImgObj?.alt_text || product.title}
             fit={cardFit}
             isFootwear={isFootwear}
+            autoContainWide
             objectPosition={objectPosition}
             width={600}
             height={800}
