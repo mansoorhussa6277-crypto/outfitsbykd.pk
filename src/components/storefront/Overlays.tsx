@@ -560,10 +560,10 @@ export function QuickViewModal() {
             <ZoomableFrontImage
               src={cleanImageUrl}
               alt={quickViewProduct.title}
-              shadowFilter={isWhiteStudioGarmentImageUrl(cleanImageUrl) ? 'none' : QUICKVIEW_ITEM_SHADOW}
+              shadowFilter={isFootwearImageUrl(cleanImageUrl) ? QUICKVIEW_ITEM_SHADOW : 'none'}
               surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
               paddingClassName={isFootwearItem ? 'p-10 sm:p-12' : 'px-4 py-4'}
-              imgClassName={!isFootwearItem && isWhiteStudioGarmentImageUrl(cleanImageUrl) ? 'mix-blend-multiply' : ''}
+              imgClassName={isFootwearItem || isWhiteStudioGarmentImageUrl(cleanImageUrl) ? 'mix-blend-multiply' : ''}
               containerClassName="h-[260px] sm:h-[300px] max-w-[320px]"
             />
 

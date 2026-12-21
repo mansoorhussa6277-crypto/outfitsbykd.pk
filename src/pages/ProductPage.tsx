@@ -314,9 +314,9 @@ export function ProductPage({ slug }: { slug: string }) {
               src={resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)}
               alt={product.images[activeImageIdx]?.alt_text || product.title}
               shadowFilter={
-                isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                  ? 'none'
-                  : 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+                isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                  ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+                  : 'none'
               }
               surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
               paddingClassName={
@@ -326,8 +326,8 @@ export function ProductPage({ slug }: { slug: string }) {
                   : 'px-4 py-4'
               }
               imgClassName={
-                product.product_type?.toLowerCase() !== 'footwear' &&
-                !isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)) &&
+                product.product_type?.toLowerCase() === 'footwear' ||
+                isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)) ||
                 isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
                   ? 'mix-blend-multiply'
                   : ''
@@ -384,6 +384,7 @@ export function ProductPage({ slug }: { slug: string }) {
                     src={img.url}
                     alt={img.alt_text || product.title}
                     fit="contain"
+                    isFootwear={product.product_type?.toLowerCase() === 'footwear'}
                     className="h-full w-full"
                   />
                 </button>
@@ -958,9 +959,9 @@ export function ProductPage({ slug }: { slug: string }) {
             src={resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)}
             alt={product.images[activeImageIdx]?.alt_text || product.title}
             shadowFilter={
-              isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
-                ? 'none'
-                : 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+              isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
+                ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+                : 'none'
             }
             surfaceClassName="border-0 bg-[#EFEFF2]"
             paddingClassName={
@@ -970,8 +971,8 @@ export function ProductPage({ slug }: { slug: string }) {
                 : 'px-4 py-4'
             }
             imgClassName={
-              product.product_type?.toLowerCase() !== 'footwear' &&
-              !isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)) &&
+              product.product_type?.toLowerCase() === 'footwear' ||
+              isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url)) ||
               isWhiteStudioGarmentImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
                 ? 'mix-blend-multiply'
                 : ''
