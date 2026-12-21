@@ -1,5 +1,5 @@
 import { hashPassword, recordAudit, requireStaff, signToken, verifyPassword, verifySecretEqual } from '../../_lib/auth';
-import { getAllSettings, hydrateProducts, loadShowcaseSideMap, resolveShowcaseSideImage, saveShowcaseSideMap } from '../../_lib/catalog';
+import { getAllSettings, hydrateProducts, loadShowcaseConfig, loadShowcaseSideMap, resolveShowcaseSideImage, saveShowcaseConfig, saveShowcaseSideMap } from '../../_lib/catalog';
 import { buildClearCookie, buildSetCookie, corsHeaders, errorJson, json, readJsonBody, safeJsonParse, slugify, withErrorHandling } from '../../_lib/http';
 import {
   deleteStorageObject,
@@ -1255,21 +1255,37 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
 
   // --- Showcase Manager ---
   if (sub === 'showcase' && method === 'GET') {
-    const [rows, sideMap] = await Promise.all([
+    const [rows, sideMap, config] = await Promise.all([
       safeRows<any>(db.from('showcase_items').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),
       loadShowcaseSideMap(ctx.env),
+      loadShowcaseConfig(ctx.env),
     ]);
     const items = rows.map((r) => ({
       ...r,
       sizes: safeJsonParse<string[]>(r.sizes, ['S', 'M', 'L']),
       side_image: resolveShowcaseSideImage(r, sideMap),
     }));
-    return json({ items }, 200, {}, ctx.request);
+    return json({ items, config }, 200, { 'Cache-Control': 'no-store' }, ctx.request);
+  }
+
+  if (sub === 'showcase/config' && method === 'PUT') {
+    const body = await readJsonBody<any>(ctx.request);
+    const config = await saveShowcaseConfig(ctx.env, {
+      dressEyebrow: body.dressEyebrow,
+      dressHeading: body.dressHeading,
+      dressSubtitle: body.dressSubtitle,
+      shoeEyebrow: body.shoeEyebrow,
+      shoeHeading: body.shoeHeading,
+      shoeSubtitle: body.shoeSubtitle,
+    });
+    await recordAudit(ctx.env, staff, 'update_showcase_config', 'showcase', 'config');
+    return json({ ok: true, config }, 200, {}, ctx.request);
   }
 
   if (sub === 'showcase/add-product' && method === 'POST') {
-    const body = await readJsonBody<{ product_id?: number }>(ctx.request);
+    const body = await readJsonBody<{ product_id?: number; section?: 'dress' | 'shoe' }>(ctx.request);
     const pid = Number(body.product_id || 0);
+    const section = body.section === 'shoe' ? 'shoe' : 'dress';
     if (!pid) return errorJson('Product ID is required.', 400, ctx.request);
     const prod = await mustMaybe<any>(db.from('products').select('*').eq('id', pid).maybeSingle());
     if (!prod) return errorJson('Product not found.', 404, ctx.request);
@@ -1278,12 +1294,15 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const back = prod.back_image || hydrated.images?.[1]?.url || front;
     const price = Number(hydrated.variants?.[0]?.compare_at_price || hydrated.variants?.[0]?.price || prod.price || 0);
     const salePrice = hydrated.variants?.[0]?.compare_at_price ? Number(hydrated.variants[0].price) : prod.sale_price ?? null;
-    const sizes = hydrated.options?.[0]?.values || (Array.isArray(prod.sizes) ? prod.sizes : ['S', 'M', 'L']);
+    const defaultSizes = section === 'shoe' ? ['39', '40', '41', '42', '43', '44'] : ['S', 'M', 'L'];
+    const sizes = hydrated.options?.[0]?.values?.length ? hydrated.options[0].values : (Array.isArray(prod.sizes) && prod.sizes.length ? prod.sizes : defaultSizes);
     const existingCount = (await safeRows<any>(db.from('showcase_items').select('id'))).length;
+    const baseSlug = slugify(prod.slug || prod.title || (section === 'shoe' ? 'shoe' : 'look'));
+    const keyPrefix = section === 'shoe' ? 'kd-shoe-' : '';
 
     await mustExec(
       db.from('showcase_items').insert({
-        key: `${slugify(prod.slug || prod.title)}-${Date.now().toString().slice(-4)}`,
+        key: `${keyPrefix}${baseSlug}-${Date.now().toString().slice(-4)}`,
         product_id: prod.id,
         title: prod.title,
         front_image: front,
@@ -1291,7 +1310,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         side_image: front,
         price,
         sale_price: salePrice,
-        fabric: prod.fabric || '',
+        fabric: prod.fabric || (section === 'shoe' ? 'Handcrafted Leather' : ''),
         sizes: JSON.stringify(sizes),
         description: prod.description || '',
         is_active: 1,
@@ -1300,14 +1319,16 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       })
     );
     await db.from('products').update({ show_in_showcase: 1 }).eq('id', prod.id);
-    const [rows, sideMap] = await Promise.all([
+    const [rows, sideMap, config] = await Promise.all([
       safeRows<any>(db.from('showcase_items').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),
       loadShowcaseSideMap(ctx.env),
+      loadShowcaseConfig(ctx.env),
     ]);
     return json(
       {
         ok: true,
         items: rows.map((r) => ({ ...r, sizes: safeJsonParse<string[]>(r.sizes, ['S', 'M', 'L']), side_image: resolveShowcaseSideImage(r, sideMap) })),
+        config,
       },
       201,
       {},
@@ -1316,7 +1337,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
 
   if (sub === 'showcase' && method === 'PUT') {
-    const body = await readJsonBody<{ items?: any[] }>(ctx.request);
+    const body = await readJsonBody<{ items?: any[]; config?: any }>(ctx.request);
     const items = Array.isArray(body.items) ? body.items : [];
     const sideUpdates: Record<string, string> = {};
     for (let i = 0; i < items.length; i++) {
@@ -1350,6 +1371,10 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       }
     }
     if (Object.keys(sideUpdates).length > 0) await saveShowcaseSideMap(ctx.env, sideUpdates);
+    let config = await loadShowcaseConfig(ctx.env);
+    if (body.config && typeof body.config === 'object') {
+      config = await saveShowcaseConfig(ctx.env, body.config);
+    }
     await recordAudit(ctx.env, staff, 'update_showcase', 'showcase', 'bulk');
     const [updated, sideMap] = await Promise.all([
       safeRows<any>(db.from('showcase_items').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),
@@ -1359,6 +1384,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       {
         ok: true,
         items: updated.map((r) => ({ ...r, sizes: safeJsonParse<string[]>(r.sizes, ['S', 'M', 'L']), side_image: resolveShowcaseSideImage(r, sideMap) })),
+        config,
       },
       200,
       {},
@@ -1367,7 +1393,15 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
 
   if (parts[0] === 'showcase' && parts[1] && method === 'DELETE') {
-    await mustExec(db.from('showcase_items').delete().eq('id', Number(parts[1])));
+    const id = Number(parts[1]);
+    const existing = await mustMaybe<any>(db.from('showcase_items').select('id, product_id').eq('id', id).maybeSingle());
+    await mustExec(db.from('showcase_items').delete().eq('id', id));
+    if (existing?.product_id) {
+      const remaining = await safeRows<any>(db.from('showcase_items').select('id').eq('product_id', existing.product_id));
+      if (remaining.length === 0) {
+        await db.from('products').update({ show_in_showcase: 0 }).eq('id', existing.product_id);
+      }
+    }
     return json({ ok: true }, 200, {}, ctx.request);
   }
 

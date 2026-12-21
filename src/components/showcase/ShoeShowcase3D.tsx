@@ -3,25 +3,29 @@ import { MessageCircle, ShoppingBag } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
 import { formatMoney } from '../../utils/format';
-import type { Product, ProductVariant } from '../../types/store';
+import type { Product, ProductVariant, ShowcaseConfig } from '../../types/store';
 import { DetailDrawerShell } from './DetailDrawerShell';
 import { ZoomableFrontImage } from './ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from './ShopifyCheckoutModal';
-import { SAMPLE_SHOES, type ShoeItem } from './shoesData';
+import type { ShoeItem } from './shoesData';
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
 
 export interface ShoeShowcase3DProps {
-  /** Array of shoe items with transparent PNG `image` URLs. Defaults to 6 realistic studio shoes. */
+  /** Array of shoe items with transparent PNG `image` URLs. When omitted, loads live curated shoes from /api/showcase. */
   shoes?: ShoeItem[];
+  /** Eyebrow label above the heading. */
+  eyebrow?: string;
   /** Section heading displayed above the floating showcase. */
   heading?: string;
   /** Optional subtitle line under the heading. */
   subtitle?: string;
-  /** CSS background value (dark studio gradient by default). */
+  /** CSS background value. */
   background?: string;
   /** Show soft color-matched center glow pool under the active shoe. */
   showCenterGlow?: boolean;
+  /** Render empty-state helper instead of null when inside admin preview. */
+  previewMode?: boolean;
   /** Optional callback invoked when a shoe is added to cart. */
   onAddToCart?: (shoe: ShoeItem, size: number) => void;
   /** Optional callback invoked when clicking View Details. */
@@ -64,17 +68,93 @@ const SHOE_DROP_SHADOW = [
   'drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.06))',
 ].join(' ');
 
+const DEFAULT_SHOE_EYEBROW = 'Outfits By KD · Footwear Studio';
+const DEFAULT_SHOE_HEADING = 'Footwear Collection';
+const DEFAULT_SHOE_SUBTITLE = 'Drag, swipe or hover to inspect · Click the front pair for details';
+
+function mapApiShoeToItem(row: any): ShoeItem {
+  const sizesRaw = Array.isArray(row.sizes) ? row.sizes : ['39', '40', '41', '42', '43', '44'];
+  const numericSizes = sizesRaw
+    .map((s: any) => Number(String(s).replace(/[^\d.]/g, '')))
+    .filter((n: number) => Number.isFinite(n) && n > 0);
+  const price =
+    row.salePrice !== null && row.salePrice !== undefined && Number(row.salePrice) > 0 && Number(row.salePrice) < Number(row.price)
+      ? Number(row.salePrice)
+      : Number(row.price || 0);
+  const rawFinish = String(row.fabric || '').toLowerCase();
+  const materialFinish: ShoeItem['materialFinish'] = rawFinish.includes('suede')
+    ? 'suede'
+    : rawFinish.includes('knit') || rawFinish.includes('mesh')
+      ? 'knit'
+      : 'leather';
+  return {
+    id: String(row.id || ''),
+    name: String(row.name || row.title || 'Footwear Pair'),
+    tagline: String(row.fabric || 'Atelier Footwear'),
+    description: String(row.description || ''),
+    price,
+    modelUrl: '',
+    color: '#1F2937',
+    image: String(row.frontImage || row.image || ''),
+    sizes: numericSizes.length > 0 ? numericSizes : [39, 40, 41, 42, 43, 44],
+    accentColor: '#1F2937',
+    materialFinish,
+  };
+}
+
 export function ShoeShowcase3D({
-  shoes = SAMPLE_SHOES,
-  heading = 'Footwear Collection',
-  subtitle = 'Drag, swipe or hover to inspect · Click the front pair for details',
+  shoes: shoesProp,
+  eyebrow,
+  heading,
+  subtitle,
   background = DEFAULT_STUDIO_BG,
   showCenterGlow = true,
+  previewMode = false,
   onAddToCart,
   onViewDetails,
 }: ShoeShowcase3DProps) {
   const { addToCart, currency, settings, showToast, guestSessionId } = useStore();
+  const [liveShoes, setLiveShoes] = useState<ShoeItem[]>([]);
+  const [liveConfig, setLiveConfig] = useState<Partial<ShowcaseConfig>>({});
+  const [loaded, setLoaded] = useState<boolean>(shoesProp !== undefined);
+
+  useEffect(() => {
+    if (shoesProp !== undefined) {
+      setLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    const loadShoes = async () => {
+      try {
+        const res = await fetch('/api/showcase', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Failed to load shoes showcase');
+        const data = await res.json();
+        if (cancelled) return;
+        const rows = Array.isArray(data?.shoes) ? data.shoes : [];
+        setLiveShoes(rows.map(mapApiShoeToItem));
+        if (data?.config && typeof data.config === 'object') {
+          setLiveConfig(data.config);
+        }
+      } catch {
+        if (!cancelled) setLiveShoes([]);
+      } finally {
+        if (!cancelled) setLoaded(true);
+      }
+    };
+    loadShoes();
+    const onUpdated = () => loadShoes();
+    window.addEventListener('obkd:showcase-updated', onUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('obkd:showcase-updated', onUpdated);
+    };
+  }, [shoesProp]);
+
+  const shoes = shoesProp !== undefined ? shoesProp : liveShoes;
   const total = shoes.length;
+  const resolvedEyebrow = eyebrow ?? liveConfig.shoeEyebrow ?? DEFAULT_SHOE_EYEBROW;
+  const resolvedHeading = heading ?? liveConfig.shoeHeading ?? DEFAULT_SHOE_HEADING;
+  const resolvedSubtitle = subtitle ?? liveConfig.shoeSubtitle ?? DEFAULT_SHOE_SUBTITLE;
 
   const [tier, setTier] = useState<ViewportTier>(() =>
     typeof window === 'undefined' ? 'desktop' : getViewportTier(window.innerWidth)
@@ -504,10 +584,22 @@ export function ShoeShowcase3D({
   const stageHeight = tier === 'mobile' ? 245 : tier === 'tablet' ? 290 : 325;
   const accentColor = activeShoe?.accentColor || '#FF4F87';
 
+  if (!loaded) return null;
+  if (total === 0) {
+    if (previewMode) {
+      return (
+        <div className="py-10 text-center text-xs text-[#6B7280] bg-white">
+          Add at least one active footwear item to preview the Shoes Showcase.
+        </div>
+      );
+    }
+    return null;
+  }
+
   return (
     <section
       ref={sectionRef}
-      aria-label={heading}
+      aria-label={resolvedHeading}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       style={{ background }}
@@ -516,12 +608,12 @@ export function ShoeShowcase3D({
       {/* Section Heading */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] text-center mb-6 md:mb-8">
         <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
-          Outfits By KD · Footwear Studio
+          {resolvedEyebrow}
         </p>
         <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]">
-          {heading}
+          {resolvedHeading}
         </h2>
-        <p className="mt-1.5 text-xs text-[#6B7280]">{subtitle}</p>
+        <p className="mt-1.5 text-xs text-[#6B7280]">{resolvedSubtitle}</p>
       </div>
 
       {/* 2.5D Floating Arc Carousel Stage (NO left/right arrow buttons) */}

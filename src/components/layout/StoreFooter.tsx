@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, MessageCircle } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
 import { Button } from '../ui/DesignSystem';
@@ -28,6 +28,17 @@ export function StoreFooter() {
   };
 
   const whatsappNumber = settings?.whatsapp_number || '923709317114';
+  const rawIg = String(settings?.social_links?.instagram || '').trim();
+  const instagramUrl =
+    !rawIg || rawIg === 'https://instagram.com' || rawIg === 'https://instagram.com/outfitsbykd'
+      ? 'https://www.instagram.com/outfitsbykd02/'
+      : rawIg;
+  const rawFb = String(settings?.social_links?.facebook || '').trim();
+  const facebookUrl =
+    !rawFb || rawFb === 'https://facebook.com'
+      ? 'https://www.facebook.com/outfitsbykd'
+      : rawFb;
+  const tiktokUrl = String(settings?.social_links?.tiktok || '').trim() || 'https://www.tiktok.com/@outfits.kd.02';
 
   return (
     <footer className="border-t border-[#E8E8E8] bg-[#F7F7F8] text-[#1F2937] no-print">
@@ -221,9 +232,9 @@ export function StoreFooter() {
                 <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
               </a>
               <a
-                href={settings?.social_links?.instagram || 'https://instagram.com'}
+                href={instagramUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label="Instagram"
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
               >
@@ -234,9 +245,9 @@ export function StoreFooter() {
                 </svg>
               </a>
               <a
-                href={settings?.social_links?.facebook || 'https://facebook.com'}
+                href={facebookUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label="Facebook"
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
               >
@@ -245,11 +256,15 @@ export function StoreFooter() {
                 </svg>
               </a>
               <a
-                href={`mailto:${settings?.contact_email || 'mansoorbalti112@gmail.com'}`}
-                aria-label="Email"
+                href={tiktokUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="TikTok"
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
               >
-                <Mail className="h-4 w-4" strokeWidth={1.75} />
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+                </svg>
               </a>
             </div>
           </div>

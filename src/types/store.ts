@@ -441,3 +441,12 @@ export interface ShowcaseDress {
   description: string;
   isDefaultCenter?: boolean;
 }
+
+export interface ShowcaseConfig {
+  dressEyebrow: string;
+  dressHeading: string;
+  dressSubtitle: string;
+  shoeEyebrow: string;
+  shoeHeading: string;
+  shoeSubtitle: string;
+}

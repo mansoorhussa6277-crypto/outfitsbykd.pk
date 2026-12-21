@@ -8,13 +8,6 @@ import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isFootwearImageUrl, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
 import { CollectionShowcase } from '../components/storefront/CollectionShowcase';
 import { ShoeShowcase3D } from '../components/showcase/ShoeShowcase3D';
-import {
-  SEED_BLOG_POSTS,
-  SEED_REVIEWS,
-  getSeedBestSellers,
-  getSeedFeaturedProducts,
-  getSeedNewArrivals,
-} from '../data/seedCatalog';
 import type { BlogPost, HeroSlide, HomepageSection, Product, Review } from '../types/store';
 
 function RevealSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -111,7 +104,17 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
 
   const { displayDesktop, displayMobile } = resolveHeroBannerSources(current);
   const rawText = (current.textColor || '').trim().toLowerCase();
-  const effectiveTextColor = !rawText || rawText === '#ffffff' || rawText === '#f2efe9' ? '#1F2937' : current.textColor;
+  const isLightText =
+    !rawText ||
+    rawText === '#fff' ||
+    rawText === '#ffffff' ||
+    rawText === '#f2efe9' ||
+    rawText === '#faf9f6' ||
+    rawText === '#f7f7f8';
+  const effectiveTextColor = isLightText ? '#FFFFFF' : current.textColor;
+  const heroTextShadow = isLightText
+    ? '0 2px 12px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.45)'
+    : '0 1px 8px rgba(255, 255, 255, 0.65)';
 
   return (
     <section
@@ -181,35 +184,32 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
         />
       )}
 
-      {/* Soft readability scrim so hero text stays crisp over any banner photo */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-white/95 via-white/75 to-white/15 md:bg-gradient-to-r md:from-white/92 md:via-white/65 md:to-transparent"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none hidden md:block absolute inset-x-0 bottom-0 h-2/3 z-[1] bg-gradient-to-t from-white/80 via-white/30 to-transparent"
-      />
-
-      {/* Slide Content: small label, heading, short line, solid charcoal button */}
+      {/* Slide Content: crisp typography written directly on the clear banner image (no white fog) */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
         <div
           key={current.id}
-          className={`${hasInteractedRef.current ? 'hero-slide-enter ' : ''}flex flex-col gap-3.5 sm:gap-4 max-w-2xl ${alignWrapperClass}`}
+          className={`${hasInteractedRef.current ? 'hero-slide-enter ' : ''}flex flex-col gap-3 sm:gap-3.5 max-w-2xl ${alignWrapperClass}`}
           style={{ color: effectiveTextColor }}
         >
           {current.eyebrow && (
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#374151]">
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.22em]"
+              style={{ color: effectiveTextColor, textShadow: heroTextShadow }}
+            >
               {current.eyebrow}
             </p>
           )}
           <h1
-            className={`${HEADING_SIZE_CLASS[current.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight text-[#111827] [text-wrap:balance]`}
+            className={`${HEADING_SIZE_CLASS[current.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
+            style={{ color: effectiveTextColor, textShadow: heroTextShadow }}
           >
             {current.heading}
           </h1>
           {current.subheading && (
-            <p className="text-[clamp(0.95rem,1.4vw,1.1rem)] font-medium text-[#1F2937]/90 max-w-xl leading-relaxed">
+            <p
+              className="text-[clamp(0.95rem,1.4vw,1.1rem)] font-medium max-w-xl leading-relaxed"
+              style={{ color: effectiveTextColor, textShadow: heroTextShadow, opacity: 0.96 }}
+            >
               {current.subheading}
             </p>
           )}
@@ -218,7 +218,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
               <button
                 type="button"
                 onClick={() => navigate(current.buttonLink || '/collections/all')}
-                className="inline-flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#1F2937] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] shadow-xs transition-colors duration-200 cursor-pointer"
+                className="inline-flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#1F2937] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] shadow-md transition-colors duration-200 cursor-pointer"
               >
                 <span>{current.buttonText}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -287,7 +287,6 @@ type HomeDataPayload = {
   blogPosts: BlogPost[];
 };
 
-const HOME_CACHE_TTL_MS = 5 * 60 * 1000;
 const HOME_CACHE_STORAGE_KEY = 'obkd_home_cache_v1';
 let cachedHomePayload: { data: HomeDataPayload; fetchedAt: number } | null = null;
 
@@ -314,11 +313,11 @@ function sanitizeHomePayload(raw: unknown): HomeDataPayload | null {
   const blogPosts = Array.isArray(raw.blogPosts) ? (raw.blogPosts.filter(isValidRecord) as BlogPost[]) : [];
 
   return {
-    featuredProducts: featured.length > 0 ? featured : getSeedFeaturedProducts(),
-    newArrivals: arrivals.length > 0 ? arrivals : getSeedNewArrivals(),
-    bestSellers: best.length > 0 ? best : getSeedBestSellers(),
-    reviews: reviews.length > 0 ? reviews : SEED_REVIEWS,
-    blogPosts: blogPosts.length > 0 ? blogPosts : SEED_BLOG_POSTS,
+    featuredProducts: featured,
+    newArrivals: arrivals,
+    bestSellers: best,
+    reviews,
+    blogPosts,
   };
 }
 
@@ -350,13 +349,13 @@ function readInitialHomePayload(): { data: HomeDataPayload; fetchedAt: number } 
   return null;
 }
 
-function buildSeedHomeData(): HomeDataPayload {
+function buildEmptyHomeData(): HomeDataPayload {
   return {
-    featuredProducts: getSeedFeaturedProducts(),
-    newArrivals: getSeedNewArrivals(),
-    bestSellers: getSeedBestSellers(),
-    reviews: SEED_REVIEWS,
-    blogPosts: SEED_BLOG_POSTS,
+    featuredProducts: [],
+    newArrivals: [],
+    bestSellers: [],
+    reviews: [],
+    blogPosts: [],
   };
 }
 
@@ -375,29 +374,24 @@ export function HomePage() {
   const initialHome = typeof window !== 'undefined' ? readInitialHomePayload() : null;
   const [loading, setLoading] = useState<boolean>(false);
   const [data, setData] = useState<HomeDataPayload>(() =>
-    initialHome ? initialHome.data : buildSeedHomeData()
+    initialHome ? initialHome.data : buildEmptyHomeData()
   );
   const [catalogTab, setCatalogTab] = useState<'new' | 'best'>('new');
   const [newsletterEmail, setNewsletterEmail] = useState('');
 
   useEffect(() => {
-    const cached = readInitialHomePayload();
-    if (cached && Date.now() - cached.fetchedAt < HOME_CACHE_TTL_MS) {
-      setData(cached.data);
-      setLoading(false);
-      return;
-    }
     let cancelled = false;
-    (async () => {
+    const loadHome = async (usePrefetch: boolean) => {
       try {
         let res: any = null;
-        if ((window as any).__OBKD_PREFETCH__?.home) {
+        if (usePrefetch && (window as any).__OBKD_PREFETCH__?.home) {
           const prefetchedPromise = (window as any).__OBKD_PREFETCH__.home;
           (window as any).__OBKD_PREFETCH__.home = null;
           res = await prefetchedPromise;
         }
         if (!res) {
-          res = await apiFetch<any>('/api/home');
+          const resp = await fetch('/api/home', { cache: 'no-store' });
+          if (resp.ok) res = await resp.json();
         }
         if (!cancelled && res && typeof res === 'object') {
           const nextData = sanitizeHomePayload(res);
@@ -407,13 +401,25 @@ export function HomePage() {
           }
         }
       } catch {
-        // Keep currently rendered cached/seed data on transient network failure
+        // Keep currently rendered state on transient network failure
       } finally {
         if (!cancelled) setLoading(false);
       }
-    })();
+    };
+    loadHome(true);
+    const onCatalogUpdated = () => {
+      cachedHomePayload = null;
+      try {
+        window.localStorage.removeItem(HOME_CACHE_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      loadHome(false);
+    };
+    window.addEventListener('obkd:catalog-updated', onCatalogUpdated);
     return () => {
       cancelled = true;
+      window.removeEventListener('obkd:catalog-updated', onCatalogUpdated);
     };
   }, []);
 

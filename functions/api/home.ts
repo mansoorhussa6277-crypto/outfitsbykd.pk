@@ -10,6 +10,10 @@ import {
   getSeedNewArrivals,
 } from '../_lib/seed';
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+};
+
 function buildSeedHome() {
   return {
     featuredProducts: getSeedFeaturedProducts(),
@@ -22,7 +26,7 @@ function buildSeedHome() {
 
 export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
   if (!isSupabaseConfigured(ctx.env)) {
-    return json(buildSeedHome(), 200, {}, ctx.request);
+    return json(buildSeedHome(), 200, NO_STORE_HEADERS, ctx.request);
   }
 
   try {
@@ -30,7 +34,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
     const [featuredRes, newRes, bestRes, reviewsRes, blogRes] = await Promise.all([
       db.from('products').select('*').eq('status', 'active').is('deleted_at', null).eq('is_featured', 1).order('id', { ascending: false }).limit(8),
       db.from('products').select('*').eq('status', 'active').is('deleted_at', null).eq('is_new', 1).order('id', { ascending: false }).limit(8),
-      db.from('products').select('*').eq('status', 'active').is('deleted_at', null).order('sort_order', { ascending: true }).order('id', { ascending: false }).limit(8),
+      db.from('products').select('*').eq('status', 'active').is('deleted_at', null).order('sort_order', { ascending: true }).order('id', { ascending: false }).limit(12),
       db.from('reviews').select('*, products(slug, title)').eq('status', 'approved').order('id', { ascending: false }).limit(8),
       db.from('blog_posts').select('*').order('id', { ascending: false }).limit(4),
     ]);
@@ -47,32 +51,27 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       bestRows.length ? hydrateProducts(ctx.env, bestRows) : Promise.resolve([]),
     ]);
 
-    const hasAnyDbProducts = featuredProducts.length > 0 || newArrivals.length > 0 || bestSellers.length > 0;
-    const finalFeatured = hasAnyDbProducts ? (featuredProducts.length > 0 ? featuredProducts : bestSellers.slice(0, 4)) : getSeedFeaturedProducts();
-    const finalNew = hasAnyDbProducts ? (newArrivals.length > 0 ? newArrivals : bestSellers.slice(0, 4)) : getSeedNewArrivals();
-    const finalBest = hasAnyDbProducts ? bestSellers : getSeedBestSellers();
+    const finalFeatured = featuredProducts.length > 0 ? featuredProducts : bestSellers.slice(0, 4);
+    const finalNew = newArrivals.length > 0 ? newArrivals : bestSellers.slice(0, 4);
 
     return json(
       {
         featuredProducts: finalFeatured,
         newArrivals: finalNew,
-        bestSellers: finalBest,
-        reviews:
-          reviews.length > 0
-            ? reviews.map((r: any) => ({
-                ...r,
-                product_slug: r.products?.slug || '',
-                product_title: r.products?.title || r.product_title || '',
-                products: undefined,
-              }))
-            : SEED_REVIEWS,
-        blogPosts: blogPosts.length > 0 ? blogPosts : SEED_BLOG_POSTS,
+        bestSellers,
+        reviews: reviews.map((r: any) => ({
+          ...r,
+          product_slug: r.products?.slug || '',
+          product_title: r.products?.title || r.product_title || '',
+          products: undefined,
+        })),
+        blogPosts,
       },
       200,
-      {},
+      NO_STORE_HEADERS,
       ctx.request
     );
   } catch {
-    return json(buildSeedHome(), 200, {}, ctx.request);
+    return json({ featuredProducts: [], newArrivals: [], bestSellers: [], reviews: [], blogPosts: [] }, 200, NO_STORE_HEADERS, ctx.request);
   }
 });

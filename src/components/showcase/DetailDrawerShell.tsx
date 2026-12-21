@@ -63,7 +63,7 @@ export function DetailDrawerShell({
 
       {/* White slide-in drawer panel */}
       <div
-        className={`showcase-drawer-panel relative z-10 w-full md:max-w-md bg-white text-[#1F2937] border-t md:border-t-0 md:border-l border-[#E8E8E8] shadow-2xl flex flex-col overflow-hidden ${mobileMaxHeightClass}`}
+        className={`showcase-drawer-panel relative z-10 w-full md:max-w-[380px] bg-white text-[#1F2937] border-t md:border-t-0 md:border-l border-[#E8E8E8] shadow-2xl flex flex-col overflow-hidden ${mobileMaxHeightClass}`}
       >
         {/* Fixed Header */}
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E8E8E8] bg-white px-5 sm:px-6 py-4">

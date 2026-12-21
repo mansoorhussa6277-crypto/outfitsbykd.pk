@@ -79,12 +79,60 @@ export function StoreHeader() {
   };
 
   const announcementEnabled = settings?.announcement_config?.enabled !== false;
+  const rawIg = String(settings?.social_links?.instagram || '').trim();
+  const instagramUrl =
+    !rawIg || rawIg === 'https://instagram.com' || rawIg === 'https://instagram.com/outfitsbykd'
+      ? 'https://www.instagram.com/outfitsbykd02/'
+      : rawIg;
+  const rawFb = String(settings?.social_links?.facebook || '').trim();
+  const facebookUrl =
+    !rawFb || rawFb === 'https://facebook.com'
+      ? 'https://www.facebook.com/outfitsbykd'
+      : rawFb;
+  const tiktokUrl = String(settings?.social_links?.tiktok || '').trim() || 'https://www.tiktok.com/@outfits.kd.02';
 
   return (
     <div className="sticky top-0 z-40 no-print">
-      {/* Clean Top Announcement Bar */}
+      {/* Clean Top Announcement Bar with Social Icons on Desktop */}
       {announcementEnabled && !barDismissed && (
-        <div className="relative flex h-8 items-center justify-center border-b border-[#E8E8E8] bg-[#F7F7F8] px-9 text-[11px] font-medium tracking-[0.06em] text-[#1F2937]">
+        <div className="relative flex h-8 items-center justify-center border-b border-[#E8E8E8] bg-[#F7F7F8] px-9 md:px-28 text-[11px] font-medium tracking-[0.06em] text-[#1F2937]">
+          <div className="hidden md:flex items-center gap-2.5 absolute left-4">
+            <a
+              href={instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              className="text-[#6B7280] hover:text-[#1F2937] transition-colors"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
+              </svg>
+            </a>
+            <a
+              href={facebookUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook"
+              className="text-[#6B7280] hover:text-[#1F2937] transition-colors"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75">
+                <path d="M15 3h-3a4 4 0 0 0-4 4v3H5v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+              </svg>
+            </a>
+            <a
+              href={tiktokUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="TikTok"
+              className="text-[#6B7280] hover:text-[#1F2937] transition-colors"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+              </svg>
+            </a>
+          </div>
           <p className="truncate whitespace-nowrap text-center">{announcementMessage}</p>
           <button
             type="button"
@@ -371,6 +419,43 @@ export function StoreHeader() {
                 >
                   <span>Admin Panel</span>
                 </button>
+              </div>
+              <div className="pt-4 flex items-center gap-2.5">
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
+                    <rect x="3" y="3" width="18" height="18" rx="4" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
+                  </svg>
+                </a>
+                <a
+                  href={facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
+                    <path d="M15 3h-3a4 4 0 0 0-4 4v3H5v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+                  </svg>
+                </a>
+                <a
+                  href={tiktokUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="TikTok"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+                  </svg>
+                </a>
               </div>
             </div>
           </div>

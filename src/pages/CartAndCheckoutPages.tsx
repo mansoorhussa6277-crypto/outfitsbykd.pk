@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, CreditCard, Lock, MessageCircle, Minus, Plus, ShoppingBag, Tag, Trash2, Truck, Wallet } from 'lucide-react';
+import { CheckCircle2, CreditCard, Lock, MessageCircle, Minus, Plus, ShoppingBag, Tag, Trash2, Truck, Wallet, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
 import { formatMoney, trackAnalyticsEvent } from '../utils/format';
 import { getReturnDays, getReturnPolicyStatement } from '../utils/returnPolicy';
 import { canPayOrderNow, getPaymentStatusMeta, isValidPkMobile, normalizePkMobile, saveOrderPaymentToken } from '../utils/paymentHelpers';
 import { Badge, Button, Input, ProductImage } from '../components/ui/DesignSystem';
+import { readSavedCustomerDetails, writeSavedCustomerDetails } from '../components/showcase/ShopifyCheckoutModal';
 import type { CustomerAddress } from '../types/store';
 
 export function CartPage() {
@@ -191,6 +192,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
   const [city, setCity] = useState('Lahore');
   const [province, setProvince] = useState('Punjab');
   const [postalCode, setPostalCode] = useState('');
+  const [saveDetails, setSaveDetails] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<'' | 'cod' | 'jazzcash' | 'easypaisa' | 'bank_transfer' | 'card'>('');
   const [notes, setNotes] = useState(cartNote);
   const [honeypot, setHoneypot] = useState('');
@@ -201,11 +203,25 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
   const [useStoreCredit, setUseStoreCredit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [confirmedPopupOrder, setConfirmedPopupOrder] = useState<any | null>(null);
 
   const idempotencyKeyRef = useRef<string>('');
   useEffect(() => {
     idempotencyKeyRef.current = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
   }, [cart]);
+
+  useEffect(() => {
+    const saved = readSavedCustomerDetails();
+    if (saved) {
+      if (saved.name) setName((prev) => prev || saved.name);
+      if (saved.phone) setPhone((prev) => prev || saved.phone);
+      if (saved.email) setEmail((prev) => prev || saved.email);
+      if (saved.address) setAddressLine((prev) => prev || saved.address);
+      if (saved.city) setCity(saved.city);
+      if (saved.province) setProvince(saved.province);
+      if (saved.postalCode) setPostalCode((prev) => prev || saved.postalCode);
+    }
+  }, []);
 
   useEffect(() => {
     trackAnalyticsEvent('begin_checkout', {
@@ -404,26 +420,57 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
       return;
     }
 
+    const normalizedPhone = normalizePkMobile(phone);
+    if (saveDetails) {
+      writeSavedCustomerDetails({
+        name: name.trim(),
+        phone: normalizedPhone,
+        email: email.trim(),
+        address: addressLine.trim(),
+        city,
+        province,
+        postalCode: postalCode.trim(),
+      });
+    } else {
+      writeSavedCustomerDetails(null);
+    }
+
     setSubmitting(true);
     try {
       const res = await apiFetch<{ order: any }>('/api/checkout', {
         method: 'POST',
         body: JSON.stringify({
           email: email.trim(),
-          phone: normalizePkMobile(phone),
+          phone: normalizedPhone,
           name: name.trim(),
+          address: addressLine.trim(),
           address_line: addressLine.trim(),
           city,
           province,
           postal_code: postalCode.trim(),
+          save_address: saveDetails,
           payment_method: paymentMethod,
-          discount_code: appliedDiscountCode,
+          discount_code: appliedDiscountCode || undefined,
+          discount_total: discountAmount,
+          shipping_total: computedShipping,
+          shipping_cost: computedShipping,
+          tax_total: taxTotal,
           notes,
           use_store_credit: useStoreCredit,
           idempotency_key: idempotencyKeyRef.current,
           session_id: guestSessionId || '',
           website_hp: honeypot,
-          items: cart.map((i) => ({ variant_id: i.variant_id, quantity: i.quantity })),
+          items: cart.map((i) => ({
+            product_id: i.product_id,
+            variant_id: i.variant_id,
+            title: i.title,
+            variant_title: i.variant_title,
+            sku: i.sku,
+            price: i.price,
+            quantity: i.quantity,
+            weight: i.weight,
+            image: i.image,
+          })),
         }),
       });
       if (res.order?.payment_token) {
@@ -437,12 +484,19 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
       clearCart();
       await refreshBootstrap();
       onOrderComplete(res.order);
-
-      if (res.order.payment_method === 'cod' || res.order.payment_status === 'paid') {
-        navigate(`/thank-you?order=${encodeURIComponent(res.order.order_number)}`);
-      } else {
-        navigate(`/payment/${encodeURIComponent(res.order.order_number)}`);
-      }
+      setConfirmedPopupOrder({
+        ...res.order,
+        shipping_address: res.order?.shipping_address || {
+          name: name.trim(),
+          phone: normalizedPhone,
+          address_line: addressLine.trim(),
+          city,
+          province,
+          postal_code: postalCode.trim(),
+        },
+        items: cart,
+      });
+      showToast(`Order ${res.order.order_number} placed successfully`, 'success');
     } catch (err: any) {
       const msg = err.message || 'Unable to place order.';
       setFormError(msg);
@@ -452,10 +506,128 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
     }
   };
 
+  if (confirmedPopupOrder) {
+    const addr = confirmedPopupOrder.shipping_address || {};
+    const status = String(confirmedPopupOrder.payment_status || 'pending');
+    const isPaid = status === 'paid';
+    const isPendingVerify = status === 'awaiting_verification';
+    const waNum = (settings?.whatsapp_number || '923709317114').replace(/[^0-9]/g, '') || '923709317114';
+    const waUrl = `https://wa.me/${waNum}?text=${encodeURIComponent(
+      `Assalam-o-Alaikum Outfits By KD! Order ${confirmedPopupOrder.order_number} to ${addr.address_line || ''}, ${addr.city || ''}. Total: ${formatMoney(confirmedPopupOrder.total, currency)}.`
+    )}`;
+    return (
+      <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
+        <div className="relative w-full max-w-[390px] rounded-2xl border border-[#E8E8E8] bg-white p-5 sm:p-6 shadow-2xl space-y-4">
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => {
+              const target =
+                confirmedPopupOrder.payment_method === 'cod' || isPaid
+                  ? `/thank-you?order=${encodeURIComponent(confirmedPopupOrder.order_number)}`
+                  : `/payment/${encodeURIComponent(confirmedPopupOrder.order_number)}`;
+              setConfirmedPopupOrder(null);
+              navigate(target);
+            }}
+            className="absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#E8E8E8] text-[#6B7280] hover:text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+
+          <div className="flex flex-col items-center text-center gap-2">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ECFDF5] border border-[#BBF7D0]">
+              <CheckCircle2 className="h-6 w-6 text-[#15803D]" />
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.16em] text-[#6B7280]">Order Placed</p>
+              <h2 className="text-lg font-semibold text-[#1F2937]">{confirmedPopupOrder.order_number}</h2>
+            </div>
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                isPaid || isPendingVerify
+                  ? 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]'
+                  : 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE68A]'
+              }`}
+            >
+              {confirmedPopupOrder.payment_method === 'cod'
+                ? 'Confirmed · COD (Pending Delivery)'
+                : isPaid
+                ? 'Paid'
+                : isPendingVerify
+                ? 'Paid · Verification Pending'
+                : 'Payment Pending'}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3.5 text-xs space-y-1.5 tabular-nums">
+            <div className="flex justify-between gap-2">
+              <span className="text-[#6B7280]">Name</span>
+              <span className="font-medium text-[#1F2937] text-right truncate">{addr.name || name}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[#6B7280]">Phone</span>
+              <span className="font-medium text-[#1F2937] text-right">{confirmedPopupOrder.phone || phone}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[#6B7280] shrink-0">Location</span>
+              <span className="font-medium text-[#1F2937] text-right line-clamp-2">
+                {addr.address_line || addressLine}, {addr.city || city}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[#6B7280]">Shipping</span>
+              <span className="font-medium text-[#1F2937]">
+                {Number(confirmedPopupOrder.shipping_total || 0) === 0
+                  ? 'FREE'
+                  : formatMoney(Number(confirmedPopupOrder.shipping_total || 0), currency)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[#6B7280]">Method</span>
+              <span className="font-medium uppercase text-[#1F2937]">
+                {String(confirmedPopupOrder.payment_method || '').replace('_', ' ')}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2 border-t border-[#E8E8E8] pt-2 text-sm font-semibold text-[#1F2937]">
+              <span>Total</span>
+              <span>{formatMoney(Number(confirmedPopupOrder.total || 0), currency)}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8]"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
+              <span>WhatsApp</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                const target =
+                  confirmedPopupOrder.payment_method === 'cod' || isPaid
+                    ? `/thank-you?order=${encodeURIComponent(confirmedPopupOrder.order_number)}`
+                    : `/payment/${encodeURIComponent(confirmedPopupOrder.order_number)}`;
+                setConfirmedPopupOrder(null);
+                navigate(target);
+              }}
+              className="min-h-[40px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
+            >
+              {confirmedPopupOrder.payment_method === 'cod' || isPaid ? 'View Order' : 'Pay Now'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (cart.length === 0) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-24 text-center space-y-4">
-        <h1 className="text-3xl font-semibold text-[#1F2937]">Nothing in Checkout</h1>
+      <div className="mx-auto max-w-md px-4 py-20 text-center space-y-4">
+        <h1 className="text-2xl font-semibold text-[#1F2937]">Nothing in Checkout</h1>
         <p className="text-sm text-[#6B7280]">Add items to your shopping bag before proceeding to checkout.</p>
         <Button onClick={() => navigate('/collections/all')}>Browse Collection</Button>
       </div>
@@ -463,11 +635,11 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 py-10">
-      <div className="flex items-center justify-between border-b border-[#E8E8E8] pb-5 mb-8">
+    <div className="mx-auto max-w-[600px] px-4 py-8 sm:py-10">
+      <div className="flex items-center justify-between border-b border-[#E8E8E8] pb-4 mb-6">
         <div>
-          <h1 className="text-3xl font-semibold text-[#1F2937]">Checkout</h1>
-          <p className="text-xs text-[#6B7280] mt-1">Express Checkout &amp; Local Payments across Pakistan</p>
+          <h1 className="text-2xl font-semibold text-[#1F2937]">Checkout</h1>
+          <p className="text-xs text-[#6B7280] mt-0.5">Fast, secure checkout across Pakistan</p>
         </div>
         {!customer && (
           <button
@@ -475,209 +647,174 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
             onClick={() => navigate('/account')}
             className="text-xs font-medium text-[#1F2937] hover:underline cursor-pointer"
           >
-            Already have an account? Sign in →
+            Sign in →
           </button>
         )}
       </div>
 
-      <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left: Form */}
-        <div className="lg:col-span-7 space-y-8">
-          {savedAddresses.length > 0 && (
-            <div className="rounded-xl border border-[#E8E8E8] bg-white p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Saved Addresses</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {savedAddresses.map((addr) => (
-                  <button
-                    key={addr.id}
-                    type="button"
-                    onClick={() => {
-                      setName(addr.name);
-                      setPhone(addr.phone);
-                      setAddressLine(addr.address_line);
-                      setCity(addr.city);
-                      setProvince(addr.province);
-                      setPostalCode(addr.postal_code);
-                    }}
-                    className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-3 text-left text-xs hover:border-[#1F2937] cursor-pointer transition-colors"
-                  >
-                    <p className="font-semibold text-[#1F2937]">{addr.name}</p>
-                    <p className="text-[#6B7280] mt-0.5">{addr.address_line}, {addr.city}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Contact */}
-          <div className="rounded-xl border border-[#E8E8E8] bg-white p-6 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <h2 className="text-xl font-semibold text-[#1F2937]">1. Contact Information</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Email Address"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onBlur={captureAbandonedCart}
-                placeholder="ayesha@example.pk"
-              />
-              <div>
-                <Input
-                  label="Mobile Number (03XXXXXXXXX)"
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  onBlur={captureAbandonedCart}
-                  placeholder="03001234567"
-                />
-                {phone.trim().length > 0 && !isValidPkMobile(phone) && (
-                  <p className="text-[11px] text-[#DC2626] mt-1">Use valid format: 03XXXXXXXXX (11 digits starting with 03)</p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Shipping Address */}
-          <div className="rounded-xl border border-[#E8E8E8] bg-white p-6 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <h2 className="text-xl font-semibold text-[#1F2937]">2. Delivery Address</h2>
-            <Input label="Full Name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ayesha Khan" />
-            <Input
-              label="Street Address, House / Apartment & Sector"
-              required
-              value={addressLine}
-              onChange={(e) => setAddressLine(e.target.value)}
-              placeholder="House 14, Street 6, DHA Phase 5"
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-[#374151]">City</label>
-                <select
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white text-[#1F2937] px-3 py-2.5 text-sm min-h-[42px] focus:border-[#1F2937] focus:outline-none"
+      <form onSubmit={handlePlaceOrder} className="space-y-5">
+        {savedAddresses.length > 0 && (
+          <div className="rounded-xl border border-[#E8E8E8] bg-white p-4 space-y-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Saved Addresses</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {savedAddresses.map((addr) => (
+                <button
+                  key={addr.id}
+                  type="button"
+                  onClick={() => {
+                    setName(addr.name);
+                    setPhone(addr.phone);
+                    setAddressLine(addr.address_line);
+                    setCity(addr.city);
+                    setProvince(addr.province);
+                    setPostalCode(addr.postal_code);
+                  }}
+                  className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-2.5 text-left text-xs hover:border-[#1F2937] cursor-pointer transition-colors"
                 >
-                  {shippingZones.map((z) => (
-                    <option key={z.id} value={z.city} className="bg-white text-[#1F2937]">
-                      {z.city}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <Input label="Province" required value={province} onChange={(e) => setProvince(e.target.value)} />
-              <Input label="Postal Code" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="54000" />
-            </div>
-
-            {selectedZone && (
-              <div className="flex items-center justify-between rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-4 py-3 text-xs">
-                <span className="flex items-center gap-2 font-medium text-[#1F2937]">
-                  <Truck className="h-4 w-4 text-[#1F2937]" />
-                  {selectedZone.name} ({selectedZone.estimated_days})
-                </span>
-                <span className="font-semibold text-[#1F2937] tabular-nums">
-                  {computedShipping === 0 ? 'FREE' : formatMoney(computedShipping, currency)}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Payment Method */}
-          <div className="rounded-xl border border-[#E8E8E8] bg-white p-6 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xl font-semibold text-[#1F2937]">3. Payment Method *</h2>
-              <span className="text-[11px] uppercase tracking-wider text-[#6B7280]">Select one to continue</span>
-            </div>
-            <div className="space-y-2.5">
-              {paymentOptions.map((m) => (
-                <label
-                  key={m.id}
-                  className={`flex items-start gap-3 rounded-xl border p-3.5 transition-colors ${
-                    !m.selectable
-                      ? 'border-[#E8E8E8] bg-[#F7F7F8] opacity-60 cursor-not-allowed'
-                      : paymentMethod === m.id
-                      ? 'border-[#1F2937] bg-[#F7F7F8] cursor-pointer'
-                      : 'border-[#E8E8E8] bg-white hover:border-[#D1D5DB] cursor-pointer'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="payment_method"
-                    disabled={!m.selectable}
-                    checked={paymentMethod === m.id}
-                    onChange={() => m.selectable && setPaymentMethod(m.id)}
-                    className="mt-1 accent-[#1F2937]"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-medium text-[#1F2937]">{m.label}</p>
-                      {m.badge && (
-                        <Badge tone={m.selectable ? 'success' : 'neutral'}>{m.badge}</Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-[#6B7280] mt-0.5">{m.sub}</p>
-                  </div>
-                </label>
+                  <p className="font-semibold text-[#1F2937]">{addr.name}</p>
+                  <p className="text-[#6B7280] mt-0.5 truncate">{addr.address_line}, {addr.city}</p>
+                </button>
               ))}
             </div>
+          </div>
+        )}
 
-            {paymentMethod && paymentMethod !== 'cod' && (
-              <div className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5 text-xs text-[#1F2937]">
-                {paymentMethod === 'bank_transfer'
-                  ? 'Bank account details & screenshot upload will open immediately after placing your order.'
-                  : 'You will be taken directly to the payment completion step after placing your order.'}
-              </div>
-            )}
-
-            <Input label="Order Notes (Optional)" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Delivery gate instructions..." />
-            {/* Anti-spam honeypot */}
-            <input
-              type="text"
-              tabIndex={-1}
-              autoComplete="off"
-              value={honeypot}
-              onChange={(e) => setHoneypot(e.target.value)}
-              className="hidden"
-              aria-hidden="true"
+        {/* 1. Contact */}
+        <div className="rounded-xl border border-[#E8E8E8] bg-white p-4 sm:p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#6B7280]">1. Contact Details</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Email Address"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onBlur={captureAbandonedCart}
+              placeholder="ayesha@example.pk"
             />
+            <div>
+              <Input
+                label="Mobile Number (03XXXXXXXXX)"
+                type="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                onBlur={captureAbandonedCart}
+                placeholder="03001234567"
+              />
+              {phone.trim().length > 0 && !isValidPkMobile(phone) && (
+                <p className="text-[11px] text-[#DC2626] mt-1">Format: 03XXXXXXXXX</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 2. Delivery Location */}
+        <div className="rounded-xl border border-[#E8E8E8] bg-white p-4 sm:p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#6B7280]">2. Delivery Location</h2>
+          <Input label="Full Name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ayesha Khan" />
+          <Input
+            label="Street Address, House / Apartment & Sector"
+            required
+            value={addressLine}
+            onChange={(e) => setAddressLine(e.target.value)}
+            placeholder="House 14, Street 6, DHA Phase 5"
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-[#374151]">City</label>
+              <select
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full rounded-lg border border-[#E8E8E8] bg-white text-[#1F2937] px-3 py-2.5 text-sm min-h-[42px] focus:border-[#1F2937] focus:outline-none"
+              >
+                {shippingZones.map((z) => (
+                  <option key={z.id} value={z.city} className="bg-white text-[#1F2937]">
+                    {z.city}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Input label="Province" required value={province} onChange={(e) => setProvince(e.target.value)} />
+            <div className="col-span-2 sm:col-span-1">
+              <Input label="Postal Code" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="54000" />
+            </div>
           </div>
 
-          {formError && (
-            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#DC2626]">
-              {formError}
+          {selectedZone && (
+            <div className="flex items-center justify-between rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5 text-xs">
+              <span className="flex items-center gap-2 font-medium text-[#1F2937]">
+                <Truck className="h-3.5 w-3.5 text-[#1F2937]" />
+                {selectedZone.name} ({selectedZone.estimated_days})
+              </span>
+              <span className="font-semibold text-[#1F2937] tabular-nums">
+                {computedShipping === 0 ? 'FREE' : formatMoney(computedShipping, currency)}
+              </span>
             </div>
           )}
 
-          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-            <Lock className="h-4 w-4" />
-            <span>
-              {submitting
-                ? 'Creating Order...'
-                : paymentMethod === 'cod'
-                ? `Place COD Order · ${formatMoney(grandTotal, currency)}`
-                : `Continue to Payment · ${formatMoney(grandTotal, currency)}`}
-            </span>
-          </Button>
+          {/* Save customer details permanently */}
+          <label className="flex items-center gap-2.5 rounded-lg border border-[#E8E8E8] bg-white px-3 py-2.5 text-xs text-[#374151] cursor-pointer hover:bg-[#F7F7F8]">
+            <input
+              type="checkbox"
+              checked={saveDetails}
+              onChange={(e) => setSaveDetails(e.target.checked)}
+              className="h-4 w-4 rounded accent-[#1F2937] cursor-pointer"
+            />
+            <span>Save my details permanently for future orders</span>
+          </label>
         </div>
 
-        {/* Right: Order Summary */}
-        <aside className="lg:col-span-5 lg:sticky lg:top-24 rounded-xl border border-[#E8E8E8] bg-white p-6 space-y-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <h2 className="text-xl font-semibold text-[#1F2937]">Order Summary</h2>
-          <div className="divide-y divide-[#E8E8E8] max-h-80 overflow-y-auto">
-            {cart.map((item) => (
-              <div key={item.variant_id} className="py-3 flex items-center gap-3">
-                <ProductImage src={item.image} alt={item.title} className="h-14 w-14 rounded-lg border border-[#E8E8E8] shrink-0" />
+        {/* 3. Payment Method */}
+        <div className="rounded-xl border border-[#E8E8E8] bg-white p-4 sm:p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#6B7280]">3. Payment Method *</h2>
+          <div className="space-y-2">
+            {paymentOptions.map((m) => (
+              <label
+                key={m.id}
+                className={`flex items-start gap-3 rounded-xl border p-3 transition-colors ${
+                  !m.selectable
+                    ? 'border-[#E8E8E8] bg-[#F7F7F8] opacity-60 cursor-not-allowed'
+                    : paymentMethod === m.id
+                    ? 'border-[#1F2937] bg-[#F7F7F8] cursor-pointer'
+                    : 'border-[#E8E8E8] bg-white hover:border-[#D1D5DB] cursor-pointer'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment_method"
+                  disabled={!m.selectable}
+                  checked={paymentMethod === m.id}
+                  onChange={() => m.selectable && setPaymentMethod(m.id)}
+                  className="mt-1 accent-[#1F2937]"
+                />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-[#1F2937] truncate">{item.title}</p>
-                  <p className="text-xs text-[#6B7280]">
-                    {item.variant_title} × {item.quantity}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-[#1F2937]">{m.label}</p>
+                    {m.badge && (
+                      <Badge tone={m.selectable ? 'success' : 'neutral'}>{m.badge}</Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#6B7280] mt-0.5">{m.sub}</p>
                 </div>
-                <span className="text-sm font-medium text-[#1F2937] tabular-nums">{formatMoney(item.price * item.quantity, currency)}</span>
-              </div>
+              </label>
             ))}
           </div>
 
+          <Input label="Order Notes (Optional)" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Delivery gate instructions..." />
+          <input
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+            className="hidden"
+            aria-hidden="true"
+          />
+        </div>
+
+        {/* Compact Promo & Totals Inline (No bloated side panel) */}
+        <div className="rounded-xl border border-[#E8E8E8] bg-white p-4 sm:p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Tag className="h-3.5 w-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -695,10 +832,10 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
           </div>
 
           {availableCredit > 0 && (
-            <label className="flex items-center justify-between gap-3 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs cursor-pointer">
+            <label className="flex items-center justify-between gap-3 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-2 text-xs cursor-pointer">
               <span className="flex items-center gap-2 font-medium text-[#1F2937]">
                 <Wallet className="h-4 w-4 text-[#15803D]" />
-                Apply Store Credit ({formatMoney(availableCredit, currency)} available)
+                Apply Store Credit ({formatMoney(availableCredit, currency)})
               </span>
               <input
                 type="checkbox"
@@ -709,9 +846,9 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
             </label>
           )}
 
-          <div className="space-y-2 border-t border-[#E8E8E8] pt-4 text-sm tabular-nums">
+          <div className="space-y-1.5 text-xs sm:text-sm tabular-nums pt-1">
             <div className="flex justify-between text-[#6B7280]">
-              <span>Subtotal</span>
+              <span>Subtotal ({cart.length} {cart.length === 1 ? 'item' : 'items'})</span>
               <span className="text-[#1F2937]">{formatMoney(cartSubtotal, currency)}</span>
             </div>
             {discountAmount > 0 && (
@@ -732,19 +869,34 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
             )}
             {appliedCredit > 0 && (
               <div className="flex justify-between text-[#15803D]">
-                <span>Store Credit Applied</span>
+                <span>Store Credit</span>
                 <span>-{formatMoney(appliedCredit, currency)}</span>
               </div>
             )}
-            <div className="flex justify-between border-t border-[#E8E8E8] pt-3 text-base font-semibold text-[#1F2937]">
+            <div className="flex justify-between border-t border-[#E8E8E8] pt-2.5 text-base font-semibold text-[#1F2937]">
               <span>Total</span>
               <span>{formatMoney(grandTotal, currency)}</span>
             </div>
           </div>
-          <p className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3 py-2 text-[11px] text-[#6B7280] leading-relaxed">
+          <p className="text-[11px] text-[#6B7280] leading-relaxed">
             {getReturnPolicyStatement(getReturnDays(settings))}
           </p>
-        </aside>
+        </div>
+
+        {formError && (
+          <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#DC2626]">
+            {formError}
+          </div>
+        )}
+
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          <Lock className="h-4 w-4" />
+          <span>
+            {submitting
+              ? 'Placing Order...'
+              : `Complete Order · ${formatMoney(grandTotal, currency)}`}
+          </span>
+        </Button>
       </form>
     </div>
   );

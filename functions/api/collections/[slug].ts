@@ -207,18 +207,14 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext<{ slug: s
       }
     }
 
-    if (productRows.length === 0) {
-      const seed = getSeedCollectionProducts(slug);
-      if (seed.products.length > 0) {
-        return json({ collection: collection || seed.collection, ...sortAndFilter(seed.products, url.searchParams, page, limit) }, 200, {}, ctx.request);
-      }
-    }
-
     const hydrated = await hydrateProducts(ctx.env, productRows);
-    return json({ collection, ...sortAndFilter(hydrated, url.searchParams, page, limit) }, 200, {}, ctx.request);
+    return json(
+      { collection, ...sortAndFilter(hydrated, url.searchParams, page, limit) },
+      200,
+      { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' },
+      ctx.request
+    );
   } catch {
-    const seed = getSeedCollectionProducts(slug);
-    if (!seed.collection) return errorJson('Collection not found.', 404, ctx.request);
-    return json({ collection: seed.collection, ...sortAndFilter(seed.products, url.searchParams, page, limit) }, 200, {}, ctx.request);
+    return errorJson('Could not load collection products.', 500, ctx.request);
   }
 });

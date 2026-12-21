@@ -46,6 +46,7 @@ import type {
   Product,
   Review,
   ShippingZone,
+  ShowcaseConfig,
   StaffUser,
 } from '../types/store';
 import {
@@ -192,6 +193,7 @@ export function AdminPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [showcaseItems, setShowcaseItems] = useState<AdminShowcaseItem[]>([]);
+  const [showcaseConfig, setShowcaseConfig] = useState<ShowcaseConfig | undefined>(undefined);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderSearch, setOrderSearch] = useState('');
@@ -321,12 +323,15 @@ export function AdminPage() {
         setProducts(pRes.products || []);
         setCategories(cRes.categories || []);
       } else if (tab === 'showcase') {
-        const [sRes, pRes] = await Promise.all([
+        const [sRes, pRes, cRes] = await Promise.all([
           apiFetch<any>('/api/admin/showcase', { authScope: 'admin' }),
           apiFetch<any>('/api/admin/products', { authScope: 'admin' }),
+          apiFetch<any>('/api/admin/collections', { authScope: 'admin' }),
         ]);
         setShowcaseItems(sRes.items || []);
+        if (sRes.config) setShowcaseConfig(sRes.config);
         setProducts(pRes.products || []);
+        setCollectionsList(cRes.collections || []);
       } else if (tab === 'categories') {
         const cRes = await apiFetch<any>('/api/admin/categories', { authScope: 'admin' });
         setCategories(cRes.categories || []);
@@ -1200,6 +1205,8 @@ export function AdminPage() {
                 lowStockThreshold={Number(settings?.low_stock_threshold ?? 5)}
                 globalSearch={topbarSearch}
                 onRefresh={async () => {
+                  window.dispatchEvent(new Event('obkd:catalog-updated'));
+                  window.dispatchEvent(new Event('obkd:showcase-updated'));
                   await loadTab();
                   await refreshBootstrap();
                 }}
@@ -1208,13 +1215,16 @@ export function AdminPage() {
             </Suspense>
           )}
 
-          {/* 3. COLLECTION SHOWCASE */}
+          {/* 3. COLLECTION & SHOES SHOWCASE */}
           {tab === 'showcase' && (
             <Suspense fallback={<PanelSkeleton />}>
               <AdminShowcaseManager
                 items={showcaseItems}
                 products={products}
+                collections={collectionsList}
+                config={showcaseConfig}
                 onRefresh={async () => {
+                  window.dispatchEvent(new Event('obkd:showcase-updated'));
                   await loadTab();
                   await refreshBootstrap();
                 }}

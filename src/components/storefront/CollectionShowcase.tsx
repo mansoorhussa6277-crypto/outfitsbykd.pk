@@ -8,13 +8,16 @@ import { ZoomableFrontImage } from '../showcase/ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from '../showcase/ShopifyCheckoutModal';
 import { SEED_SHOWCASE_DRESSES } from '../../data/seedCatalog';
 import { AutoFitGarmentFace } from './AutoFitGarmentHanger';
-import type { Product, ProductVariant, ShowcaseDress } from '../../types/store';
+import type { Product, ProductVariant, ShowcaseConfig, ShowcaseDress } from '../../types/store';
 
 interface CollectionShowcaseProps {
   dresses?: ShowcaseDress[];
   defaultCenterIndex?: number;
   embedded?: boolean;
   previewMode?: boolean;
+  eyebrow?: string;
+  heading?: string;
+  subtitle?: string;
 }
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
@@ -228,23 +231,30 @@ interface BuySnapshot {
   reducedMotion: boolean;
 }
 
-const SHOWCASE_CACHE_TTL_MS = 5 * 60 * 1000;
-let cachedShowcasePayload: { dresses: ShowcaseDress[]; defaultCenterIndex?: number; fetchedAt: number } | null = null;
+let cachedShowcasePayload: { dresses: ShowcaseDress[]; defaultCenterIndex?: number; config?: Partial<ShowcaseConfig>; fetchedAt: number } | null = null;
 
-const INITIAL_SEED_DRESSES = SEED_SHOWCASE_DRESSES.slice(0, 7);
+const DEFAULT_DRESS_EYEBROW = 'Outfits By KD · Atelier Lineup';
+const DEFAULT_DRESS_HEADING = 'Collection Showcase';
+const DEFAULT_DRESS_SUBTITLE = 'Hover any piece to open · Drag to shake · Click for details';
 
 export function CollectionShowcase({
   dresses: dressesProp,
   defaultCenterIndex,
   embedded = false,
   previewMode = false,
+  eyebrow,
+  heading,
+  subtitle,
 }: CollectionShowcaseProps) {
   const { settings, currency, addToCart, showToast, guestSessionId } = useStore();
 
   const [liveDresses, setLiveDresses] = useState<ShowcaseDress[]>(
-    () => dressesProp || cachedShowcasePayload?.dresses || INITIAL_SEED_DRESSES
+    () => dressesProp ?? cachedShowcasePayload?.dresses ?? []
   );
-  const [loading, setLoading] = useState<boolean>(false);
+  const [liveConfig, setLiveConfig] = useState<Partial<ShowcaseConfig>>(
+    () => cachedShowcasePayload?.config ?? {}
+  );
+  const [loading, setLoading] = useState<boolean>(() => dressesProp === undefined && cachedShowcasePayload === null);
   const [loadError, setLoadError] = useState(false);
 
   const dresses = useMemo<ShowcaseDress[]>(() => {
@@ -334,7 +344,7 @@ export function CollectionShowcase({
     };
   }, []);
 
-  // Load dresses from prefetch / cache / API when uncontrolled
+  // Load live dresses and headings from API when uncontrolled
   useEffect(() => {
     if (dressesProp !== undefined) {
       setLoading(false);
@@ -342,82 +352,48 @@ export function CollectionShowcase({
       return;
     }
     let cancelled = false;
-    const isCacheFresh =
-      cachedShowcasePayload &&
-      cachedShowcasePayload.dresses.length > 0 &&
-      Date.now() - cachedShowcasePayload.fetchedAt < SHOWCASE_CACHE_TTL_MS;
-
-    if (cachedShowcasePayload && cachedShowcasePayload.dresses.length > 0) {
-      setLiveDresses(cachedShowcasePayload.dresses);
-      if (typeof cachedShowcasePayload.defaultCenterIndex === 'number') {
-        setSelectedIndex(
-          Math.max(0, Math.min(cachedShowcasePayload.defaultCenterIndex, cachedShowcasePayload.dresses.length - 1))
-        );
-      }
-      setLoading(false);
-      setLoadError(false);
-      if (isCacheFresh) return;
-    }
-
-    (async () => {
+    const loadShowcase = async (usePrefetch: boolean) => {
       try {
         let data: any = null;
         const win = window as any;
-        if (win.__OBKD_PREFETCH__?.showcase) {
+        if (usePrefetch && win.__OBKD_PREFETCH__?.showcase) {
           const p = win.__OBKD_PREFETCH__.showcase;
           win.__OBKD_PREFETCH__.showcase = null;
           data = await p;
         }
         if (!data) {
-          const res = await fetch('/api/showcase');
+          const res = await fetch('/api/showcase', { cache: 'no-store' });
           if (!res.ok) throw new Error('Failed to load showcase');
           data = await res.json();
         }
         if (cancelled) return;
-        const list = Array.isArray(data?.dresses) ? data.dresses.slice(0, 7) : [];
-        if (list.length > 0) {
-          const centerIdx = typeof data?.defaultCenterIndex === 'number' ? data.defaultCenterIndex : undefined;
-          cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx, fetchedAt: Date.now() };
-          setLiveDresses((prev) => {
-            const same =
-              prev.length === list.length &&
-              prev.every(
-                (item, idx) =>
-                  item.id === list[idx]?.id &&
-                  resolveAssetUrl(item.sideImage, item.frontImage) ===
-                    resolveAssetUrl(list[idx]?.sideImage, list[idx]?.frontImage) &&
-                  resolveAssetUrl(item.frontImage) === resolveAssetUrl(list[idx]?.frontImage) &&
-                  item.price === list[idx]?.price &&
-                  item.salePrice === list[idx]?.salePrice
-              );
-            return same ? prev : list;
-          });
-          if (centerIdx !== undefined) {
-            setSelectedIndex(Math.max(0, Math.min(centerIdx, list.length - 1)));
-          }
-        } else {
-          const seedList = INITIAL_SEED_DRESSES;
-          const seedCenter = seedList.findIndex((d) => d.isDefaultCenter);
-          const idx = seedCenter >= 0 ? seedCenter : Math.min(3, Math.max(0, seedList.length - 1));
-          cachedShowcasePayload = { dresses: seedList, defaultCenterIndex: idx, fetchedAt: Date.now() };
-          setLiveDresses(seedList);
-          setSelectedIndex(idx);
-        }
+        const list = Array.isArray(data?.dresses) ? data.dresses.slice(0, 15) : [];
+        const cfg = data?.config && typeof data.config === 'object' ? data.config : {};
+        const centerIdx = typeof data?.defaultCenterIndex === 'number' ? data.defaultCenterIndex : 0;
+        cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx, config: cfg, fetchedAt: Date.now() };
+        setLiveConfig(cfg);
+        setLiveDresses(list);
+        setSelectedIndex(list.length > 0 ? Math.max(0, Math.min(centerIdx, list.length - 1)) : 0);
+        setLoadError(false);
       } catch {
-        if (!cancelled) {
-          const seedCenter = SEED_SHOWCASE_DRESSES.findIndex((d) => d.isDefaultCenter);
-          const idx = seedCenter >= 0 ? seedCenter : Math.min(3, Math.max(0, SEED_SHOWCASE_DRESSES.length - 1));
-          setLiveDresses(SEED_SHOWCASE_DRESSES);
-          setSelectedIndex(idx);
+        if (!cancelled && !cachedShowcasePayload) {
+          setLiveDresses(SEED_SHOWCASE_DRESSES.slice(0, 7));
           setLoadError(false);
         }
       } finally {
         if (!cancelled) setLoading(false);
       }
-    })();
+    };
 
+    loadShowcase(true);
+    const onUpdated = () => {
+      cachedShowcasePayload = null;
+      loadShowcase(false);
+    };
+    window.addEventListener('obkd:showcase-updated', onUpdated);
     return () => {
       cancelled = true;
+      window.removeEventListener('obkd:showcase-updated', onUpdated);
     };
   }, [dressesProp]);
 
@@ -1939,19 +1915,19 @@ export function CollectionShowcase({
 
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-8 md:pt-10 pb-2 text-center">
         <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
-          Outfits By KD · Atelier Lineup
+          {eyebrow ?? liveConfig.dressEyebrow ?? DEFAULT_DRESS_EYEBROW}
         </p>
         <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]">
-          Collection Showcase
+          {heading ?? liveConfig.dressHeading ?? DEFAULT_DRESS_HEADING}
         </h2>
         <p
           className={`mt-2 text-xs text-[#6B7280] transition-opacity duration-500 ${
             hasInteracted ? 'opacity-80' : 'opacity-100'
           }`}
         >
-          {supportsHover
-            ? 'Hover any piece to open · Drag to shake · Click for details'
-            : 'Swipe or tap to preview · Tap again for details'}
+          {subtitle ?? liveConfig.dressSubtitle ?? (supportsHover
+            ? DEFAULT_DRESS_SUBTITLE
+            : 'Swipe or tap to preview · Tap again for details')}
         </p>
       </div>
 

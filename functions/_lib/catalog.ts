@@ -3,6 +3,25 @@ import { getSupabaseAdmin, isSupabaseConfigured, must, STORAGE_BUCKET } from './
 import { safeJsonParse } from './http';
 
 const SIDE_MAP_OBJECT = 'showcase-meta/side-images.json';
+const SHOWCASE_CONFIG_OBJECT = 'showcase-meta/config.json';
+
+export interface ShowcaseConfig {
+  dressEyebrow: string;
+  dressHeading: string;
+  dressSubtitle: string;
+  shoeEyebrow: string;
+  shoeHeading: string;
+  shoeSubtitle: string;
+}
+
+export const DEFAULT_SHOWCASE_CONFIG: ShowcaseConfig = {
+  dressEyebrow: 'Outfits By KD · Atelier Lineup',
+  dressHeading: 'Collection Showcase',
+  dressSubtitle: 'Hover any piece to open · Drag to shake · Click for details',
+  shoeEyebrow: 'Outfits By KD · Footwear Studio',
+  shoeHeading: 'Footwear Collection',
+  shoeSubtitle: 'Drag, swipe or hover to inspect · Click the front pair for details',
+};
 
 export const STARTER_SHOWCASE_SIDE_BY_KEY: Record<string, string> = {
   'kd-charcoal-sherwani-01': '/src/assets/images/cutout_charcoal_side.webp',
@@ -13,6 +32,53 @@ export const STARTER_SHOWCASE_SIDE_BY_KEY: Record<string, string> = {
   'kd-slate-indigo-07': '/src/assets/images/cutout_slate_side.webp',
   'kd-sandstone-kaftan-06': '/src/assets/images/cutout_espresso_side.webp',
 };
+
+export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
+  if (!isSupabaseConfigured(env)) return { ...DEFAULT_SHOWCASE_CONFIG };
+  try {
+    const { data, error } = await getSupabaseAdmin(env).storage.from(STORAGE_BUCKET).download(SHOWCASE_CONFIG_OBJECT);
+    if (!error && data) {
+      const text = await data.text();
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          dressEyebrow: typeof parsed.dressEyebrow === 'string' ? parsed.dressEyebrow : DEFAULT_SHOWCASE_CONFIG.dressEyebrow,
+          dressHeading: typeof parsed.dressHeading === 'string' ? parsed.dressHeading : DEFAULT_SHOWCASE_CONFIG.dressHeading,
+          dressSubtitle: typeof parsed.dressSubtitle === 'string' ? parsed.dressSubtitle : DEFAULT_SHOWCASE_CONFIG.dressSubtitle,
+          shoeEyebrow: typeof parsed.shoeEyebrow === 'string' ? parsed.shoeEyebrow : DEFAULT_SHOWCASE_CONFIG.shoeEyebrow,
+          shoeHeading: typeof parsed.shoeHeading === 'string' ? parsed.shoeHeading : DEFAULT_SHOWCASE_CONFIG.shoeHeading,
+          shoeSubtitle: typeof parsed.shoeSubtitle === 'string' ? parsed.shoeSubtitle : DEFAULT_SHOWCASE_CONFIG.shoeSubtitle,
+        };
+      }
+    }
+  } catch {
+    // Fallback cleanly to defaults
+  }
+  return { ...DEFAULT_SHOWCASE_CONFIG };
+}
+
+export async function saveShowcaseConfig(env: Env, updates: Partial<ShowcaseConfig>): Promise<ShowcaseConfig> {
+  const current = await loadShowcaseConfig(env);
+  const next: ShowcaseConfig = {
+    dressEyebrow: typeof updates.dressEyebrow === 'string' ? updates.dressEyebrow.trim() : current.dressEyebrow,
+    dressHeading: typeof updates.dressHeading === 'string' ? updates.dressHeading.trim() : current.dressHeading,
+    dressSubtitle: typeof updates.dressSubtitle === 'string' ? updates.dressSubtitle.trim() : current.dressSubtitle,
+    shoeEyebrow: typeof updates.shoeEyebrow === 'string' ? updates.shoeEyebrow.trim() : current.shoeEyebrow,
+    shoeHeading: typeof updates.shoeHeading === 'string' ? updates.shoeHeading.trim() : current.shoeHeading,
+    shoeSubtitle: typeof updates.shoeSubtitle === 'string' ? updates.shoeSubtitle.trim() : current.shoeSubtitle,
+  };
+  if (!isSupabaseConfigured(env)) return next;
+  try {
+    const payload = new TextEncoder().encode(JSON.stringify(next));
+    await getSupabaseAdmin(env).storage.from(STORAGE_BUCKET).upload(SHOWCASE_CONFIG_OBJECT, payload, {
+      contentType: 'application/json',
+      upsert: true,
+    });
+  } catch {
+    // Non-fatal metadata persistence warning
+  }
+  return next;
+}
 
 export async function loadShowcaseSideMap(env: Env): Promise<Record<string, string>> {
   if (!isSupabaseConfigured(env)) return { ...STARTER_SHOWCASE_SIDE_BY_KEY };

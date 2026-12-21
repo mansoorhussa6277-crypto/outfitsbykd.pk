@@ -176,7 +176,7 @@ export function AdminModal({
   onClose,
   title,
   subtitle,
-  maxWidth = 'max-w-3xl',
+  maxWidth = 'max-w-2xl',
   children,
 }: {
   open: boolean;

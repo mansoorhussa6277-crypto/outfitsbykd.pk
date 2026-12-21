@@ -36,8 +36,9 @@ export const SEED_SETTINGS: SiteSettings = {
   whatsapp_number: '923709317114',
   address: 'Malikpur, Main Chakri Road Rawalpindi, Pakistan',
   social_links: {
-    instagram: 'https://instagram.com/outfitsbykd',
-    facebook: 'https://facebook.com/outfitsbykd',
+    instagram: 'https://www.instagram.com/outfitsbykd02/',
+    facebook: 'https://www.facebook.com/outfitsbykd',
+    tiktok: 'https://www.tiktok.com/@outfits.kd.02',
   },
   currency: 'PKR',
   tax_percent: 0,
