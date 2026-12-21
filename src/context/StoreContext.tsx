@@ -159,14 +159,51 @@ interface CachedBootstrapSnapshot {
   shippingZones: ShippingZone[];
 }
 
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 function readBootstrapCache(): CachedBootstrapSnapshot | null {
   try {
     const raw = window.localStorage.getItem(BOOTSTRAP_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !parsed.settings) return null;
-    return parsed as CachedBootstrapSnapshot;
+    if (!isPlainObject(parsed) || !isPlainObject(parsed.settings)) {
+      window.localStorage.removeItem(BOOTSTRAP_CACHE_KEY);
+      return null;
+    }
+    const rawMenus = isPlainObject(parsed.menus) ? parsed.menus : {};
+    const header = Array.isArray(rawMenus.header) && rawMenus.header.length > 0 ? rawMenus.header : SEED_MENUS.header;
+    const footerShop =
+      Array.isArray(rawMenus.footerShop) && rawMenus.footerShop.length > 0 ? rawMenus.footerShop : SEED_MENUS.footerShop;
+    const footerHelp =
+      Array.isArray(rawMenus.footerHelp) && rawMenus.footerHelp.length > 0 ? rawMenus.footerHelp : SEED_MENUS.footerHelp;
+    const homepageSections =
+      Array.isArray(parsed.homepageSections) && parsed.homepageSections.length > 0
+        ? parsed.homepageSections.filter(isPlainObject)
+        : SEED_HOMEPAGE_SECTIONS;
+    const collections =
+      Array.isArray(parsed.collections) && parsed.collections.length > 0
+        ? parsed.collections.filter(isPlainObject)
+        : SEED_COLLECTIONS;
+    const shippingZones =
+      Array.isArray(parsed.shippingZones) && parsed.shippingZones.length > 0
+        ? parsed.shippingZones.filter(isPlainObject)
+        : SEED_SHIPPING_ZONES;
+
+    return {
+      settings: { ...SEED_SETTINGS, ...parsed.settings } as SiteSettings,
+      menus: { header, footerShop, footerHelp },
+      homepageSections: homepageSections.length > 0 ? (homepageSections as HomepageSection[]) : SEED_HOMEPAGE_SECTIONS,
+      collections: collections.length > 0 ? (collections as Collection[]) : SEED_COLLECTIONS,
+      shippingZones: shippingZones.length > 0 ? (shippingZones as ShippingZone[]) : SEED_SHIPPING_ZONES,
+    };
   } catch {
+    try {
+      window.localStorage.removeItem(BOOTSTRAP_CACHE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     return null;
   }
 }
@@ -377,8 +414,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!data) {
           data = await apiFetch<any>('/api/bootstrap');
         }
-        if (data && data.settings) {
-          const rawMenus = data.menus || {};
+        if (data && isPlainObject(data) && isPlainObject(data.settings)) {
+          const rawMenus = isPlainObject(data.menus) ? data.menus : {};
           const nextMenus = {
             header: Array.isArray(rawMenus.header) && rawMenus.header.length > 0 ? rawMenus.header : SEED_MENUS.header,
             footerShop:
@@ -390,13 +427,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 ? rawMenus.footerHelp
                 : SEED_MENUS.footerHelp,
           };
-          const rawSections = Array.isArray(data.homepageSections) ? data.homepageSections : [];
-          const rawCollections = Array.isArray(data.collections) ? data.collections : [];
-          const rawZones = Array.isArray(data.shippingZones) ? data.shippingZones : [];
-          const nextSections = rawSections.length > 0 ? rawSections : SEED_HOMEPAGE_SECTIONS;
-          const nextCollections = rawCollections.length > 0 ? rawCollections : SEED_COLLECTIONS;
-          const nextZones = rawZones.length > 0 ? rawZones : SEED_SHIPPING_ZONES;
-          const nextSettings = Object.keys(data.settings).length > 0 ? { ...SEED_SETTINGS, ...data.settings } : SEED_SETTINGS;
+          const rawSections = Array.isArray(data.homepageSections) ? data.homepageSections.filter(isPlainObject) : [];
+          const rawCollections = Array.isArray(data.collections) ? data.collections.filter(isPlainObject) : [];
+          const rawZones = Array.isArray(data.shippingZones) ? data.shippingZones.filter(isPlainObject) : [];
+          const nextSections = rawSections.length > 0 ? (rawSections as HomepageSection[]) : SEED_HOMEPAGE_SECTIONS;
+          const nextCollections = rawCollections.length > 0 ? (rawCollections as Collection[]) : SEED_COLLECTIONS;
+          const nextZones = rawZones.length > 0 ? (rawZones as ShippingZone[]) : SEED_SHIPPING_ZONES;
+          const nextSettings =
+            Object.keys(data.settings).length > 0 ? ({ ...SEED_SETTINGS, ...data.settings } as SiteSettings) : SEED_SETTINGS;
           setSettings(nextSettings);
           setMenus(nextMenus);
           setHomepageSections(nextSections);
@@ -541,7 +579,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       const variantTitle = [variant.option1, variant.option2, variant.option3].filter(Boolean).join(' / ');
-      const image = product.images[0]?.url || '/src/assets/images/garment_charcoal_tunic_1796932376341.webp';
+      const image = product.images?.[0]?.url || '/src/assets/images/garment_charcoal_tunic_1796932376341.webp';
 
       const newItem: CartItem = {
         product_id: product.id,
@@ -627,8 +665,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (product: Product) => {
       trackAnalyticsEvent('view_item', {
         currency: 'PKR',
-        value: product.variants[0]?.price || 0,
-        items: [{ item_id: product.variants[0]?.sku || product.id, item_name: product.title }],
+        value: product.variants?.[0]?.price || 0,
+        items: [{ item_id: product.variants?.[0]?.sku || product.id, item_name: product.title }],
       });
       setRecentlyViewedIds((prev) => {
         const next = [product.id, ...prev.filter((id) => id !== product.id)].slice(0, 8);

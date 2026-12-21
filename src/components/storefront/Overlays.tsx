@@ -463,35 +463,40 @@ export function QuickViewModal() {
 
   useEffect(() => {
     if (!quickViewProduct) return;
-    const firstAvail = quickViewProduct.variants.find((v) => v.stock_quantity > 0) || quickViewProduct.variants[0];
-    setSelectedOpt1(firstAvail?.option1 || quickViewProduct.options[0]?.values[0] || '');
-    setSelectedOpt2(firstAvail?.option2 || quickViewProduct.options[1]?.values[0] || '');
+    const variants = Array.isArray(quickViewProduct.variants) ? quickViewProduct.variants : [];
+    const options = Array.isArray(quickViewProduct.options) ? quickViewProduct.options : [];
+    const firstAvail = variants.find((v) => v.stock_quantity > 0) || variants[0];
+    setSelectedOpt1(firstAvail?.option1 || options[0]?.values?.[0] || '');
+    setSelectedOpt2(firstAvail?.option2 || options[1]?.values?.[0] || '');
   }, [quickViewProduct]);
 
   const activeVariant = useMemo(() => {
     if (!quickViewProduct) return null;
+    const variants = Array.isArray(quickViewProduct.variants) ? quickViewProduct.variants : [];
+    const options = Array.isArray(quickViewProduct.options) ? quickViewProduct.options : [];
     return (
-      quickViewProduct.variants.find(
+      variants.find(
         (v) =>
-          (!quickViewProduct.options[0] || v.option1 === selectedOpt1) &&
-          (!quickViewProduct.options[1] || v.option2 === selectedOpt2)
-      ) || quickViewProduct.variants[0]
+          (!options[0] || v.option1 === selectedOpt1) &&
+          (!options[1] || v.option2 === selectedOpt2)
+      ) || variants[0] || null
     );
   }, [quickViewProduct, selectedOpt1, selectedOpt2]);
 
   const firstValidImageUrl =
-    quickViewProduct?.images?.find((img) => Boolean(img?.url && String(img.url).trim()))?.url || '';
+    (Array.isArray(quickViewProduct?.images) ? quickViewProduct.images : []).find((img) => Boolean(img?.url && String(img.url).trim()))?.url || '';
   const cleanImageUrl = resolveCleanProductImageUrl(firstValidImageUrl);
   const isFootwearItem =
-    quickViewProduct?.product_type?.toLowerCase() === 'footwear' || isFootwearImageUrl(cleanImageUrl);
+    (quickViewProduct?.product_type || '').toLowerCase() === 'footwear' || isFootwearImageUrl(cleanImageUrl);
   const price = Number(activeVariant?.price ?? 0);
   const compareAt = activeVariant?.compare_at_price != null ? Number(activeVariant.compare_at_price) : null;
   const hasSale = Boolean(compareAt && compareAt > price);
   const inStock = activeVariant
     ? Number(activeVariant.stock_quantity ?? 0) > 0 || Boolean(activeVariant.allow_backorder)
     : false;
-  const opt1 = quickViewProduct?.options[0];
-  const opt2 = quickViewProduct?.options[1];
+  const safeOptions = Array.isArray(quickViewProduct?.options) ? quickViewProduct.options : [];
+  const opt1 = safeOptions[0];
+  const opt2 = safeOptions[1];
   const variantLabel = [selectedOpt1, selectedOpt2].filter(Boolean).join(' / ');
   const whatsappNumber = (settings?.whatsapp_number || '923709317114').replace(/[^0-9]/g, '') || '923709317114';
   const whatsappUrl = quickViewProduct

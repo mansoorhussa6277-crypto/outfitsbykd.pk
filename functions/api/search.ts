@@ -13,7 +13,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
   const db = getSupabaseAdmin(ctx.env);
   const [products, collections] = await Promise.all([
     must<any[]>(db.from('products').select('*').eq('status', 'active').is('deleted_at', null).order('id', { ascending: false }).limit(80)),
-    must<any[]>(db.from('collections').select('*').eq('is_visible', 1)),
+    must<any[]>(db.from('collections').select('*')),
   ]);
 
   const matchedProducts = products

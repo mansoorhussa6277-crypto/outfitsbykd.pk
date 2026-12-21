@@ -103,9 +103,11 @@ export function ProductPage({ slug }: { slug: string }) {
         setReviews(res.reviews || []);
         setBreakdown(res.breakdown || []);
         setRelated(res.related || []);
-        const firstAvail = p.variants.find((v) => v.stock_quantity > 0) || p.variants[0];
-        setSelectedOpt1(firstAvail?.option1 || p.options[0]?.values[0] || '');
-        setSelectedOpt2(firstAvail?.option2 || p.options[1]?.values[0] || '');
+        const variants = Array.isArray(p.variants) ? p.variants : [];
+        const options = Array.isArray(p.options) ? p.options : [];
+        const firstAvail = variants.find((v) => v.stock_quantity > 0) || variants[0];
+        setSelectedOpt1(firstAvail?.option1 || options[0]?.values?.[0] || '');
+        setSelectedOpt2(firstAvail?.option2 || options[1]?.values?.[0] || '');
         recordProductView(p);
 
         // Inject JSON-LD Product & BreadcrumbList schema + SEO Title
@@ -125,7 +127,7 @@ export function ProductPage({ slug }: { slug: string }) {
             '@type': 'Offer',
             priceCurrency: 'PKR',
             price: firstAvail?.price || 0,
-            availability: p.variants.some((v) => v.stock_quantity > 0)
+            availability: variants.some((v) => v.stock_quantity > 0)
               ? 'https://schema.org/InStock'
               : 'https://schema.org/OutOfStock',
           },
@@ -854,7 +856,7 @@ export function ProductPage({ slug }: { slug: string }) {
                     )}
                     <div className="flex items-center gap-2 pt-1">
                       <span className="keep-round flex h-6 w-6 items-center justify-center bg-[#F7F7F8] border border-[#E8E8E8] text-[10px] font-semibold uppercase text-[#1F2937]">
-                        {rev.author_name.slice(0, 1)}
+                        {(rev.author_name || 'P').slice(0, 1)}
                       </span>
                       <p className="text-xs text-[#6B7280]">
                         {rev.author_name} {rev.verified_purchase ? '· Verified Buyer' : ''}
@@ -1006,10 +1008,10 @@ export function ProductPage({ slug }: { slug: string }) {
       <Modal
         open={sizeChartOpen}
         onClose={() => setSizeChartOpen(false)}
-        title={product.product_type.toLowerCase().includes('footwear') ? 'Peshawari Footwear Size Guide' : 'Atelier Garment Size Guide'}
+        title={(product.product_type || '').toLowerCase().includes('footwear') ? 'Peshawari Footwear Size Guide' : 'Atelier Garment Size Guide'}
         maxWidth="max-w-lg"
       >
-        {product.product_type.toLowerCase().includes('footwear') ? (
+        {(product.product_type || '').toLowerCase().includes('footwear') ? (
           <div className="space-y-3">
             <p className="text-xs text-[#6B7280]">
               Measure from heel to longest toe while standing. If between sizes, choose the larger EU size.

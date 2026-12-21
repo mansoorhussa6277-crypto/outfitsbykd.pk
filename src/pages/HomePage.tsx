@@ -291,18 +291,61 @@ const HOME_CACHE_TTL_MS = 5 * 60 * 1000;
 const HOME_CACHE_STORAGE_KEY = 'obkd_home_cache_v1';
 let cachedHomePayload: { data: HomeDataPayload; fetchedAt: number } | null = null;
 
+function isValidRecord(value: unknown): value is Record<string, any> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function sanitizeProducts(raw: unknown): Product[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isValidRecord).map((p) => ({
+    ...p,
+    variants: Array.isArray(p.variants) ? p.variants : [],
+    images: Array.isArray(p.images) ? p.images : [],
+    options: Array.isArray(p.options) ? p.options : [],
+  })) as Product[];
+}
+
+function sanitizeHomePayload(raw: unknown): HomeDataPayload | null {
+  if (!isValidRecord(raw)) return null;
+  const featured = sanitizeProducts(raw.featuredProducts);
+  const arrivals = sanitizeProducts(raw.newArrivals);
+  const best = sanitizeProducts(raw.bestSellers);
+  const reviews = Array.isArray(raw.reviews) ? (raw.reviews.filter(isValidRecord) as Array<Review & { product_slug?: string }>) : [];
+  const blogPosts = Array.isArray(raw.blogPosts) ? (raw.blogPosts.filter(isValidRecord) as BlogPost[]) : [];
+
+  return {
+    featuredProducts: featured.length > 0 ? featured : getSeedFeaturedProducts(),
+    newArrivals: arrivals.length > 0 ? arrivals : getSeedNewArrivals(),
+    bestSellers: best.length > 0 ? best : getSeedBestSellers(),
+    reviews: reviews.length > 0 ? reviews : SEED_REVIEWS,
+    blogPosts: blogPosts.length > 0 ? blogPosts : SEED_BLOG_POSTS,
+  };
+}
+
 function readInitialHomePayload(): { data: HomeDataPayload; fetchedAt: number } | null {
   if (cachedHomePayload) return cachedHomePayload;
   try {
     const raw = window.localStorage.getItem(HOME_CACHE_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.data && typeof parsed.fetchedAt === 'number') {
-      cachedHomePayload = parsed;
-      return parsed;
+    if (!isValidRecord(parsed) || !isValidRecord(parsed.data) || typeof parsed.fetchedAt !== 'number' || !Number.isFinite(parsed.fetchedAt)) {
+      window.localStorage.removeItem(HOME_CACHE_STORAGE_KEY);
+      return null;
     }
+    const sanitized = sanitizeHomePayload(parsed.data);
+    if (!sanitized) {
+      window.localStorage.removeItem(HOME_CACHE_STORAGE_KEY);
+      return null;
+    }
+    const entry = { data: sanitized, fetchedAt: parsed.fetchedAt };
+    cachedHomePayload = entry;
+    return entry;
   } catch {
-    // Ignore storage errors
+    try {
+      window.localStorage.removeItem(HOME_CACHE_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
   }
   return null;
 }
@@ -357,20 +400,11 @@ export function HomePage() {
           res = await apiFetch<any>('/api/home');
         }
         if (!cancelled && res && typeof res === 'object') {
-          const featured = Array.isArray(res.featuredProducts) ? res.featuredProducts : [];
-          const arrivals = Array.isArray(res.newArrivals) ? res.newArrivals : [];
-          const best = Array.isArray(res.bestSellers) ? res.bestSellers : [];
-          const reviews = Array.isArray(res.reviews) ? res.reviews : [];
-          const blogs = Array.isArray(res.blogPosts) ? res.blogPosts : [];
-          const nextData: HomeDataPayload = {
-            featuredProducts: featured.length > 0 ? featured : getSeedFeaturedProducts(),
-            newArrivals: arrivals.length > 0 ? arrivals : getSeedNewArrivals(),
-            bestSellers: best.length > 0 ? best : getSeedBestSellers(),
-            reviews: reviews.length > 0 ? reviews : SEED_REVIEWS,
-            blogPosts: blogs.length > 0 ? blogs : SEED_BLOG_POSTS,
-          };
-          saveHomePayload(nextData);
-          setData(nextData);
+          const nextData = sanitizeHomePayload(res);
+          if (nextData) {
+            saveHomePayload(nextData);
+            setData(nextData);
+          }
         }
       } catch {
         // Keep currently rendered cached/seed data on transient network failure

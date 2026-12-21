@@ -371,19 +371,21 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
   const { currency, wishlistIds, toggleWishlist, setQuickViewProduct, settings } = useStore();
   const [hovered, setHovered] = useState(false);
 
-  const primaryVariant = product.variants.find((v) => v.stock_quantity > 0) || product.variants[0];
-  const inStock = product.variants.some((v) => v.stock_quantity > 0 || v.allow_backorder);
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const images = Array.isArray(product.images) ? product.images : [];
+  const primaryVariant = variants.find((v) => v.stock_quantity > 0) || variants[0];
+  const inStock = variants.some((v) => v.stock_quantity > 0 || v.allow_backorder);
   const price = primaryVariant?.price ?? 0;
   const compareAt = primaryVariant?.compare_at_price ?? null;
   const discountPct = compareAt && compareAt > price ? Math.round(((compareAt - price) / compareAt) * 100) : 0;
   const isSaved = wishlistIds.includes(product.id);
 
-  const primaryObj = product.images[0];
-  const secondaryObj = product.images[1];
+  const primaryObj = images[0];
+  const secondaryObj = images[1];
   const activeImgObj = hovered && secondaryObj ? secondaryObj : primaryObj;
   const activeUrl = resolveCleanProductImageUrl(activeImgObj?.url);
   const isFootwear =
-    product.product_type?.toLowerCase() === 'footwear' || isFootwearImageUrl(activeUrl);
+    (product.product_type || '').toLowerCase() === 'footwear' || isFootwearImageUrl(activeUrl);
   const cardFit = product.image_fit === 'contain' || isFootwear ? 'contain' : 'cover';
   const objectPosition = `${activeImgObj?.focal_x ?? 50}% ${activeImgObj?.focal_y ?? 0}%`;
 
