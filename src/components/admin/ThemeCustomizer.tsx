@@ -471,23 +471,17 @@ export function ThemeCustomizer({
               previewDevice === 'mobile' ? 'max-w-[375px]' : 'max-w-full'
             }`}
           >
-            {annConfig.enabled && (() => {
-              const rawBg = String(annConfig.bg_color || '').toLowerCase();
-              const rawTx = String(annConfig.text_color || '').toLowerCase();
-              const isDarkBg = ['#18181b', '#0a0a0a', '#121212', '#000000', '#111111'].includes(rawBg);
-              const isLightTx = ['#faf9f6', '#ffffff', '#f2efe9', '#fff'].includes(rawTx);
-              return (
-                <div
-                  className="px-4 py-1.5 text-center text-[10px] tracking-[0.12em] uppercase truncate border-b border-[#E8E8E8]"
-                  style={{
-                    backgroundColor: isDarkBg ? '#F7F7F8' : annConfig.bg_color,
-                    color: isDarkBg || isLightTx ? '#1F2937' : annConfig.text_color,
-                  }}
-                >
-                  {annMessages[0] || 'Delivery All Over Pakistan | Easy 7-Day Exchange'}
-                </div>
-              );
-            })()}
+            {annConfig.enabled && (
+              <div
+                className="px-4 py-1.5 text-center text-[10px] tracking-[0.12em] uppercase truncate border-b border-[#E8E8E8]"
+                style={{
+                  backgroundColor: annConfig.bg_color || '#F7F7F8',
+                  color: annConfig.text_color || '#1F2937',
+                }}
+              >
+                {annMessages[0] || 'Delivery All Over Pakistan | Easy 7-Day Exchange'}
+              </div>
+            )}
 
             <div className="flex items-center justify-between border-b border-[#E8E8E8] bg-white px-4 py-2 text-[10px]">
               <span className="font-semibold tracking-wider text-[#1F2937]">
@@ -1443,10 +1437,14 @@ export function ThemeCustomizer({
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await apiFetch('/api/admin/blog', { method: 'POST', authScope: 'admin', body: JSON.stringify(newPost) });
-                setNewPost({ title: '', excerpt: '', content: '' });
-                loadTab();
-                showToast('Journal article published', 'success');
+                try {
+                  await apiFetch('/api/admin/blog', { method: 'POST', authScope: 'admin', body: JSON.stringify(newPost) });
+                  setNewPost({ title: '', excerpt: '', content: '' });
+                  loadTab();
+                  showToast('Journal article published', 'success');
+                } catch (err: any) {
+                  showToast(err?.message || 'Failed to publish journal article', 'error');
+                }
               }}
               className="space-y-3"
             >

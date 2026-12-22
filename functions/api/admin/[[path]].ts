@@ -2256,7 +2256,6 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
   if (parts[0] === 'reviews' && parts[1] && method === 'PATCH') {
     const rid = Number(parts[1]);
-    const existingRev = await mustMaybe<any>(db.from('reviews').select('id, product_id').eq('id', rid).maybeSingle());
     const body = await readJsonBody<{ status?: string; reply?: string }>(ctx.request);
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.status !== undefined && ALLOWED_REVIEW_STATUSES.has(String(body.status))) {
@@ -2264,26 +2263,11 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     }
     if (body.reply !== undefined) patch.reply = String(body.reply || '');
     await mustExec(db.from('reviews').update(patch).eq('id', rid));
-    if (existingRev?.product_id) {
-      const pid = Number(existingRev.product_id);
-      const approved = await safeRows<any>(db.from('reviews').select('rating').eq('product_id', pid).eq('status', 'approved'));
-      const count = approved.length;
-      const avg = count > 0 ? Math.round((approved.reduce((s, r) => s + Number(r.rating || 0), 0) / count) * 10) / 10 : 0;
-      await db.from('products').update({ avg_rating: avg, review_count: count }).eq('id', pid);
-    }
     return json({ ok: true }, 200, {}, ctx.request);
   }
   if (parts[0] === 'reviews' && parts[1] && method === 'DELETE') {
     const rid = Number(parts[1]);
-    const existingRev = await mustMaybe<any>(db.from('reviews').select('id, product_id').eq('id', rid).maybeSingle());
     await mustExec(db.from('reviews').delete().eq('id', rid));
-    if (existingRev?.product_id) {
-      const pid = Number(existingRev.product_id);
-      const approved = await safeRows<any>(db.from('reviews').select('rating').eq('product_id', pid).eq('status', 'approved'));
-      const count = approved.length;
-      const avg = count > 0 ? Math.round((approved.reduce((s, r) => s + Number(r.rating || 0), 0) / count) * 10) / 10 : 0;
-      await db.from('products').update({ avg_rating: avg, review_count: count }).eq('id', pid);
-    }
     return json({ ok: true }, 200, {}, ctx.request);
   }
 

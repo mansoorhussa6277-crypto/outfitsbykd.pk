@@ -80,25 +80,6 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
     return errorJson(error?.message || 'Unable to save review right now.', 500, ctx.request);
   }
 
-  // Recompute product avg_rating & review_count so cards/stars update immediately
-  try {
-    const { data: allApproved } = await db
-      .from('reviews')
-      .select('rating')
-      .eq('product_id', productId)
-      .eq('status', 'approved');
-    if (Array.isArray(allApproved)) {
-      const count = allApproved.length;
-      const avg =
-        count > 0
-          ? Math.round((allApproved.reduce((s, r) => s + Number(r.rating || 0), 0) / count) * 10) / 10
-          : 0;
-      await db.from('products').update({ avg_rating: avg, review_count: count }).eq('id', productId);
-    }
-  } catch {
-    // non-fatal stats update
-  }
-
   return json(
     {
       ok: true,

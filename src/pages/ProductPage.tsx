@@ -63,7 +63,6 @@ export function ProductPage({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(true);
   const [product, setProduct] = useState<Product | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [breakdown, setBreakdown] = useState<Array<{ star: number; count: number }>>([]);
   const [related, setRelated] = useState<Product[]>([]);
   const [recentProducts, setRecentProducts] = useState<Product[]>([]);
 
@@ -89,6 +88,23 @@ export function ProductPage({ slug }: { slug: string }) {
   const [revPhotos, setRevPhotos] = useState<string[]>([]);
   const [reviewSort, setReviewSort] = useState<'recent' | 'highest'>('recent');
 
+  const revNamePrefilledRef = React.useRef(false);
+  useEffect(() => {
+    if (customer?.name && !revNamePrefilledRef.current && !revName) {
+      revNamePrefilledRef.current = true;
+      setRevName(customer.name);
+    }
+  }, [customer?.name, revName]);
+
+  const breakdown = useMemo(
+    () =>
+      [5, 4, 3, 2, 1].map((star) => ({
+        star,
+        count: reviews.filter((r) => Number(r.rating) === star).length,
+      })),
+    [reviews]
+  );
+
   useEffect(() => {
     setLoading(true);
     setActiveImageIdx(0);
@@ -104,7 +120,6 @@ export function ProductPage({ slug }: { slug: string }) {
         const p: Product = res.product;
         setProduct(p);
         setReviews(res.reviews || []);
-        setBreakdown(res.breakdown || []);
         setRelated(res.related || []);
         const variants = Array.isArray(p.variants) ? p.variants : [];
         const options = Array.isArray(p.options) ? p.options : [];
@@ -260,15 +275,13 @@ export function ProductPage({ slug }: { slug: string }) {
         }),
       });
       if (res.review) {
-        setReviews((prev) => {
-          const next = [res.review!, ...prev];
-          const avg =
-            next.length > 0
-              ? Math.round((next.reduce((s, r) => s + Number(r.rating || 0), 0) / next.length) * 10) / 10
-              : 0;
-          setProduct((p) => (p ? { ...p, avg_rating: avg, review_count: next.length } : p));
-          return next;
-        });
+        const nextReviews = [res.review, ...reviews];
+        const avg =
+          nextReviews.length > 0
+            ? Math.round((nextReviews.reduce((s, r) => s + Number(r.rating || 0), 0) / nextReviews.length) * 10) / 10
+            : 0;
+        setReviews(nextReviews);
+        setProduct((p) => (p ? { ...p, avg_rating: avg, review_count: nextReviews.length } : p));
       }
       window.dispatchEvent(new Event('obkd:catalog-updated'));
       showToast(res.message || 'Review published successfully', 'success');

@@ -198,6 +198,7 @@ export function AccountPage() {
       setAddrName('');
       setAddrPhone('');
       setAddrLine('');
+      setAddrPostal('');
       showToast('Address saved', 'success');
       loadDashboard();
     } catch (err: any) {
@@ -487,8 +488,13 @@ export function AccountPage() {
                 <button
                   type="button"
                   onClick={async () => {
-                    await apiFetch(`/api/account/addresses/${a.id}`, { method: 'DELETE' });
-                    loadDashboard();
+                    try {
+                      await apiFetch(`/api/account/addresses/${a.id}`, { method: 'DELETE' });
+                      showToast('Address removed', 'success');
+                      loadDashboard();
+                    } catch (err: any) {
+                      showToast(err?.message || 'Unable to remove address', 'error');
+                    }
                   }}
                   className="text-[#6B7280] hover:text-[#DC2626] p-1 cursor-pointer transition-colors"
                 >
@@ -544,11 +550,18 @@ export function AccountPage() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            await apiFetch('/api/account/profile', {
-              method: 'PUT',
-              body: JSON.stringify({ name: profName, phone: profPhone, accepts_marketing: true }),
-            });
-            showToast('Profile updated', 'success');
+            try {
+              const res = await apiFetch<{ ok: boolean; customer?: any }>('/api/account/profile', {
+                method: 'PUT',
+                body: JSON.stringify({ name: profName, phone: profPhone, accepts_marketing: true }),
+              });
+              if (res?.customer) {
+                setCustomer(res.customer);
+              }
+              showToast('Profile updated', 'success');
+            } catch (err: any) {
+              showToast(err?.message || 'Unable to update profile', 'error');
+            }
           }}
           className="max-w-md rounded-xl border border-[#E8E8E8] bg-white p-6 space-y-4"
         >

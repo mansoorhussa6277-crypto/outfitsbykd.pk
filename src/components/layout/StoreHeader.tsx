@@ -109,7 +109,7 @@ export function StoreHeader() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram"
-              className="text-[#6B7280] hover:text-[#1F2937] transition-colors"
+              className="text-current opacity-75 hover:opacity-100 transition-opacity"
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75">
                 <rect x="3" y="3" width="18" height="18" rx="4" />
@@ -122,7 +122,7 @@ export function StoreHeader() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Facebook"
-              className="text-[#6B7280] hover:text-[#1F2937] transition-colors"
+              className="text-current opacity-75 hover:opacity-100 transition-opacity"
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75">
                 <path d="M15 3h-3a4 4 0 0 0-4 4v3H5v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
@@ -133,7 +133,7 @@ export function StoreHeader() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="TikTok"
-              className="text-[#6B7280] hover:text-[#1F2937] transition-colors"
+              className="text-current opacity-75 hover:opacity-100 transition-opacity"
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
@@ -145,7 +145,7 @@ export function StoreHeader() {
             type="button"
             onClick={() => setBarDismissed(true)}
             aria-label="Dismiss announcement"
-            className="absolute right-2.5 rounded p-1 text-[#6B7280] hover:text-[#1F2937] transition-colors cursor-pointer"
+            className="absolute right-2.5 rounded p-1 text-current opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
           >
             <X className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>

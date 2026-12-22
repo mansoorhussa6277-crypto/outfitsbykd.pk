@@ -49,6 +49,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext<{ slug: s
         ? Math.round((reviews.reduce((s: number, r: any) => s + Number(r.rating || 0), 0) / count) * 10) / 10
         : 0;
     const breakdown = [5, 4, 3, 2, 1].map((rating) => ({
+      star: rating,
       rating,
       count: reviews.filter((r: any) => Number(r.rating) === rating).length,
     }));

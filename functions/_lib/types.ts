@@ -26,6 +26,8 @@ export interface CustomerUser {
   id: number;
   email: string;
   name: string;
+  phone?: string;
+  store_credit?: number;
 }
 
 export interface PagesContext<P extends Record<string, string | string[]> = Record<string, string>> {
