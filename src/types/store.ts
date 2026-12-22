@@ -156,6 +156,8 @@ export interface SiteSettings {
   store_name: string;
   logo_text: string;
   logo_url?: string;
+  footer_logo_url?: string;
+  footer_logo_text?: string;
   primary_color: string;
   secondary_color: string;
   bg_color: string;

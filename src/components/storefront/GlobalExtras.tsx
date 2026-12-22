@@ -1,7 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Check, MessageCircle, X } from 'lucide-react';
+import { ArrowUp, Check, MessageCircle, Package, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
+import { formatMoney } from '../../utils/format';
+import {
+  markReturningOrderPopupHandled,
+  readRecentCustomerOrder,
+  shouldShowReturningOrderPopup,
+  type RecentOrderRef,
+} from '../../utils/recentOrder';
+import { OrderDetailsModal } from './OrderDetailsModal';
 import { Button, Modal } from '../ui/DesignSystem';
 
 function getCookieFlag(name: string): boolean {
@@ -21,7 +29,7 @@ function setCookieFlag(name: string, maxAgeSeconds: number) {
 }
 
 export function GlobalExtras() {
-  const { settings, toasts, dismissToast, showToast, routePath } = useStore();
+  const { settings, currency, toasts, dismissToast, showToast, routePath } = useStore();
   const normalizedPath = routePath.split('?')[0];
   const isAdminRoute = normalizedPath === '/admin' || normalizedPath.startsWith('/admin/');
   const isMobileProductSticky = normalizedPath.startsWith('/products/');
@@ -30,6 +38,9 @@ export function GlobalExtras() {
   const [popupOpen, setPopupOpen] = useState(false);
   const [popupEmail, setPopupEmail] = useState('');
   const popupHandledRef = useRef(false);
+  const [returningOrder, setReturningOrder] = useState<RecentOrderRef | null>(null);
+  const [returningPromptOpen, setReturningPromptOpen] = useState(false);
+  const [returningDetailsOpen, setReturningDetailsOpen] = useState(false);
 
   const POPUP_COOKIE_KEY = 'outfitsbykd_popup_done';
 
@@ -48,6 +59,22 @@ export function GlobalExtras() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Returning customer order prompt: shown once per new open or hard/soft refresh,
+  // never repeated across SPA navigation.
+  useEffect(() => {
+    if (isAdminRoute) return;
+    if (!shouldShowReturningOrderPopup()) return;
+    const saved = readRecentCustomerOrder();
+    if (!saved) return;
+    const timer = window.setTimeout(() => {
+      if (!shouldShowReturningOrderPopup()) return;
+      markReturningOrderPopupHandled();
+      setReturningOrder(saved);
+      setReturningPromptOpen(true);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [isAdminRoute]);
 
   useEffect(() => {
     if (isAdminRoute || !settings?.popup_enabled || isPopupDone()) return;
@@ -193,6 +220,88 @@ export function GlobalExtras() {
             </form>
           </div>
         </Modal>
+      )}
+      {/* Returning Customer Recent Order Popup (Storefront Only, once per open/refresh) */}
+      {!isAdminRoute && returningPromptOpen && returningOrder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Your Recent Order"
+          className="fixed inset-0 z-[92] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              markReturningOrderPopupHandled();
+              setReturningPromptOpen(false);
+            }
+          }}
+        >
+          <div className="relative w-full max-w-[360px] rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-2xl space-y-4">
+            <button
+              type="button"
+              aria-label="Cancel"
+              onClick={() => {
+                markReturningOrderPopupHandled();
+                setReturningPromptOpen(false);
+              }}
+              className="absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#E8E8E8] text-[#6B7280] hover:text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="flex flex-col items-center text-center gap-2">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E8E8E8] bg-[#F7F7F8]">
+                <Package className="h-5 w-5 text-[#1F2937]" />
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.14em] text-[#6B7280]">Welcome Back</p>
+                <h2 className="mt-0.5 text-base font-semibold text-[#1F2937]">View Your Recent Order</h2>
+                <p className="mt-1 text-xs text-[#6B7280]">
+                  Check live payment status and tracking for order{' '}
+                  <span className="font-mono font-semibold text-[#1F2937]">{returningOrder.order_number}</span>
+                  {typeof returningOrder.total === 'number' && returningOrder.total > 0
+                    ? ` (${formatMoney(returningOrder.total, currency)})`
+                    : ''}
+                  .
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  markReturningOrderPopupHandled();
+                  setReturningPromptOpen(false);
+                }}
+                className="min-h-[40px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  markReturningOrderPopupHandled();
+                  setReturningPromptOpen(false);
+                  setReturningDetailsOpen(true);
+                }}
+                className="min-h-[40px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
+              >
+                View Details
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Order Details & Tracking Modal for Returning Customer */}
+      {!isAdminRoute && returningOrder && (
+        <OrderDetailsModal
+          open={returningDetailsOpen}
+          orderRef={{
+            order_number: returningOrder.order_number,
+            phone: returningOrder.phone,
+            email: returningOrder.email,
+          }}
+          onClose={() => setReturningDetailsOpen(false)}
+        />
       )}
     </>
   );

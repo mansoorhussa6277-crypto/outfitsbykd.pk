@@ -10,6 +10,14 @@ export const DEFAULT_HERO_SLIDER: HeroSliderSettings = {
   heightMobileVh: 70,
 };
 
+export function normalizeSocialUrl(raw: unknown, fallback: string): string {
+  const value = String(raw || '').trim();
+  if (!value) return fallback;
+  if (/^javascript:/i.test(value) || /^data:/i.test(value)) return fallback;
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value.replace(/^\/+/, '')}`;
+}
+
 export function resolveHeroBannerSources(
   slide?: Partial<Pick<HeroSlide, 'heroBannerDesktop' | 'heroBannerMobile'>> | null
 ): {
@@ -118,12 +126,27 @@ export function normalizeHeroConfig(section?: Partial<HomepageSection> | null): 
         focalX: clampNum(s.focalX, 0, 100, 50),
         focalY: clampNum(s.focalY, 0, 100, 35),
         overlayColor: s.overlayColor || '#FFFFFF',
-        overlayOpacity: 0,
+        overlayOpacity: clampNum(s.overlayOpacity, 0, 85, 0),
         eyebrow: '',
-        heading: s.heading ?? section?.title ?? 'Crafted for Warm Days & Quiet Evenings',
+        heading:
+          s.heading !== undefined && s.heading !== null
+            ? String(s.heading)
+            : section?.title !== undefined && section?.title !== null
+            ? String(section.title)
+            : 'Crafted for Warm Days & Quiet Evenings',
         subheading: '',
-        buttonText: s.buttonText ?? content.ctaText ?? 'Shop Now',
-        buttonLink: s.buttonLink ?? content.ctaUrl ?? '/collections/all',
+        buttonText:
+          s.buttonText !== undefined && s.buttonText !== null
+            ? String(s.buttonText)
+            : content.ctaText !== undefined && content.ctaText !== null
+            ? String(content.ctaText)
+            : 'Shop Now',
+        buttonLink:
+          s.buttonLink !== undefined && s.buttonLink !== null
+            ? String(s.buttonLink)
+            : content.ctaUrl !== undefined && content.ctaUrl !== null
+            ? String(content.ctaUrl)
+            : '/collections/all',
         secondaryText: '',
         secondaryLink: '',
         textAlign: 'left',

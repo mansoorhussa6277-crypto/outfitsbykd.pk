@@ -363,7 +363,7 @@ export function CollectionShowcase({
           data = await p;
         }
         if (!data) {
-          const res = await fetch('/api/showcase', { cache: 'no-store' });
+          const res = await fetch(`/api/showcase?_t=${Date.now()}`, { cache: 'no-store' });
           if (!res.ok) throw new Error('Failed to load showcase');
           data = await res.json();
         }

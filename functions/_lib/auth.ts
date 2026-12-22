@@ -172,7 +172,7 @@ export async function attachCustomer(request: Request, env: Env): Promise<Custom
   const payload = await extractBearerOrCookie(request, env, 'zayr_customer_session');
   if (!payload || payload.kind !== 'customer' || !isSupabaseConfigured(env)) return null;
   const row = await mustMaybe<CustomerUser>(
-    getSupabaseAdmin(env).from('customers').select('id, email, name').eq('id', payload.sub).maybeSingle()
+    getSupabaseAdmin(env).from('customers').select('id, email, name, phone, store_credit').eq('id', payload.sub).maybeSingle()
   );
   return row;
 }

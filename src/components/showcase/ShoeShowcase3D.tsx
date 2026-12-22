@@ -127,7 +127,7 @@ export function ShoeShowcase3D({
     let cancelled = false;
     const loadShoes = async () => {
       try {
-        const res = await fetch('/api/showcase', { cache: 'no-store' });
+        const res = await fetch(`/api/showcase?_t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('Failed to load shoes showcase');
         const data = await res.json();
         if (cancelled) return;

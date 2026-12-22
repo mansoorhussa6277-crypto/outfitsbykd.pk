@@ -22,6 +22,7 @@ import {
   compressFileToWebP,
   createDefaultHeroSlide,
   DEFAULT_HERO_SLIDER,
+  hexToRgba,
   normalizeHeroConfig,
   resolveHeroBannerSources,
 } from '../../utils/themeDefaults';
@@ -113,7 +114,13 @@ export function ThemeCustomizer({
   const desktopInputRef = useRef<HTMLInputElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
 
+  const skipNextContentSyncRef = useRef(false);
+
   useEffect(() => {
+    if (skipNextContentSyncRef.current) {
+      skipNextContentSyncRef.current = false;
+      return;
+    }
     const hero = contentData.sections.find((s: any) => s.type === 'hero');
     const norm = normalizeHeroConfig(hero);
     setSlides(norm.slides);
@@ -131,27 +138,36 @@ export function ThemeCustomizer({
 
   const currentSlide = slides[activeSlideIdx] || slides[0];
 
+  const findMenuByAliases = (menusList: any[], aliases: string[]) => {
+    const normalized = new Set(aliases.map((a) => a.toLowerCase()));
+    return (menusList || []).find((m: any) => normalized.has(String(m?.handle || '').toLowerCase()));
+  };
+
   const syncHeroIntoSections = (nextSlides: HeroSlide[], nextSlider: HeroSliderSettings) => {
     if (heroIdx < 0) return contentData.sections;
     const primary = nextSlides.find((s) => s.visible) || nextSlides[0];
     const copy = [...contentData.sections];
+    const existingHero = copy[heroIdx];
+    const nextHeading =
+      primary?.heading !== undefined && primary?.heading !== null ? String(primary.heading) : String(existingHero.title ?? '');
     copy[heroIdx] = {
-      ...copy[heroIdx],
-      title: primary?.heading || copy[heroIdx].title,
-      subtitle: primary?.subheading || copy[heroIdx].subtitle,
+      ...existingHero,
+      title: nextHeading,
+      subtitle: '',
       content: {
-        ...(copy[heroIdx].content || {}),
+        ...(existingHero.content || {}),
         heroBannerDesktop: primary?.heroBannerDesktop || '',
         heroBannerMobile: primary?.heroBannerMobile || '',
-        eyebrow: primary?.eyebrow || '',
-        ctaText: primary?.buttonText || 'Shop Now',
-        ctaUrl: primary?.buttonLink || '/collections/all',
-        secondaryText: primary?.secondaryText || '',
-        secondaryUrl: primary?.secondaryLink || '/collections/new-arrivals',
+        eyebrow: '',
+        ctaText: primary?.buttonText !== undefined ? String(primary.buttonText) : 'Shop Now',
+        ctaUrl: primary?.buttonLink !== undefined ? String(primary.buttonLink) : '/collections/all',
+        secondaryText: '',
+        secondaryUrl: '',
         slides: nextSlides,
         slider: nextSlider,
       },
     };
+    skipNextContentSyncRef.current = true;
     setContentData((prev: any) => ({ ...prev, sections: copy }));
     return copy;
   };
@@ -278,13 +294,17 @@ export function ThemeCustomizer({
     setSavingAll(true);
     try {
       const sectionsToSave = sectionsOverride || syncHeroIntoSections(slides, sliderSettings);
-      await apiFetch('/api/admin/homepage-sections', {
+      const secRes = await apiFetch<{ ok: boolean; sections?: any[] }>('/api/admin/homepage-sections', {
         method: 'PUT',
         authScope: 'admin',
         body: JSON.stringify({ sections: sectionsToSave }),
       });
 
-      await apiFetch('/api/admin/announcement-bar', {
+      const annRes = await apiFetch<{
+        ok: boolean;
+        announcementMessages?: string[];
+        announcementConfig?: AnnouncementConfig;
+      }>('/api/admin/announcement-bar', {
         method: 'PATCH',
         authScope: 'admin',
         body: JSON.stringify({
@@ -293,8 +313,9 @@ export function ThemeCustomizer({
         }),
       });
 
-      const footerShopMenu = contentData.menus.find((m: any) => m.handle === 'footer_shop');
-      const footerHelpMenu = contentData.menus.find((m: any) => m.handle === 'footer_help');
+      const footerShopMenu = findMenuByAliases(contentData.menus, ['footer_shop', 'footer-shop']);
+      const footerHelpMenu = findMenuByAliases(contentData.menus, ['footer_help', 'footer-help']);
+      let nextMenuItems = [...menuItemsLocal];
       for (const m of [footerShopMenu, footerHelpMenu].filter(Boolean)) {
         const items = menuItemsLocal
           .filter((it) => it.menu_id === m.id)
@@ -303,14 +324,44 @@ export function ThemeCustomizer({
             url: it.url,
             is_visible: it.is_visible === 0 ? 0 : 1,
           }));
-        await apiFetch(`/api/admin/menus/${m.id}/items`, {
+        const menuRes = await apiFetch<{ ok: boolean; items?: any[] }>(`/api/admin/menus/${m.id}/items`, {
           method: 'PUT',
           authScope: 'admin',
           body: JSON.stringify({ items }),
         });
+        if (Array.isArray(menuRes?.items)) {
+          nextMenuItems = [...nextMenuItems.filter((it) => it.menu_id !== m.id), ...menuRes.items];
+        }
       }
 
+      const persistedSections = Array.isArray(secRes?.sections) && secRes.sections.length > 0 ? secRes.sections : sectionsToSave;
+      const persistedHero = persistedSections.find((s: any) => s.type === 'hero');
+      const normHero = normalizeHeroConfig(persistedHero);
+      setSlides(normHero.slides);
+      setSliderSettings(normHero.slider);
+      setMenuItemsLocal(nextMenuItems);
+      if (Array.isArray(annRes?.announcementMessages)) setAnnMessages(annRes.announcementMessages);
+      if (annRes?.announcementConfig) setAnnConfig(annRes.announcementConfig);
+
+      skipNextContentSyncRef.current = true;
+      setContentData((prev: any) => ({
+        ...prev,
+        sections: persistedSections,
+        menuItems: nextMenuItems,
+        announcementMessages: Array.isArray(annRes?.announcementMessages)
+          ? annRes.announcementMessages
+          : prev?.announcementMessages,
+        announcementConfig: annRes?.announcementConfig || prev?.announcementConfig,
+      }));
+
+      try {
+        window.localStorage.removeItem('obkd_bootstrap_cache_v1');
+        window.localStorage.removeItem('obkd_home_cache_v1');
+      } catch {
+        // ignore storage errors
+      }
       await refreshBootstrap();
+      window.dispatchEvent(new Event('obkd:catalog-updated'));
       showToast('Saved successfully', 'success');
     } catch (err: any) {
       showToast(err.message || 'Failed to save theme changes', 'error');
@@ -338,7 +389,10 @@ export function ThemeCustomizer({
     await handleSaveAll(updated);
   };
 
-  const activeFooterMenu = contentData.menus.find((m: any) => m.handle === selectedFooterHandle);
+  const activeFooterMenu = findMenuByAliases(
+    contentData.menus,
+    selectedFooterHandle === 'footer_shop' ? ['footer_shop', 'footer-shop'] : ['footer_help', 'footer-help']
+  );
   const footerMenuItems = activeFooterMenu ? menuItemsLocal.filter((it) => it.menu_id === activeFooterMenu.id) : [];
 
   const updateFooterItemsForMenu = (menuId: number, nextMenuItems: any[]) => {
@@ -485,6 +539,13 @@ export function ThemeCustomizer({
                   ) : (
                     <div
                       className="absolute inset-0 h-full w-full bg-[radial-gradient(circle_at_top_right,#FFFFFF_0%,#F7F7F8_55%,#EFEFEF_100%)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {previewSlide.overlayOpacity > 0 && (
+                    <div
+                      className="pointer-events-none absolute inset-0 z-[5]"
+                      style={{ backgroundColor: hexToRgba(previewSlide.overlayColor || '#000000', previewSlide.overlayOpacity) }}
                       aria-hidden="true"
                     />
                   )}
@@ -1177,17 +1238,28 @@ export function ThemeCustomizer({
                 <h3 className="text-sm font-semibold text-[#1F2937]">Storefront Backdrop Photo</h3>
                 <p className="text-xs text-[#6B7280]">Optional texture photo behind the public storefront canvas.</p>
               </div>
-              {settings?.bg_image && (
+              {(settings?.bg_image || contentData.bgImage) && (
                 <button
                   type="button"
                   onClick={async () => {
-                    await apiFetch('/api/admin/theme-background', {
-                      method: 'PATCH',
-                      authScope: 'admin',
-                      body: JSON.stringify({ bg_image: '' }),
-                    });
-                    await refreshBootstrap();
-                    showToast('Storefront background reset', 'success');
+                    try {
+                      await apiFetch('/api/admin/theme-background', {
+                        method: 'PATCH',
+                        authScope: 'admin',
+                        body: JSON.stringify({ bg_image: '' }),
+                      });
+                      setContentData((prev: any) => (prev ? { ...prev, bgImage: '' } : prev));
+                      try {
+                        window.localStorage.removeItem('obkd_bootstrap_cache_v1');
+                      } catch {
+                        // ignore
+                      }
+                      await refreshBootstrap();
+                      window.dispatchEvent(new Event('obkd:catalog-updated'));
+                      showToast('Storefront background reset', 'success');
+                    } catch (err: any) {
+                      showToast(err?.message || 'Failed to reset background', 'error');
+                    }
                   }}
                   className="text-xs text-[#DC2626] hover:underline cursor-pointer"
                 >
@@ -1196,8 +1268,8 @@ export function ThemeCustomizer({
               )}
             </div>
             <div className="h-44 w-full overflow-hidden rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] flex items-center justify-center">
-              {settings?.bg_image ? (
-                <img src={settings.bg_image} alt="Storefront background preview" className="h-full w-full object-cover" />
+              {(contentData.bgImage || settings?.bg_image) ? (
+                <img src={contentData.bgImage || settings?.bg_image} alt="Storefront background preview" className="h-full w-full object-cover" />
               ) : (
                 <span className="text-xs text-[#6B7280]">Default Storefront Canvas</span>
               )}
@@ -1227,7 +1299,14 @@ export function ThemeCustomizer({
                       authScope: 'admin',
                       body: JSON.stringify({ bg_image: url }),
                     });
+                    setContentData((prev: any) => (prev ? { ...prev, bgImage: url } : prev));
+                    try {
+                      window.localStorage.removeItem('obkd_bootstrap_cache_v1');
+                    } catch {
+                      // ignore
+                    }
                     await refreshBootstrap();
+                    window.dispatchEvent(new Event('obkd:catalog-updated'));
                     showToast('Theme background photo updated', 'success');
                   } catch (err: any) {
                     showToast(err.message || 'Failed to upload background photo', 'error');
@@ -1300,20 +1379,41 @@ export function ThemeCustomizer({
                   <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       type="text"
-                      value={sec.title}
+                      value={sec.title ?? ''}
                       onChange={(e) => {
+                        const nextVal = e.target.value;
                         const copy = [...contentData.sections];
-                        copy[idx].title = e.target.value;
+                        if (sec.type === 'hero') {
+                          const norm = normalizeHeroConfig(sec);
+                          const primaryIdx = Math.max(
+                            0,
+                            norm.slides.findIndex((s) => s.visible !== false)
+                          );
+                          const nextSlides = norm.slides.map((s, sIdx) =>
+                            sIdx === primaryIdx ? { ...s, heading: nextVal } : s
+                          );
+                          copy[idx] = {
+                            ...sec,
+                            title: nextVal,
+                            content: { ...(sec.content || {}), slides: nextSlides, slider: norm.slider },
+                          };
+                          setSlides(nextSlides);
+                        } else {
+                          copy[idx] = { ...sec, title: nextVal };
+                        }
+                        skipNextContentSyncRef.current = true;
                         setContentData({ ...contentData, sections: copy });
                       }}
                       className="min-h-[36px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-medium text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
                     />
                     <input
                       type="text"
-                      value={sec.subtitle}
+                      value={sec.subtitle ?? ''}
                       onChange={(e) => {
+                        const nextVal = e.target.value;
                         const copy = [...contentData.sections];
-                        copy[idx].subtitle = e.target.value;
+                        copy[idx] = { ...sec, subtitle: nextVal };
+                        skipNextContentSyncRef.current = true;
                         setContentData({ ...contentData, sections: copy });
                       }}
                       className="min-h-[36px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
@@ -1325,7 +1425,8 @@ export function ThemeCustomizer({
                       checked={Boolean(sec.is_visible)}
                       onChange={(e) => {
                         const copy = [...contentData.sections];
-                        copy[idx].is_visible = e.target.checked ? 1 : 0;
+                        copy[idx] = { ...sec, is_visible: e.target.checked ? 1 : 0 };
+                        skipNextContentSyncRef.current = true;
                         setContentData({ ...contentData, sections: copy });
                       }}
                       className="accent-[#1F2937]"

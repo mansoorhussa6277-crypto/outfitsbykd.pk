@@ -1,5 +1,5 @@
 import { attachCustomer } from '../_lib/auth';
-import { getAllSettings } from '../_lib/catalog';
+import { getAllSettings, INTERNAL_SECTION_TYPES } from '../_lib/catalog';
 import { json, safeJsonParse, withErrorHandling } from '../_lib/http';
 import { getSupabaseAdmin, isSupabaseConfigured } from '../_lib/supabase';
 import type { PagesContext } from '../_lib/types';
@@ -28,21 +28,24 @@ function formatMenus(menus: any[], menuItems: any[]) {
   if (!Array.isArray(menus) || menus.length === 0) return SEED_MENUS;
   const itemsByMenu = new Map<number, any[]>();
   for (const it of menuItems) {
+    if (it.is_visible === 0) continue;
     const arr = itemsByMenu.get(it.menu_id) || [];
     arr.push(it);
     itemsByMenu.set(it.menu_id, arr);
   }
-  const byHandle = (handle: string) => {
-    const menu = menus.find((m) => String(m.handle || '').toLowerCase() === handle);
-    return menu ? itemsByMenu.get(menu.id) || [] : [];
+  const byHandles = (handles: string[]) => {
+    const normalized = new Set(handles.map((h) => h.toLowerCase()));
+    const menu = menus.find((m) => normalized.has(String(m.handle || '').toLowerCase()));
+    if (!menu) return null;
+    return itemsByMenu.get(menu.id) || [];
   };
-  const header = byHandle('header');
-  const footerShop = byHandle('footer-shop');
-  const footerHelp = byHandle('footer-help');
+  const header = byHandles(['header']);
+  const footerShop = byHandles(['footer_shop', 'footer-shop']);
+  const footerHelp = byHandles(['footer_help', 'footer-help']);
   return {
-    header: header.length > 0 ? header : SEED_MENUS.header,
-    footerShop: footerShop.length > 0 ? footerShop : SEED_MENUS.footerShop,
-    footerHelp: footerHelp.length > 0 ? footerHelp : SEED_MENUS.footerHelp,
+    header: header && header.length > 0 ? header : SEED_MENUS.header,
+    footerShop: footerShop !== null ? footerShop : SEED_MENUS.footerShop,
+    footerHelp: footerHelp !== null ? footerHelp : SEED_MENUS.footerHelp,
   };
 }
 
@@ -80,7 +83,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
           publicSettings[k] = safeJsonParse(v, SEED_SETTINGS.payment_methods);
         } else if (k === 'bank_details') {
           publicSettings[k] = safeJsonParse(v, SEED_SETTINGS.bank_details);
-        } else if (v !== null && v !== undefined && v !== '') {
+        } else if (v !== null && v !== undefined) {
           publicSettings[k] = v;
         }
       }
@@ -90,7 +93,9 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       publicSettings[k] = v;
     }
 
-    const sections = !sectionsRes.error && Array.isArray(sectionsRes.data) ? sectionsRes.data : [];
+    const sections = !sectionsRes.error && Array.isArray(sectionsRes.data)
+      ? sectionsRes.data.filter((s: any) => !INTERNAL_SECTION_TYPES.has(String(s.type || '')))
+      : [];
     const formattedSections =
       sections.length > 0
         ? sections.map((s: any) => ({

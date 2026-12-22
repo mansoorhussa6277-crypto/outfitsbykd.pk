@@ -1,5 +1,5 @@
 import { hydrateProducts } from '../../_lib/catalog';
-import { errorJson, json, withErrorHandling } from '../../_lib/http';
+import { errorJson, json, safeJsonParse, withErrorHandling } from '../../_lib/http';
 import { getSupabaseAdmin, isSupabaseConfigured, mustMaybe } from '../../_lib/supabase';
 import type { PagesContext } from '../../_lib/types';
 import { SEED_PRODUCTS, SEED_REVIEWS } from '../../_lib/seed';
@@ -9,7 +9,7 @@ function findSeedProduct(slug: string) {
   if (!product) return null;
   const reviews = SEED_REVIEWS.filter((r) => r.product_id === product.id);
   const related = SEED_PRODUCTS.filter((p) => p.id !== product.id).slice(0, 4);
-  return { product, reviews, related };
+  return { product, reviews, breakdown: [], related };
 }
 
 export const onRequestGet = withErrorHandling(async (ctx: PagesContext<{ slug: string }>) => {
@@ -38,11 +38,35 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext<{ slug: s
       db.from('reviews').select('*').eq('product_id', row.id).eq('status', 'approved').order('id', { ascending: false }),
       db.from('products').select('*').eq('status', 'active').is('deleted_at', null).neq('id', row.id).order('id', { ascending: false }).limit(4),
     ]);
-    const reviews = !reviewsRes.error && Array.isArray(reviewsRes.data) ? reviewsRes.data : [];
+    const rawReviews = !reviewsRes.error && Array.isArray(reviewsRes.data) ? reviewsRes.data : [];
+    const reviews = rawReviews.map((r: any) => ({
+      ...r,
+      photos: safeJsonParse<string[]>(r.photos, []),
+    }));
+    const count = reviews.length;
+    const avg =
+      count > 0
+        ? Math.round((reviews.reduce((s: number, r: any) => s + Number(r.rating || 0), 0) / count) * 10) / 10
+        : 0;
+    const breakdown = [5, 4, 3, 2, 1].map((rating) => ({
+      rating,
+      count: reviews.filter((r: any) => Number(r.rating) === rating).length,
+    }));
+
     const relatedRows = !relatedRes.error && Array.isArray(relatedRes.data) ? relatedRes.data : [];
     const related = relatedRows.length > 0 ? await hydrateProducts(ctx.env, relatedRows) : [];
 
-    return json({ product, reviews, related }, 200, {}, ctx.request);
+    return json(
+      {
+        product: { ...product, avg_rating: avg, review_count: count },
+        reviews,
+        breakdown,
+        related,
+      },
+      200,
+      {},
+      ctx.request
+    );
   } catch {
     const seed = findSeedProduct(slug);
     if (!seed) return errorJson('Product not found.', 404, ctx.request);

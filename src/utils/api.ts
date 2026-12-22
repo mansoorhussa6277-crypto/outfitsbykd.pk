@@ -32,6 +32,7 @@ export async function apiFetch<T = any>(
 
   const res = await fetch(url, {
     credentials: 'include',
+    cache: 'no-store',
     headers: mergedHeaders,
     ...rest,
   });

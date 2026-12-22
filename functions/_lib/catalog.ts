@@ -33,8 +33,120 @@ export const STARTER_SHOWCASE_SIDE_BY_KEY: Record<string, string> = {
   'kd-sandstone-kaftan-06': '/src/assets/images/cutout_espresso_side.webp',
 };
 
+export const INTERNAL_SECTION_TYPES = new Set(['showcase_config', 'footer_brand', 'showcase_side_images']);
+
+export interface FooterBrandMeta {
+  footer_logo_url: string;
+  footer_logo_text: string;
+}
+
+export const DEFAULT_FOOTER_BRAND: FooterBrandMeta = {
+  footer_logo_url: '',
+  footer_logo_text: '',
+};
+
+async function loadInternalConfigRow<T extends Record<string, any>>(
+  env: Env,
+  sectionType: string
+): Promise<Partial<T> | null> {
+  if (!isSupabaseConfigured(env)) return null;
+  try {
+    const { data, error } = await getSupabaseAdmin(env)
+      .from('homepage_sections')
+      .select('id, content')
+      .eq('type', sectionType)
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !data) return null;
+    const parsed = safeJsonParse<Record<string, any>>(data.content, {});
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<T>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function saveInternalConfigRow(
+  env: Env,
+  sectionType: string,
+  title: string,
+  payload: Record<string, any>,
+  position: number
+): Promise<void> {
+  if (!isSupabaseConfigured(env)) return;
+  const db = getSupabaseAdmin(env);
+  const now = new Date().toISOString();
+  const serialized = JSON.stringify(payload);
+  const { data: existingRows, error: findErr } = await db
+    .from('homepage_sections')
+    .select('id')
+    .eq('type', sectionType)
+    .order('id', { ascending: false });
+  if (findErr) throw new Error(findErr.message);
+
+  if (Array.isArray(existingRows) && existingRows.length > 0) {
+    const primaryId = existingRows[0].id;
+    const { error: updErr } = await db
+      .from('homepage_sections')
+      .update({
+        title,
+        content: serialized,
+        is_visible: 0,
+        position,
+        updated_at: now,
+      })
+      .eq('id', primaryId);
+    if (updErr) throw new Error(updErr.message);
+  } else {
+    const { error: insErr } = await db.from('homepage_sections').insert({
+      type: sectionType,
+      title,
+      subtitle: '',
+      content: serialized,
+      position,
+      is_visible: 0,
+      updated_at: now,
+    });
+    if (insErr) throw new Error(insErr.message);
+  }
+}
+
+export async function loadFooterBrandMeta(env: Env): Promise<FooterBrandMeta> {
+  const fromDb = await loadInternalConfigRow<FooterBrandMeta>(env, 'footer_brand');
+  if (!fromDb) return { ...DEFAULT_FOOTER_BRAND };
+  return {
+    footer_logo_url: typeof fromDb.footer_logo_url === 'string' ? fromDb.footer_logo_url : '',
+    footer_logo_text: typeof fromDb.footer_logo_text === 'string' ? fromDb.footer_logo_text : '',
+  };
+}
+
+export async function saveFooterBrandMeta(env: Env, updates: Partial<FooterBrandMeta>): Promise<FooterBrandMeta> {
+  const current = await loadFooterBrandMeta(env);
+  const next: FooterBrandMeta = {
+    footer_logo_url:
+      updates.footer_logo_url !== undefined ? String(updates.footer_logo_url || '').trim() : current.footer_logo_url,
+    footer_logo_text:
+      updates.footer_logo_text !== undefined ? String(updates.footer_logo_text || '').trim() : current.footer_logo_text,
+  };
+  await saveInternalConfigRow(env, 'footer_brand', 'Footer Brand Config', next, 998);
+  return next;
+}
+
 export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
   if (!isSupabaseConfigured(env)) return { ...DEFAULT_SHOWCASE_CONFIG };
+  // Primary live source: PostgreSQL homepage_sections (zero CDN cache)
+  const fromDb = await loadInternalConfigRow<ShowcaseConfig>(env, 'showcase_config');
+  if (fromDb) {
+    return {
+      dressEyebrow: typeof fromDb.dressEyebrow === 'string' ? fromDb.dressEyebrow : DEFAULT_SHOWCASE_CONFIG.dressEyebrow,
+      dressHeading: typeof fromDb.dressHeading === 'string' ? fromDb.dressHeading : DEFAULT_SHOWCASE_CONFIG.dressHeading,
+      dressSubtitle: typeof fromDb.dressSubtitle === 'string' ? fromDb.dressSubtitle : DEFAULT_SHOWCASE_CONFIG.dressSubtitle,
+      shoeEyebrow: typeof fromDb.shoeEyebrow === 'string' ? fromDb.shoeEyebrow : DEFAULT_SHOWCASE_CONFIG.shoeEyebrow,
+      shoeHeading: typeof fromDb.shoeHeading === 'string' ? fromDb.shoeHeading : DEFAULT_SHOWCASE_CONFIG.shoeHeading,
+      shoeSubtitle: typeof fromDb.shoeSubtitle === 'string' ? fromDb.shoeSubtitle : DEFAULT_SHOWCASE_CONFIG.shoeSubtitle,
+    };
+  }
+  // Legacy fallback if older config.json exists in Storage
   try {
     const { data, error } = await getSupabaseAdmin(env).storage.from(STORAGE_BUCKET).download(SHOWCASE_CONFIG_OBJECT);
     if (!error && data) {
@@ -68,20 +180,21 @@ export async function saveShowcaseConfig(env: Env, updates: Partial<ShowcaseConf
     shoeSubtitle: typeof updates.shoeSubtitle === 'string' ? updates.shoeSubtitle.trim() : current.shoeSubtitle,
   };
   if (!isSupabaseConfigured(env)) return next;
-  try {
-    const payload = new TextEncoder().encode(JSON.stringify(next));
-    await getSupabaseAdmin(env).storage.from(STORAGE_BUCKET).upload(SHOWCASE_CONFIG_OBJECT, payload, {
-      contentType: 'application/json',
-      upsert: true,
-    });
-  } catch {
-    // Non-fatal metadata persistence warning
-  }
+  await saveInternalConfigRow(env, 'showcase_config', 'Showcase Config', next, 999);
   return next;
 }
 
 export async function loadShowcaseSideMap(env: Env): Promise<Record<string, string>> {
   if (!isSupabaseConfigured(env)) return { ...STARTER_SHOWCASE_SIDE_BY_KEY };
+  const fromDb = await loadInternalConfigRow<Record<string, string>>(env, 'showcase_side_images');
+  if (fromDb && typeof fromDb === 'object') {
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(fromDb)) {
+      if (typeof v === 'string' && v.trim()) clean[k] = v.trim();
+    }
+    return { ...STARTER_SHOWCASE_SIDE_BY_KEY, ...clean };
+  }
+  // Legacy fallback if older side-images.json exists in Storage
   try {
     const { data, error } = await getSupabaseAdmin(env).storage.from(STORAGE_BUCKET).download(SIDE_MAP_OBJECT);
     if (!error && data) {
@@ -99,22 +212,21 @@ export async function loadShowcaseSideMap(env: Env): Promise<Record<string, stri
 
 export async function saveShowcaseSideMap(env: Env, updates: Record<string, string>): Promise<void> {
   if (!isSupabaseConfigured(env)) return;
-  const current = await loadShowcaseSideMap(env);
-  const next: Record<string, string> = { ...current };
+  const current = await loadInternalConfigRow<Record<string, string>>(env, 'showcase_side_images');
+  const next: Record<string, string> = {};
+  if (current && typeof current === 'object') {
+    for (const [k, v] of Object.entries(current)) {
+      if (typeof v === 'string' && v.trim()) next[k] = v.trim();
+    }
+  }
   for (const [k, v] of Object.entries(updates)) {
-    if (!k) continue;
-    if (v) next[k] = v;
-    else delete next[k];
+    const cleanKey = String(k || '').trim();
+    if (!cleanKey) continue;
+    const cleanVal = String(v || '').trim();
+    if (cleanVal) next[cleanKey] = cleanVal;
+    else delete next[cleanKey];
   }
-  try {
-    const payload = new TextEncoder().encode(JSON.stringify(next));
-    await getSupabaseAdmin(env).storage.from(STORAGE_BUCKET).upload(SIDE_MAP_OBJECT, payload, {
-      contentType: 'application/json',
-      upsert: true,
-    });
-  } catch {
-    // Non-fatal metadata persistence warning
-  }
+  await saveInternalConfigRow(env, 'showcase_side_images', 'Showcase Side Images', next, 997);
 }
 
 export function resolveShowcaseSideImage(
@@ -194,12 +306,16 @@ export async function hydrateProducts(env: Env, products: any[]): Promise<any[]>
 export async function getAllSettings(env: Env): Promise<Record<string, any>> {
   if (!isSupabaseConfigured(env)) return {};
   try {
-    const { data, error } = await getSupabaseAdmin(env)
-      .from('site_settings')
-      .select('*')
-      .eq('id', 1)
-      .maybeSingle();
-    if (error || !data) return {};
+    const [{ data, error }, footerMeta] = await Promise.all([
+      getSupabaseAdmin(env).from('site_settings').select('*').eq('id', 1).maybeSingle(),
+      loadFooterBrandMeta(env),
+    ]);
+    if (error || !data) {
+      return {
+        footer_logo_url: footerMeta.footer_logo_url,
+        footer_logo_text: footerMeta.footer_logo_text,
+      };
+    }
     const row = data as Record<string, any>;
     return {
       ...row,
@@ -218,6 +334,8 @@ export async function getAllSettings(env: Env): Promise<Record<string, any>> {
         card: false,
       }),
       bank_details: safeJsonParse<Record<string, any>>(row.bank_details, {}),
+      footer_logo_url: footerMeta.footer_logo_url,
+      footer_logo_text: footerMeta.footer_logo_text,
     };
   } catch {
     return {};

@@ -248,24 +248,36 @@ export function ProductPage({ slug }: { slug: string }) {
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await apiFetch<{ message: string }>('/api/reviews', {
+      const res = await apiFetch<{ message: string; review?: Review }>('/api/reviews', {
         method: 'POST',
         body: JSON.stringify({
           product_id: product.id,
-          author_name: revName || 'Patron',
+          author_name: (revName || customer?.name || 'Customer').trim(),
           rating: revRating,
-          title: revTitle,
-          body: revBody,
+          title: revTitle.trim(),
+          body: revBody.trim(),
           photos: revPhotos,
         }),
       });
-      showToast(res.message, 'success');
+      if (res.review) {
+        setReviews((prev) => {
+          const next = [res.review!, ...prev];
+          const avg =
+            next.length > 0
+              ? Math.round((next.reduce((s, r) => s + Number(r.rating || 0), 0) / next.length) * 10) / 10
+              : 0;
+          setProduct((p) => (p ? { ...p, avg_rating: avg, review_count: next.length } : p));
+          return next;
+        });
+      }
+      window.dispatchEvent(new Event('obkd:catalog-updated'));
+      showToast(res.message || 'Review published successfully', 'success');
       setReviewFormOpen(false);
       setRevTitle('');
       setRevBody('');
       setRevPhotos([]);
     } catch (err: any) {
-      showToast(err.message, 'error');
+      showToast(err?.message || 'Unable to submit review', 'error');
     }
   };
 
@@ -858,7 +870,7 @@ export function ProductPage({ slug }: { slug: string }) {
                     </div>
                     {rev.title && <h4 className="text-sm font-semibold text-[#1F2937]">{rev.title}</h4>}
                     <p className="text-sm text-[#4B5563] leading-relaxed">{rev.body}</p>
-                    {rev.photos?.length > 0 && (
+                    {Array.isArray(rev.photos) && rev.photos.length > 0 && (
                       <div className="flex gap-2 pt-1">
                         {rev.photos.map((src, i) => (
                           <img key={i} src={src} alt="Client review" loading="lazy" decoding="async" className="h-16 w-16 rounded-lg object-cover border border-[#E8E8E8]" />

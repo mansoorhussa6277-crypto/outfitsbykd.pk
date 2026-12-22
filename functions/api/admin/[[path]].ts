@@ -1,5 +1,15 @@
 import { hashPassword, recordAudit, requireStaff, signToken, verifyPassword, verifySecretEqual } from '../../_lib/auth';
-import { getAllSettings, hydrateProducts, loadShowcaseConfig, loadShowcaseSideMap, resolveShowcaseSideImage, saveShowcaseConfig, saveShowcaseSideMap } from '../../_lib/catalog';
+import {
+  getAllSettings,
+  hydrateProducts,
+  INTERNAL_SECTION_TYPES,
+  loadShowcaseConfig,
+  loadShowcaseSideMap,
+  resolveShowcaseSideImage,
+  saveFooterBrandMeta,
+  saveShowcaseConfig,
+  saveShowcaseSideMap,
+} from '../../_lib/catalog';
 import { buildClearCookie, buildSetCookie, corsHeaders, errorJson, json, readJsonBody, safeJsonParse, slugify, withErrorHandling } from '../../_lib/http';
 import {
   deleteStorageObject,
@@ -18,6 +28,7 @@ import type { PagesContext } from '../../_lib/types';
 import {
   SEED_COLLECTIONS,
   SEED_HOMEPAGE_SECTIONS,
+  SEED_MENUS,
   SEED_PRODUCTS,
   SEED_SETTINGS,
   SEED_SHIPPING_ZONES,
@@ -657,8 +668,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         key: d.id,
         title: d.name,
         front_image: d.frontImage,
-        back_image: d.backImage,
-        side_image: d.sideImage || d.frontImage,
+        back_image: d.backImage || d.frontImage,
         price: d.price,
         sale_price: d.salePrice ?? null,
         fabric: d.fabric,
@@ -670,6 +680,11 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       }));
       const { data } = await db.from('showcase_items').insert(showRows).select('id');
       inserted.showcase_items = data?.length || 0;
+      const seedSides: Record<string, string> = {};
+      for (const d of SEED_SHOWCASE_DRESSES) {
+        if (d.id) seedSides[d.id] = d.sideImage || d.frontImage || '';
+      }
+      if (Object.keys(seedSides).length > 0) await saveShowcaseSideMap(ctx.env, seedSides);
     }
 
     if (!secCount) {
@@ -1300,14 +1315,14 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const baseSlug = slugify(prod.slug || prod.title || (section === 'shoe' ? 'shoe' : 'look'));
     const keyPrefix = section === 'shoe' ? 'kd-shoe-' : '';
 
+    const newKey = `${keyPrefix}${baseSlug}-${Date.now().toString().slice(-4)}`;
     await mustExec(
       db.from('showcase_items').insert({
-        key: `${keyPrefix}${baseSlug}-${Date.now().toString().slice(-4)}`,
+        key: newKey,
         product_id: prod.id,
         title: prod.title,
         front_image: front,
-        back_image: back,
-        side_image: front,
+        back_image: front,
         price,
         sale_price: salePrice,
         fabric: prod.fabric || (section === 'shoe' ? 'Handcrafted Leather' : ''),
@@ -1318,6 +1333,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         sort_order: existingCount,
       })
     );
+    await saveShowcaseSideMap(ctx.env, { [newKey]: front });
     await db.from('products').update({ show_in_showcase: 1 }).eq('id', prod.id);
     const [rows, sideMap, config] = await Promise.all([
       safeRows<any>(db.from('showcase_items').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),
@@ -1342,12 +1358,13 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const sideUpdates: Record<string, string> = {};
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      if (it.key && it.side_image !== undefined) sideUpdates[String(it.key)] = String(it.side_image || '');
+      const itemKey = String(it.key || `look-${Date.now()}-${i}`);
+      if (it.side_image !== undefined) sideUpdates[itemKey] = String(it.side_image || it.front_image || '');
+      const frontImg = String(it.front_image || '');
       const payload = {
         title: String(it.title || 'Untitled'),
-        front_image: String(it.front_image || ''),
-        back_image: String(it.back_image || ''),
-        side_image: String(it.side_image || it.front_image || ''),
+        front_image: frontImg,
+        back_image: frontImg,
         price: Number(it.price || 0),
         sale_price: it.sale_price !== null && it.sale_price !== undefined && it.sale_price !== '' ? Number(it.sale_price) : null,
         fabric: String(it.fabric || ''),
@@ -1364,7 +1381,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         await mustExec(
           db.from('showcase_items').insert({
             ...payload,
-            key: String(it.key || `look-${Date.now()}-${i}`),
+            key: itemKey,
             product_id: it.product_id ? Number(it.product_id) : null,
           })
         );
@@ -1394,8 +1411,11 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
 
   if (parts[0] === 'showcase' && parts[1] && method === 'DELETE') {
     const id = Number(parts[1]);
-    const existing = await mustMaybe<any>(db.from('showcase_items').select('id, product_id').eq('id', id).maybeSingle());
+    const existing = await mustMaybe<any>(db.from('showcase_items').select('id, key, product_id').eq('id', id).maybeSingle());
     await mustExec(db.from('showcase_items').delete().eq('id', id));
+    if (existing?.key) {
+      await saveShowcaseSideMap(ctx.env, { [String(existing.key)]: '' });
+    }
     if (existing?.product_id) {
       const remaining = await safeRows<any>(db.from('showcase_items').select('id').eq('product_id', existing.product_id));
       if (remaining.length === 0) {
@@ -1470,7 +1490,10 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       if (body.type === 'manual' || body.type === 'automatic') patch.type = body.type;
       if (body.rules !== undefined) patch.rules = JSON.stringify(Array.isArray(body.rules) ? body.rules : []);
       if (body.sort_order !== undefined) patch.sort_order = Number(body.sort_order || 0);
-      await mustExec(db.from('collections').update(patch).eq('id', cid));
+      const updatedRows = await must<any[]>(db.from('collections').update(patch).eq('id', cid).select('*'));
+      if (!updatedRows.length) {
+        return errorJson('Collection not found or could not be updated.', 404, ctx.request);
+      }
       if (Array.isArray(body.product_ids)) {
         await mustExec(db.from('collection_products').delete().eq('collection_id', cid));
         if (body.product_ids.length > 0) {
@@ -1481,7 +1504,20 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
           );
         }
       }
-      return json({ ok: true }, 200, {}, ctx.request);
+      const savedCol = updatedRows[0];
+      return json(
+        {
+          ok: true,
+          collection: {
+            ...savedCol,
+            rules: safeJsonParse(savedCol.rules, []),
+            product_ids: Array.isArray(body.product_ids) ? body.product_ids : undefined,
+          },
+        },
+        200,
+        {},
+        ctx.request
+      );
     }
     if (method === 'DELETE') {
       await mustExec(db.from('collections').delete().eq('id', cid));
@@ -1624,12 +1660,32 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     if (body.tracking_number !== undefined) patch.tracking_number = String(body.tracking_number || '');
     if (body.courier !== undefined) patch.courier = String(body.courier || '');
     if (body.notes !== undefined) patch.notes = String(body.notes || '');
+    const existingOrder = await mustMaybe<any>(
+      db.from('orders').select('id, order_status, payment_status, tracking_number, courier').eq('id', oid).maybeSingle()
+    );
     await mustExec(db.from('orders').update(patch).eq('id', oid));
-    if (patch.order_status) {
-      await db.from('order_events').insert({ order_id: oid, status: String(patch.order_status), note: String(body.notes || 'Updated from Admin') });
+    const eventNotes: string[] = [];
+    if (patch.order_status && patch.order_status !== existingOrder?.order_status) {
+      eventNotes.push(`Order status updated to ${String(patch.order_status).toUpperCase()}`);
     }
+    if (patch.payment_status && patch.payment_status !== existingOrder?.payment_status) {
+      eventNotes.push(`Payment status updated to ${String(patch.payment_status).replace('_', ' ').toUpperCase()}`);
+    }
+    if (patch.tracking_number && patch.tracking_number !== existingOrder?.tracking_number) {
+      eventNotes.push(
+        `Tracking number updated: ${patch.tracking_number}${patch.courier ? ` (${patch.courier})` : existingOrder?.courier ? ` (${existingOrder.courier})` : ''}`
+      );
+    }
+    if (eventNotes.length > 0 || body.notes) {
+      await db.from('order_events').insert({
+        order_id: oid,
+        status: String(patch.order_status || existingOrder?.order_status || 'updated'),
+        note: eventNotes.join(' · ') || String(body.notes || 'Updated from Admin'),
+      });
+    }
+    const freshOrder = await mustMaybe<any>(db.from('orders').select('*').eq('id', oid).maybeSingle());
     await recordAudit(ctx.env, staff, 'update_order', 'order', oid, JSON.stringify(patch));
-    return json({ ok: true }, 200, {}, ctx.request);
+    return json({ ok: true, order: freshOrder }, 200, {}, ctx.request);
   }
 
   if (sub === 'returns' && method === 'GET') {
@@ -1697,8 +1753,15 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       patch.payment_rejected_reason = null;
     }
     await mustExec(db.from('orders').update(patch).eq('id', oid));
+    await db.from('order_events').insert({
+      order_id: oid,
+      status: rejected ? 'payment_failed' : 'payment_paid',
+      note: rejected
+        ? `Payment rejected: ${String(body.reason || 'Payment could not be verified.')}`
+        : 'Payment verified and confirmed as Paid.',
+    });
     await recordAudit(ctx.env, staff, rejected ? 'reject_payment' : 'verify_payment', 'order', oid);
-    return json({ ok: true }, 200, {}, ctx.request);
+    return json({ ok: true, payment_status: patch.payment_status }, 200, {}, ctx.request);
   }
 
   if (parts[0] === 'payments' && parts[1] && parts[2] === 'remind' && method === 'POST') {
@@ -1716,16 +1779,65 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
 
   if (sub === 'customers' && method === 'GET') {
-    const rows = await safeRows<any>(
-      db
-        .from('customers')
-        .select('id, name, email, phone, accepts_marketing, tags, total_spent, orders_count, store_credit, created_at')
-        .order('id', { ascending: false })
-        .limit(500)
+    const [rows, recentOrders] = await Promise.all([
+      safeRows<any>(
+        db
+          .from('customers')
+          .select('id, name, email, phone, accepts_marketing, tags, total_spent, orders_count, store_credit, created_at')
+          .order('id', { ascending: false })
+          .limit(500)
+      ),
+      safeRows<any>(
+        db
+          .from('orders')
+          .select('id, order_number, customer_id, email, phone, total, shipping_address, created_at')
+          .order('id', { ascending: false })
+          .limit(500)
+      ),
+    ]);
+
+    const customers = rows.map((c) => ({ ...c, tags: safeJsonParse<string[]>(c.tags, []) }));
+    const seenEmails = new Set(customers.map((c) => String(c.email || '').trim().toLowerCase()).filter(Boolean));
+    const seenPhoneTails = new Set(
+      customers
+        .map((c) => String(c.phone || '').replace(/\D/g, '').slice(-7))
+        .filter((t) => t.length === 7)
     );
+
+    // Ensure historical orders placed before customer auto-sync also appear cleanly in Customers
+    const virtualByKey = new Map<string, any>();
+    for (const o of recentOrders) {
+      const addr = safeJsonParse<Record<string, any>>(o.shipping_address, {});
+      const em = String(o.email || '').trim().toLowerCase();
+      const ph = String(o.phone || addr.phone || '').trim();
+      const tail = ph.replace(/\D/g, '').slice(-7);
+      if ((em && seenEmails.has(em)) || (tail.length === 7 && seenPhoneTails.has(tail))) {
+        continue;
+      }
+      const key = em && em !== 'guest@outfitsbykd.com' ? `e:${em}` : tail.length === 7 ? `p:${tail}` : `o:${o.id}`;
+      const existing = virtualByKey.get(key);
+      if (existing) {
+        existing.orders_count += 1;
+        existing.total_spent += Number(o.total || 0);
+      } else {
+        virtualByKey.set(key, {
+          id: `order-${o.id}`,
+          name: String(addr.name || 'Guest Customer'),
+          email: em || '—',
+          phone: ph || '—',
+          accepts_marketing: 0,
+          tags: ['order-customer'],
+          total_spent: Number(o.total || 0),
+          orders_count: 1,
+          store_credit: 0,
+          created_at: o.created_at,
+        });
+      }
+    }
+
     return json(
       {
-        customers: rows.map((c) => ({ ...c, tags: safeJsonParse<string[]>(c.tags, []) })),
+        customers: [...customers, ...Array.from(virtualByKey.values())],
       },
       200,
       {},
@@ -1765,26 +1877,80 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   // --- Homepage Sections / Announcement / Theme / Menus / Content ---
   if (sub === 'homepage-sections' && method === 'PUT') {
     const body = await readJsonBody<{ sections?: any[] }>(ctx.request);
-    const sections = Array.isArray(body.sections) ? body.sections : [];
-    for (let i = 0; i < sections.length; i++) {
-      const s = sections[i];
-      if (!s.id) continue;
-      await mustExec(
-        db
-          .from('homepage_sections')
-          .update({
-            title: s.title,
-            subtitle: s.subtitle,
-            content: typeof s.content === 'string' ? s.content : JSON.stringify(s.content || {}),
-            position: i,
-            is_visible: s.is_visible ? 1 : 0,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', s.id)
-      );
+    const incoming = Array.isArray(body.sections) ? body.sections : [];
+    const now = new Date().toISOString();
+
+    const existingRows = await safeRows<any>(
+      db.from('homepage_sections').select('id, type').order('position', { ascending: true }).order('id', { ascending: true })
+    );
+    const existingPublic = existingRows.filter((r) => !INTERNAL_SECTION_TYPES.has(String(r.type || '')));
+
+    const keptIds = new Set<number>();
+    for (let i = 0; i < incoming.length; i++) {
+      const s = incoming[i];
+      if (!s || typeof s !== 'object') continue;
+      const sectionType = String(s.type || '').trim();
+      if (!sectionType || INTERNAL_SECTION_TYPES.has(sectionType)) continue;
+
+      const contentObj = typeof s.content === 'string' ? safeJsonParse<Record<string, any>>(s.content, {}) : (s.content || {});
+      const serializedContent = JSON.stringify(contentObj);
+      const payload = {
+        type: sectionType,
+        title: String(s.title ?? ''),
+        subtitle: String(s.subtitle ?? ''),
+        content: serializedContent,
+        position: i,
+        is_visible: s.is_visible ? 1 : 0,
+        updated_at: now,
+      };
+
+      let targetId: number | null = null;
+      const rawId = Number(s.id);
+      if (Number.isFinite(rawId) && rawId > 0 && !keptIds.has(rawId) && existingPublic.some((r) => Number(r.id) === rawId)) {
+        targetId = rawId;
+      } else {
+        const byType = existingPublic.find((r) => String(r.type || '') === sectionType && !keptIds.has(Number(r.id)));
+        if (byType?.id) targetId = Number(byType.id);
+      }
+
+      if (targetId !== null) {
+        const upd = await must<any[]>(
+          db.from('homepage_sections').update(payload).eq('id', targetId).select('id')
+        );
+        if (upd.length) {
+          keptIds.add(targetId);
+        } else {
+          const ins = await must<any[]>(db.from('homepage_sections').insert(payload).select('id'));
+          if (ins[0]?.id) keptIds.add(Number(ins[0].id));
+        }
+      } else {
+        const ins = await must<any[]>(db.from('homepage_sections').insert(payload).select('id'));
+        if (ins[0]?.id) keptIds.add(Number(ins[0].id));
+      }
     }
+
+    // Remove obsolete duplicate public rows so old saved sections can never override new theme changes
+    if (keptIds.size > 0) {
+      const obsoleteIds = existingPublic
+        .map((r) => Number(r.id))
+        .filter((id) => Number.isFinite(id) && id > 0 && !keptIds.has(id));
+      if (obsoleteIds.length > 0) {
+        await db.from('homepage_sections').delete().in('id', obsoleteIds);
+      }
+    }
+
+    const freshRows = await safeRows<any>(
+      db.from('homepage_sections').select('*').order('position', { ascending: true }).order('id', { ascending: true })
+    );
+    const savedSections = freshRows
+      .filter((r: any) => !INTERNAL_SECTION_TYPES.has(String(r.type || '')))
+      .map((s: any) => ({
+        ...s,
+        content: safeJsonParse<Record<string, any>>(s.content, {}),
+      }));
+
     await recordAudit(ctx.env, staff, 'update_homepage_sections', 'homepage', 'all');
-    return json({ ok: true }, 200, {}, ctx.request);
+    return json({ ok: true, sections: savedSections }, 200, {}, ctx.request);
   }
 
   if (sub === 'announcement-bar' && (method === 'PUT' || method === 'PATCH')) {
@@ -1797,8 +1963,20 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       patch.announcement_config = JSON.stringify(body.config);
     }
     await upsertSiteSettings(db, patch);
+    const latest = await getAllSettings(ctx.env);
     await recordAudit(ctx.env, staff, 'update_announcement_bar', 'site_settings', '1');
-    return json({ ok: true }, 200, {}, ctx.request);
+    return json(
+      {
+        ok: true,
+        announcementMessages: Array.isArray(latest.announcement_messages)
+          ? latest.announcement_messages
+          : SEED_SETTINGS.announcement_messages,
+        announcementConfig: latest.announcement_config || SEED_SETTINGS.announcement_config,
+      },
+      200,
+      {},
+      ctx.request
+    );
   }
 
   if (sub === 'theme-background' && (method === 'PUT' || method === 'PATCH')) {
@@ -1814,27 +1992,34 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
 
   if (parts[0] === 'menus' && parts[1] && parts[2] === 'items' && method === 'PUT') {
     const menuId = Number(parts[1]);
+    if (!Number.isFinite(menuId) || menuId <= 0) {
+      return errorJson('Invalid menu ID.', 400, ctx.request);
+    }
     const body = await readJsonBody<{ items?: any[] }>(ctx.request);
     const items = Array.isArray(body.items) ? body.items : [];
     await mustExec(db.from('menu_items').delete().eq('menu_id', menuId));
+    let insertedItems: any[] = [];
     if (items.length > 0) {
-      await mustExec(
-        db.from('menu_items').insert(
-          items.map((it: any, idx: number) => ({
-            menu_id: menuId,
-            label: String(it.label || 'Link'),
-            url: String(it.url || '/'),
-            position: idx,
-            is_visible: it.is_visible === 0 ? 0 : 1,
-          }))
-        )
+      insertedItems = await must<any[]>(
+        db
+          .from('menu_items')
+          .insert(
+            items.map((it: any, idx: number) => ({
+              menu_id: menuId,
+              label: String(it.label || 'Link'),
+              url: String(it.url || '/'),
+              position: idx,
+              is_visible: it.is_visible === 0 ? 0 : 1,
+            }))
+          )
+          .select('*')
       );
     }
-    return json({ ok: true }, 200, {}, ctx.request);
+    return json({ ok: true, menuId, items: insertedItems }, 200, {}, ctx.request);
   }
 
   if (sub === 'content' && method === 'GET') {
-    const [sections, siteRow, blogPosts, menus, menuItems, pages] = await Promise.all([
+    let [sections, siteRow, blogPosts, menus, menuItems, pages] = await Promise.all([
       safeRows<any>(db.from('homepage_sections').select('*').order('position', { ascending: true }).order('id', { ascending: true })),
       getAllSettings(ctx.env),
       safeRows<any>(db.from('blog_posts').select('*').order('id', { ascending: false })),
@@ -1842,7 +2027,52 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       safeRows<any>(db.from('menu_items').select('*').order('position', { ascending: true }).order('id', { ascending: true })),
       safeRows<any>(db.from('pages').select('*').order('id', { ascending: true })),
     ]);
-    const formattedSections = (sections.length > 0 ? sections : SEED_HOMEPAGE_SECTIONS).map((s: any) => ({
+
+    // Ensure footer_shop and footer_help menus exist so Footer Links editor always saves to PostgreSQL
+    const ensureMenu = async (
+      canonicalHandle: string,
+      aliases: string[],
+      title: string,
+      seedItems: Array<{ label: string; url: string }>
+    ) => {
+      const aliasSet = new Set(aliases.map((a) => a.toLowerCase()));
+      const existing = menus.find((m: any) => aliasSet.has(String(m.handle || '').toLowerCase()));
+      if (existing) return;
+      try {
+        const created = await must<any[]>(
+          db.from('menus').insert({ handle: canonicalHandle, title }).select('*')
+        );
+        const menuRow = created[0];
+        if (menuRow?.id) {
+          menus = [...menus, menuRow];
+          if (seedItems.length > 0) {
+            const insItems = await must<any[]>(
+              db
+                .from('menu_items')
+                .insert(
+                  seedItems.map((it, idx) => ({
+                    menu_id: menuRow.id,
+                    label: it.label,
+                    url: it.url,
+                    position: idx,
+                    is_visible: 1,
+                  }))
+                )
+                .select('*')
+            );
+            menuItems = [...menuItems, ...insItems];
+          }
+        }
+      } catch {
+        // Non-fatal menu bootstrap fallback
+      }
+    };
+
+    await ensureMenu('footer_shop', ['footer_shop', 'footer-shop'], 'Footer Shop Links', SEED_MENUS.footerShop);
+    await ensureMenu('footer_help', ['footer_help', 'footer-help'], 'Footer Help Links', SEED_MENUS.footerHelp);
+
+    const publicSections = sections.filter((s: any) => !INTERNAL_SECTION_TYPES.has(String(s.type || '')));
+    const formattedSections = (publicSections.length > 0 ? publicSections : SEED_HOMEPAGE_SECTIONS).map((s: any) => ({
       ...s,
       content: safeJsonParse<Record<string, any>>(s.content, {}),
     }));
@@ -1871,18 +2101,44 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
 
   // --- Settings (site_settings + shippingZones + safe staff + auditLogs) ---
   if (sub === 'settings' && method === 'GET') {
-    const [settingsRow, shippingZones, staffRows, auditLogs] = await Promise.all([
+    const [settingsRow, shippingZones, staffRows, auditLogs, customerRows] = await Promise.all([
       getAllSettings(ctx.env),
       safeRows<any>(db.from('shipping_zones').select('*').order('id', { ascending: true })),
       safeRows<any>(db.from('staff_users').select('id, name, email, role, is_active, created_at').order('id', { ascending: true })),
-      safeRows<any>(db.from('audit_logs').select('*').order('id', { ascending: false }).limit(50)),
+      safeRows<any>(db.from('audit_logs').select('*').order('id', { ascending: false }).limit(80)),
+      safeRows<any>(
+        db
+          .from('customers')
+          .select('id, name, email, phone, orders_count, total_spent, tags, created_at, updated_at')
+          .order('updated_at', { ascending: false })
+          .limit(100)
+      ),
     ]);
+    const customerLoginLogs = auditLogs
+      .filter((l: any) => l.entity_type === 'customer_login')
+      .slice(0, 40)
+      .map((l: any) => {
+        const meta = safeJsonParse<Record<string, any>>(l.details, {});
+        return {
+          id: l.id,
+          action: l.action,
+          email: meta.email || l.staff_email,
+          name: meta.name || '',
+          method: meta.method || 'Email',
+          created_at: l.created_at,
+        };
+      });
+    const customerAccounts = customerRows.filter(
+      (c: any) => c.email && !String(c.email).endsWith('@outfitsbykd.local')
+    );
     return json(
       {
         settings: { ...SEED_SETTINGS, ...settingsRow },
         shippingZones,
         staff: staffRows,
-        auditLogs,
+        auditLogs: auditLogs.filter((l: any) => l.entity_type !== 'visitor').slice(0, 50),
+        customerAccounts,
+        customerLoginLogs,
       },
       200,
       {},
@@ -1894,8 +2150,15 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const body = await readJsonBody<Record<string, unknown>>(ctx.request);
     const patch = buildSiteSettingsPatch(body);
     await upsertSiteSettings(db, patch);
+    if (body.footer_logo_url !== undefined || body.footer_logo_text !== undefined) {
+      await saveFooterBrandMeta(ctx.env, {
+        footer_logo_url: body.footer_logo_url !== undefined ? String(body.footer_logo_url ?? '') : undefined,
+        footer_logo_text: body.footer_logo_text !== undefined ? String(body.footer_logo_text ?? '') : undefined,
+      });
+    }
+    const freshSettings = await getAllSettings(ctx.env);
     await recordAudit(ctx.env, staff, 'update_settings', 'site_settings', '1');
-    return json({ ok: true }, 200, {}, ctx.request);
+    return json({ ok: true, settings: { ...SEED_SETTINGS, ...freshSettings } }, 200, {}, ctx.request);
   }
 
   // --- Blog ---
@@ -1930,6 +2193,12 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const code = String(body.code || '').trim().toUpperCase();
     const type = ALLOWED_DISCOUNT_TYPES.has(String(body.type || '')) ? String(body.type) : 'percentage';
     if (!code) return errorJson('Discount code is required.', 400, ctx.request);
+    const existing = await mustMaybe<any>(db.from('discounts').select('id').ilike('code', code).maybeSingle());
+    if (existing?.id) return errorJson(`Discount code "${code}" already exists.`, 409, ctx.request);
+    const usageLimit =
+      body.usage_limit !== undefined && body.usage_limit !== '' && body.usage_limit !== null
+        ? Math.max(1, Math.round(Number(body.usage_limit)))
+        : 1;
     const ins = await must<any[]>(
       db
         .from('discounts')
@@ -1938,8 +2207,8 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
           type,
           value: Math.max(0, Math.round(Number(body.value || 0))),
           min_order: Math.max(0, Math.round(Number(body.min_order || 0))),
-          usage_limit: body.usage_limit ? Number(body.usage_limit) : null,
-          per_customer_limit: Number(body.per_customer_limit || 1),
+          usage_limit: usageLimit,
+          per_customer_limit: 1,
           applies_to: String(body.applies_to || 'all'),
           is_active: body.is_active === false || body.is_active === 0 ? 0 : 1,
         })
@@ -1986,32 +2255,111 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     );
   }
   if (parts[0] === 'reviews' && parts[1] && method === 'PATCH') {
+    const rid = Number(parts[1]);
+    const existingRev = await mustMaybe<any>(db.from('reviews').select('id, product_id').eq('id', rid).maybeSingle());
     const body = await readJsonBody<{ status?: string; reply?: string }>(ctx.request);
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.status !== undefined && ALLOWED_REVIEW_STATUSES.has(String(body.status))) {
       patch.status = String(body.status);
     }
     if (body.reply !== undefined) patch.reply = String(body.reply || '');
-    await mustExec(db.from('reviews').update(patch).eq('id', Number(parts[1])));
+    await mustExec(db.from('reviews').update(patch).eq('id', rid));
+    if (existingRev?.product_id) {
+      const pid = Number(existingRev.product_id);
+      const approved = await safeRows<any>(db.from('reviews').select('rating').eq('product_id', pid).eq('status', 'approved'));
+      const count = approved.length;
+      const avg = count > 0 ? Math.round((approved.reduce((s, r) => s + Number(r.rating || 0), 0) / count) * 10) / 10 : 0;
+      await db.from('products').update({ avg_rating: avg, review_count: count }).eq('id', pid);
+    }
     return json({ ok: true }, 200, {}, ctx.request);
   }
   if (parts[0] === 'reviews' && parts[1] && method === 'DELETE') {
-    await mustExec(db.from('reviews').delete().eq('id', Number(parts[1])));
+    const rid = Number(parts[1]);
+    const existingRev = await mustMaybe<any>(db.from('reviews').select('id, product_id').eq('id', rid).maybeSingle());
+    await mustExec(db.from('reviews').delete().eq('id', rid));
+    if (existingRev?.product_id) {
+      const pid = Number(existingRev.product_id);
+      const approved = await safeRows<any>(db.from('reviews').select('rating').eq('product_id', pid).eq('status', 'approved'));
+      const count = approved.length;
+      const avg = count > 0 ? Math.round((approved.reduce((s, r) => s + Number(r.rating || 0), 0) / count) * 10) / 10 : 0;
+      await db.from('products').update({ avg_rating: avg, review_count: count }).eq('id', pid);
+    }
     return json({ ok: true }, 200, {}, ctx.request);
   }
 
   // --- Marketing ---
   if (sub === 'marketing' && method === 'GET') {
-    const [abandoned, subscribers, emailLogs, backInStock] = await Promise.all([
-      safeRows<any>(db.from('abandoned_carts').select('*').order('id', { ascending: false }).limit(50)),
+    const [abandonedRaw, subscribers, emailLogs, backInStock, recentOrders, visitLogs] = await Promise.all([
+      safeRows<any>(db.from('abandoned_carts').select('*').order('id', { ascending: false }).limit(60)),
       safeRows<any>(db.from('newsletter_subscribers').select('*').order('id', { ascending: false }).limit(100)),
-      safeRows<any>(db.from('email_logs').select('*').order('id', { ascending: false }).limit(50)),
-      safeRows<any>(db.from('back_in_stock_requests').select('*').order('id', { ascending: false }).limit(50)),
+      safeRows<any>(db.from('email_logs').select('*').order('id', { ascending: false }).limit(60)),
+      safeRows<any>(db.from('back_in_stock_requests').select('*').order('id', { ascending: false }).limit(60)),
+      safeRows<any>(db.from('orders').select('*').order('id', { ascending: false }).limit(150)),
+      safeRows<any>(db.from('audit_logs').select('*').eq('entity_type', 'visitor').order('id', { ascending: false }).limit(80)),
     ]);
+
+    const abandonedCarts = abandonedRaw.map((c: any) => {
+      const items = safeJsonParse<any[]>(c.items, []);
+      const computedSub = items.reduce(
+        (sum, it) => sum + Math.max(0, Number(it?.price || 0)) * Math.max(1, Number(it?.quantity || 1)),
+        0
+      );
+      return {
+        ...c,
+        items,
+        subtotal: Math.max(Number(c.subtotal || 0), Math.round(computedSub)),
+      };
+    });
+
+    const unpaidOrders = recentOrders
+      .filter((o: any) => {
+        const orderSt = String(o.order_status || '').toLowerCase();
+        const paySt = String(o.payment_status || 'pending').toLowerCase();
+        const method = String(o.payment_method || '').toLowerCase();
+        if (orderSt === 'cancelled' || orderSt === 'refunded') return false;
+        if (paySt === 'paid' || paySt === 'refunded') return false;
+        if (method === 'cod' && orderSt === 'delivered') return false;
+        return paySt === 'pending' || paySt === 'awaiting_verification' || paySt === 'failed' || !paySt;
+      })
+      .map((o: any) => {
+        const addr = safeJsonParse<Record<string, any>>(o.shipping_address, {});
+        const cleanEmail =
+          o.email && !String(o.email).endsWith('@outfitsbykd.local') ? String(o.email) : '';
+        return {
+          id: o.id,
+          order_number: o.order_number,
+          name: addr.name || o.customer_name || 'Customer',
+          phone: o.phone || addr.phone || '',
+          email: cleanEmail,
+          city: addr.city || '',
+          address: addr.address_line || addr.address || '',
+          total: Number(o.total || 0),
+          payment_method: o.payment_method || '',
+          payment_status: o.payment_status || 'pending',
+          order_status: o.order_status || 'placed',
+          created_at: o.created_at,
+        };
+      });
+
+    const visitors = visitLogs.map((v: any) => {
+      const meta = safeJsonParse<Record<string, any>>(v.details, {});
+      return {
+        id: v.id,
+        path: meta.path || v.entity_id || '/',
+        device: meta.device || 'Web',
+        referrer: meta.referrer || '',
+        name: meta.name || 'Guest Visitor',
+        email: meta.email || (v.staff_email !== 'visitor' ? v.staff_email : ''),
+        visited_at: v.created_at,
+      };
+    });
+
     return json(
       {
-        abandonedCarts: abandoned,
-        abandonedCheckouts: abandoned,
+        unpaidOrders,
+        abandonedCarts,
+        abandonedCheckouts: abandonedCarts,
+        visitors,
         subscribers,
         emailLogs,
         backInStock,
@@ -2064,26 +2412,53 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     return json({ ok: true, zone: ins[0] }, 201, {}, ctx.request);
   }
 
-  // --- Inventory ---
+  if (parts[0] === 'shipping-zones' && parts[1] && method === 'DELETE') {
+    const zid = Number(parts[1]);
+    await mustExec(db.from('shipping_zones').delete().eq('id', zid));
+    return json({ ok: true }, 200, {}, ctx.request);
+  }
+
+  // --- Inventory (ONLY real, non-deleted uploaded products) ---
+  if (sub === 'inventory/cleanup-orphans' && method === 'DELETE') {
+    const [variants, activeProds] = await Promise.all([
+      safeRows<any>(db.from('product_variants').select('id, product_id')),
+      safeRows<any>(db.from('products').select('id').is('deleted_at', null)),
+    ]);
+    const validIds = new Set<number>(activeProds.map((p: any) => Number(p.id)));
+    const orphanVariantIds = variants
+      .filter((v: any) => !validIds.has(Number(v.product_id)))
+      .map((v: any) => Number(v.id))
+      .filter((id: number) => id > 0);
+    if (orphanVariantIds.length > 0) {
+      await db.from('product_variants').delete().in('id', orphanVariantIds);
+      await db.from('stock_history').delete().in('variant_id', orphanVariantIds);
+    }
+    return json({ ok: true, removed: orphanVariantIds.length }, 200, {}, ctx.request);
+  }
+
   if (sub === 'inventory' && method === 'GET') {
     const [variants, prods, histRows] = await Promise.all([
-      safeRows<any>(db.from('product_variants').select('*').order('id', { ascending: true }).limit(300)),
-      safeRows<any>(db.from('products').select('id, title')),
-      safeRows<any>(db.from('stock_history').select('*').order('id', { ascending: false }).limit(50)),
+      safeRows<any>(db.from('product_variants').select('*').order('id', { ascending: true }).limit(500)),
+      safeRows<any>(db.from('products').select('id, title, status, deleted_at').is('deleted_at', null)),
+      safeRows<any>(db.from('stock_history').select('*').order('id', { ascending: false }).limit(80)),
     ]);
     const titleById = new Map<number, string>(prods.map((p: any) => [Number(p.id), String(p.title || '')]));
-    const skuByVar = new Map<number, string>(variants.map((v: any) => [Number(v.id), String(v.sku || '')]));
+    const realVariants = variants.filter((v: any) => titleById.has(Number(v.product_id)));
+    const orphanCount = variants.length - realVariants.length;
+    const skuByVar = new Map<number, string>(realVariants.map((v: any) => [Number(v.id), String(v.sku || '')]));
+    const realHistory = histRows.filter((h: any) => titleById.has(Number(h.product_id)));
     return json(
       {
-        items: variants.map((v) => ({
+        items: realVariants.map((v) => ({
           ...v,
           product_title: titleById.get(Number(v.product_id)) || `Product #${v.product_id}`,
         })),
-        history: histRows.map((h) => ({
+        history: realHistory.map((h) => ({
           ...h,
           product_title: titleById.get(Number(h.product_id)) || `Product #${h.product_id}`,
           sku: skuByVar.get(Number(h.variant_id)) || `#${h.variant_id}`,
         })),
+        orphanCount,
       },
       200,
       {},
@@ -2092,21 +2467,41 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
   if (parts[0] === 'inventory' && parts[1] && method === 'PATCH') {
     const vid = Number(parts[1]);
-    const body = await readJsonBody<{ stock_quantity?: number; reason?: string }>(ctx.request);
-    const nextQty = Math.max(0, Math.round(Number(body.stock_quantity || 0)));
-    const existing = await mustMaybe<any>(db.from('product_variants').select('id, product_id, stock_quantity').eq('id', vid).maybeSingle());
-    await mustExec(db.from('product_variants').update({ stock_quantity: nextQty, updated_at: new Date().toISOString() }).eq('id', vid));
-    if (existing) {
-      await db.from('stock_history').insert({
-        variant_id: vid,
-        product_id: existing.product_id,
-        delta: nextQty - Number(existing.stock_quantity || 0),
-        previous_qty: Number(existing.stock_quantity || 0),
-        new_qty: nextQty,
-        reason: String(body.reason || 'manual_adjustment'),
-      });
+    if (!Number.isFinite(vid) || vid <= 0) {
+      return errorJson('Invalid inventory variant ID.', 400, ctx.request);
     }
-    return json({ ok: true }, 200, {}, ctx.request);
+    const body = await readJsonBody<{ stock_quantity?: number; reason?: string }>(ctx.request);
+    const nextQty = Math.max(0, Math.round(Number(body.stock_quantity ?? 0)));
+    const existing = await mustMaybe<any>(
+      db.from('product_variants').select('id, product_id, stock_quantity').eq('id', vid).maybeSingle()
+    );
+    if (!existing?.id) {
+      return errorJson('Variant not found.', 404, ctx.request);
+    }
+    await mustExec(
+      db.from('product_variants').update({ stock_quantity: nextQty, updated_at: new Date().toISOString() }).eq('id', vid)
+    );
+    // Sync parent products.stock so storefront displays exact updated total stock
+    let productStock = nextQty;
+    if (Number(existing.product_id) > 0) {
+      const siblingVars = await safeRows<any>(
+        db.from('product_variants').select('stock_quantity').eq('product_id', existing.product_id)
+      );
+      productStock = siblingVars.reduce((sum, v) => sum + Math.max(0, Number(v.stock_quantity || 0)), 0);
+      await db
+        .from('products')
+        .update({ stock: productStock, updated_at: new Date().toISOString() })
+        .eq('id', existing.product_id);
+    }
+    await db.from('stock_history').insert({
+      variant_id: vid,
+      product_id: existing.product_id,
+      delta: nextQty - Number(existing.stock_quantity || 0),
+      previous_qty: Number(existing.stock_quantity || 0),
+      new_qty: nextQty,
+      reason: String(body.reason || 'manual_adjustment'),
+    });
+    return json({ ok: true, id: vid, stock_quantity: nextQty, product_stock: productStock }, 200, {}, ctx.request);
   }
 
   // --- AI Website Editor Safe Standby Routes ---

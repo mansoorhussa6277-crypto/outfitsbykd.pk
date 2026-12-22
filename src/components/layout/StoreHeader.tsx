@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronDown, Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { ProductImage } from '../ui/DesignSystem';
+import { normalizeSocialUrl } from '../../utils/themeDefaults';
 import type { MenuItem } from '../../types/store';
 
 export function StoreHeader() {
@@ -79,23 +80,29 @@ export function StoreHeader() {
   };
 
   const announcementEnabled = settings?.announcement_config?.enabled !== false;
-  const rawIg = String(settings?.social_links?.instagram || '').trim();
-  const instagramUrl =
-    !rawIg || rawIg === 'https://instagram.com' || rawIg === 'https://instagram.com/outfitsbykd'
-      ? 'https://www.instagram.com/outfitsbykd02/'
-      : rawIg;
-  const rawFb = String(settings?.social_links?.facebook || '').trim();
-  const facebookUrl =
-    !rawFb || rawFb === 'https://facebook.com'
-      ? 'https://www.facebook.com/outfitsbykd'
-      : rawFb;
-  const tiktokUrl = String(settings?.social_links?.tiktok || '').trim() || 'https://www.tiktok.com/@outfits.kd.02';
+  const announcementBg = settings?.announcement_config?.bg_color || '#F7F7F8';
+  const announcementText = settings?.announcement_config?.text_color || '#1F2937';
+  const instagramUrl = normalizeSocialUrl(
+    settings?.social_links?.instagram,
+    'https://www.instagram.com/outfitsbykd02/'
+  );
+  const facebookUrl = normalizeSocialUrl(
+    settings?.social_links?.facebook,
+    'https://www.facebook.com/outfitsbykd'
+  );
+  const tiktokUrl = normalizeSocialUrl(
+    settings?.social_links?.tiktok,
+    'https://www.tiktok.com/@outfits.kd.02'
+  );
 
   return (
     <div className="sticky top-0 z-40 no-print">
       {/* Clean Top Announcement Bar with Social Icons on Desktop */}
       {announcementEnabled && !barDismissed && (
-        <div className="relative flex h-8 items-center justify-center border-b border-[#E8E8E8] bg-[#F7F7F8] px-9 md:px-28 text-[11px] font-medium tracking-[0.06em] text-[#1F2937]">
+        <div
+          className="relative flex h-8 items-center justify-center border-b border-[#E8E8E8] px-9 md:px-28 text-[11px] font-medium tracking-[0.06em]"
+          style={{ backgroundColor: announcementBg, color: announcementText }}
+        >
           <div className="hidden md:flex items-center gap-2.5 absolute left-4">
             <a
               href={instagramUrl}

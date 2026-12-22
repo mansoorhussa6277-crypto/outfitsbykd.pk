@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
+import { normalizeSocialUrl } from '../../utils/themeDefaults';
 import { Button } from '../ui/DesignSystem';
 
 export function StoreFooter() {
@@ -28,17 +29,46 @@ export function StoreFooter() {
   };
 
   const whatsappNumber = settings?.whatsapp_number || '923709317114';
-  const rawIg = String(settings?.social_links?.instagram || '').trim();
-  const instagramUrl =
-    !rawIg || rawIg === 'https://instagram.com' || rawIg === 'https://instagram.com/outfitsbykd'
-      ? 'https://www.instagram.com/outfitsbykd02/'
-      : rawIg;
-  const rawFb = String(settings?.social_links?.facebook || '').trim();
-  const facebookUrl =
-    !rawFb || rawFb === 'https://facebook.com'
-      ? 'https://www.facebook.com/outfitsbykd'
-      : rawFb;
-  const tiktokUrl = String(settings?.social_links?.tiktok || '').trim() || 'https://www.tiktok.com/@outfits.kd.02';
+  const instagramUrl = normalizeSocialUrl(
+    settings?.social_links?.instagram,
+    'https://www.instagram.com/outfitsbykd02/'
+  );
+  const facebookUrl = normalizeSocialUrl(
+    settings?.social_links?.facebook,
+    'https://www.facebook.com/outfitsbykd'
+  );
+  const tiktokUrl = normalizeSocialUrl(
+    settings?.social_links?.tiktok,
+    'https://www.tiktok.com/@outfits.kd.02'
+  );
+  const footerLogoUrl = String(settings?.footer_logo_url || '').trim() || String(settings?.logo_url || '').trim();
+  const footerLogoText = String(settings?.footer_logo_text || '').trim() || String(settings?.logo_text || '').trim() || 'OUTFITS BY KD';
+
+  const renderFooterLink = (item: { id: number; label: string; url: string }) => {
+    const href = String(item.url || '').trim() || '/';
+    const isExternal = /^(https?:\/\/|mailto:|tel:)/i.test(href);
+    if (isExternal) {
+      return (
+        <a
+          href={href}
+          target={/^https?:\/\//i.test(href) ? '_blank' : undefined}
+          rel={/^https?:\/\//i.test(href) ? 'noopener noreferrer' : undefined}
+          className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
+        >
+          {item.label}
+        </a>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => navigate(href)}
+        className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors text-left"
+      >
+        {item.label}
+      </button>
+    );
+  };
 
   return (
     <footer className="border-t border-[#E8E8E8] bg-[#F7F7F8] text-[#1F2937] no-print">
@@ -47,10 +77,10 @@ export function StoreFooter() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 border-b border-[#E8E8E8] pb-10">
           <div className="space-y-3 max-w-md">
             <div className="flex items-center gap-3">
-              {settings?.logo_url ? (
+              {footerLogoUrl ? (
                 <img
-                  src={settings.logo_url}
-                  alt={settings.logo_text || 'Outfits By KD'}
+                  src={footerLogoUrl}
+                  alt={footerLogoText}
                   className="keep-round h-9 w-9 shrink-0 object-cover border border-[#E8E8E8] bg-white"
                 />
               ) : (
@@ -59,7 +89,7 @@ export function StoreFooter() {
                 </span>
               )}
               <h3 className="text-lg font-semibold tracking-[0.06em] text-[#1F2937]">
-                {settings?.logo_text || 'OUTFITS BY KD'}
+                {footerLogoText}
               </h3>
             </div>
             <p className="text-xs leading-relaxed text-[#6B7280]">
@@ -132,34 +162,22 @@ export function StoreFooter() {
           <div className="space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937]">Shop</h4>
             <ul className="space-y-2 text-sm">
-              {menus.footerShop.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(item.url)}
-                    className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
+              {menus.footerShop
+                .filter((item) => item.is_visible !== 0)
+                .map((item) => (
+                  <li key={item.id}>{renderFooterLink(item)}</li>
+                ))}
             </ul>
           </div>
 
           <div className="space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937]">Help</h4>
             <ul className="space-y-2 text-sm">
-              {menus.footerHelp.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(item.url)}
-                    className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
+              {menus.footerHelp
+                .filter((item) => item.is_visible !== 0)
+                .map((item) => (
+                  <li key={item.id}>{renderFooterLink(item)}</li>
+                ))}
               <li>
                 <button
                   type="button"

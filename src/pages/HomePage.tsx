@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, MessageCircle, RotateCcw, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
-import { normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
+import { hexToRgba, normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
 import { getReturnDays } from '../utils/returnPolicy';
 import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isBagKeyword, isFootwearImageUrl, isFootwearKeyword, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
@@ -166,6 +166,15 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
       ) : (
         <div
           className="block md:hidden absolute inset-0 h-full w-full bg-gradient-to-br from-white via-[#F7F7F8] to-[#EFEFF1]"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Optional Overlay Tint (only rendered when opacity > 0%) */}
+      {current.overlayOpacity > 0 && (
+        <div
+          className="pointer-events-none absolute inset-0 z-[5]"
+          style={{ backgroundColor: hexToRgba(current.overlayColor || '#000000', current.overlayOpacity) }}
           aria-hidden="true"
         />
       )}
@@ -519,7 +528,7 @@ export function HomePage() {
                     </h2>
                     <span className="block mx-auto my-3.5 h-[1px] w-[40px] bg-[#D1D5DB]" aria-hidden="true" />
                     <p className="text-sm text-[#6B7280] max-w-xl mx-auto">
-                      Quality fabrics crafted for comfort, quiet refinement, and everyday wear.
+                      {section.subtitle || 'Quality fabrics crafted for comfort, quiet refinement, and everyday wear.'}
                     </p>
                   </div>
 

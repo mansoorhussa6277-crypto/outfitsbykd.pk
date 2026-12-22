@@ -1,5 +1,5 @@
 import { hydrateProducts } from '../_lib/catalog';
-import { json, withErrorHandling } from '../_lib/http';
+import { json, safeJsonParse, withErrorHandling } from '../_lib/http';
 import { getSupabaseAdmin, isSupabaseConfigured } from '../_lib/supabase';
 import type { PagesContext } from '../_lib/types';
 import {
@@ -35,7 +35,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       db.from('products').select('*').eq('status', 'active').is('deleted_at', null).eq('is_featured', 1).order('id', { ascending: false }).limit(8),
       db.from('products').select('*').eq('status', 'active').is('deleted_at', null).eq('is_new', 1).order('id', { ascending: false }).limit(8),
       db.from('products').select('*').eq('status', 'active').is('deleted_at', null).order('sort_order', { ascending: true }).order('id', { ascending: false }).limit(12),
-      db.from('reviews').select('*, products(slug, title)').eq('status', 'approved').order('id', { ascending: false }).limit(8),
+      db.from('reviews').select('*').eq('status', 'approved').order('id', { ascending: false }).limit(12),
       db.from('blog_posts').select('*').order('id', { ascending: false }).limit(4),
     ]);
 
@@ -44,6 +44,21 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
     const bestRows = !bestRes.error && Array.isArray(bestRes.data) ? bestRes.data : [];
     const reviews = !reviewsRes.error && Array.isArray(reviewsRes.data) ? reviewsRes.data : [];
     const blogPosts = !blogRes.error && Array.isArray(blogRes.data) ? blogRes.data : [];
+
+    // Attach product slug & title without relying on a fragile foreign-key join
+    const prodMeta = new Map<number, { slug: string; title: string }>();
+    for (const p of [...featuredRows, ...newRows, ...bestRows]) {
+      if (p?.id) prodMeta.set(Number(p.id), { slug: String(p.slug || ''), title: String(p.title || '') });
+    }
+    const missingIds = [...new Set(reviews.map((r: any) => Number(r.product_id)).filter((id) => id > 0 && !prodMeta.has(id)))];
+    if (missingIds.length > 0) {
+      const { data: extraProds } = await db.from('products').select('id, slug, title').in('id', missingIds);
+      if (Array.isArray(extraProds)) {
+        for (const p of extraProds) {
+          prodMeta.set(Number(p.id), { slug: String(p.slug || ''), title: String(p.title || '') });
+        }
+      }
+    }
 
     const [featuredProducts, newArrivals, bestSellers] = await Promise.all([
       featuredRows.length ? hydrateProducts(ctx.env, featuredRows) : Promise.resolve([]),
@@ -59,12 +74,15 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
         featuredProducts: finalFeatured,
         newArrivals: finalNew,
         bestSellers,
-        reviews: reviews.map((r: any) => ({
-          ...r,
-          product_slug: r.products?.slug || '',
-          product_title: r.products?.title || r.product_title || '',
-          products: undefined,
-        })),
+        reviews: reviews.map((r: any) => {
+          const pm = prodMeta.get(Number(r.product_id));
+          return {
+            ...r,
+            photos: safeJsonParse<string[]>(r.photos, []),
+            product_slug: pm?.slug || '',
+            product_title: pm?.title || '',
+          };
+        }),
         blogPosts,
       },
       200,

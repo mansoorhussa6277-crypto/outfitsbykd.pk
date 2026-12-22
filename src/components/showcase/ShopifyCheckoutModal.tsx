@@ -24,6 +24,8 @@ import {
   normalizePkMobile,
   saveOrderPaymentToken,
 } from '../../utils/paymentHelpers';
+import { markReturningOrderPopupHandled, saveRecentCustomerOrder } from '../../utils/recentOrder';
+import { OrderDetailsModal } from '../storefront/OrderDetailsModal';
 
 export const SAVED_CUSTOMER_DETAILS_KEY = 'obkd_saved_customer_details_v1';
 
@@ -132,6 +134,7 @@ export function ShopifyCheckoutModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<{
     order_number: string;
     subtotal: number;
@@ -328,7 +331,10 @@ export function ShopifyCheckoutModal({
         method: 'POST',
         body: JSON.stringify({
           code: clean,
+          subtotal,
           city,
+          email: email.trim(),
+          phone: normalizePkMobile(phone),
           items: [{ variant_id: item.variant_id, quantity: qty, price: item.price }],
         }),
       });
@@ -458,6 +464,17 @@ export function ShopifyCheckoutModal({
         currency: 'PKR',
         value: finalTotal,
       });
+
+      saveRecentCustomerOrder({
+        order_number: orderNumber,
+        phone: normalizedPhone,
+        email: email.trim() || undefined,
+        placed_at: new Date().toISOString(),
+        total: finalTotal,
+        payment_status: finalStatus,
+        payment_method: paymentMethod,
+      });
+      markReturningOrderPopupHandled();
 
       refreshBootstrap().catch(() => {});
       onOrderPlaced?.(orderNumber);
@@ -704,35 +721,65 @@ export function ShopifyCheckoutModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <a
-              href={manualWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8]"
-            >
-              <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
-              <span>WhatsApp</span>
-            </a>
+          <div className="space-y-2">
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                navigate('/track');
-              }}
-              className="min-h-[40px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
+              onClick={() => setDetailsModalOpen(true)}
+              className="w-full min-h-[42px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
             >
-              Track Order
+              View Details
             </button>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={manualWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8]"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
+                <span>WhatsApp</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setDetailsModalOpen(false);
+                  onClose();
+                }}
+                className="min-h-[40px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full text-center text-xs font-medium text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
-          >
-            Done
-          </button>
         </div>
+        <OrderDetailsModal
+          open={detailsModalOpen}
+          orderRef={{
+            order_number: confirmedOrder.order_number,
+            phone: confirmedOrder.phone,
+            email: email.trim() || undefined,
+          }}
+          fallbackOrder={{
+            ...confirmedOrder,
+            shipping_address: {
+              name: confirmedOrder.name,
+              phone: confirmedOrder.phone,
+              address_line: confirmedOrder.address,
+              city: confirmedOrder.city,
+              province: confirmedOrder.province,
+            },
+            items: [
+              {
+                title: item.title,
+                variant_title: item.variant_title,
+                price: item.price,
+                quantity: qty,
+                image: item.image,
+              },
+            ],
+          }}
+          onClose={() => setDetailsModalOpen(false)}
+        />
       </div>
     );
   }

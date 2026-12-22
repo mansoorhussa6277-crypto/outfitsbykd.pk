@@ -214,11 +214,10 @@ export function AdminPage() {
   const showToast = useCallback((message: string, tone: 'neutral' | 'success' | 'error' = 'neutral') => {
     const id = toastIdRef.current++;
     setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
-    if (tone !== 'error') {
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3400);
-    }
+    const duration = tone === 'error' ? 5000 : 3400;
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, duration);
   }, []);
 
   // Module Data
@@ -247,6 +246,10 @@ export function AdminPage() {
   const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
 
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
+  const [inventoryDrafts, setInventoryDrafts] = useState<Record<number, string>>({});
+  const [adjustingVariantId, setAdjustingVariantId] = useState<number | null>(null);
+  const [orphanInventoryCount, setOrphanInventoryCount] = useState(0);
+  const [cleaningOrphans, setCleaningOrphans] = useState(false);
   const [stockHistory, setStockHistory] = useState<any[]>([]);
   const [collectionsList, setCollectionsList] = useState<any[]>([]);
   const [editingCollection, setEditingCollection] = useState<any | null>(null);
@@ -256,11 +259,15 @@ export function AdminPage() {
   const [customerSegment, setCustomerSegment] = useState<'all' | 'vip' | 'repeat' | 'new'>('all');
 
   const [discounts, setDiscounts] = useState<any[]>([]);
+  const [deletingDiscount, setDeletingDiscount] = useState<any | null>(null);
+  const [deletingDiscountBusy, setDeletingDiscountBusy] = useState(false);
   const [giftCards, setGiftCards] = useState<any[]>([]);
-  const [newDiscount, setNewDiscount] = useState({ code: '', type: 'percentage', value: 15, min_order: 3000, usage_limit: 100 });
+  const [newDiscount, setNewDiscount] = useState({ code: '', type: 'percentage', value: 15, min_order: 3000, usage_limit: 1 });
   const [newGiftBalance, setNewGiftBalance] = useState(5000);
 
   const [reviewsList, setReviewsList] = useState<Review[]>([]);
+  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
+  const [reviewBusyId, setReviewBusyId] = useState<number | null>(null);
   const [marketingData, setMarketingData] = useState<any>(null);
   const [contentData, setContentData] = useState<any>(null);
   const [settingsData, setSettingsData] = useState<any>(null);
@@ -269,7 +276,9 @@ export function AdminPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingFooterLogo, setUploadingFooterLogo] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const footerLogoInputRef = useRef<HTMLInputElement>(null);
 
   const [newZone, setNewZone] = useState({
     city: '',
@@ -390,8 +399,15 @@ export function AdminPage() {
         setPendingCounts(res.counts || { awaitingVerification: 0, pending: 0, failed: 0 });
       } else if (tab === 'inventory') {
         const res = await apiFetch<any>('/api/admin/inventory', { authScope: 'admin' });
-        setInventoryItems(res.items || []);
+        const items = res.items || [];
+        setInventoryItems(items);
         setStockHistory(res.history || []);
+        setOrphanInventoryCount(Number(res.orphanCount || 0));
+        const drafts: Record<number, string> = {};
+        for (const it of items) {
+          drafts[it.id] = String(it.stock_quantity ?? 0);
+        }
+        setInventoryDrafts(drafts);
       } else if (tab === 'collections') {
         const [cRes, pRes] = await Promise.all([
           apiFetch<any>('/api/admin/collections', { authScope: 'admin' }),
@@ -1344,12 +1360,16 @@ export function AdminPage() {
                   e.preventDefault();
                   setSavingSettings(true);
                   try {
-                    await apiFetch('/api/admin/settings', {
+                    const res = await apiFetch<{ ok: boolean; settings?: any }>('/api/admin/settings', {
                       method: 'PUT',
                       authScope: 'admin',
                       body: JSON.stringify(settingsData.settings),
                     });
+                    if (res?.settings) {
+                      setSettingsData((prev: any) => (prev ? { ...prev, settings: res.settings } : prev));
+                    }
                     await refreshBootstrap();
+                    window.dispatchEvent(new Event('obkd:catalog-updated'));
                     showToast('Saved successfully', 'success');
                   } catch (err: any) {
                     showToast(err?.message || 'Failed to save settings', 'error');
@@ -1442,6 +1462,89 @@ export function AdminPage() {
                     </div>
                   </div>
 
+                  {/* Footer Logo Image Upload Row */}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-4">
+                    <div className="h-16 w-16 shrink-0 rounded-xl border border-[#E8E8E8] bg-white flex items-center justify-center overflow-hidden p-1.5">
+                      {settingsData.settings.footer_logo_url || settingsData.settings.logo_url ? (
+                        <img
+                          src={settingsData.settings.footer_logo_url || settingsData.settings.logo_url}
+                          alt="Footer logo"
+                          className="h-full w-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-xs font-semibold text-[#1F2937]">KD</span>
+                      )}
+                    </div>
+                    <div className="flex-1 space-y-1">
+                      <p className="text-xs font-semibold text-[#1F2937]">Footer Logo Image</p>
+                      <p className="text-[11px] text-[#6B7280]">
+                        Separate logo shown at the bottom of the website (falls back to main store logo if empty).
+                      </p>
+                    </div>
+                    <input
+                      ref={footerLogoInputRef}
+                      type="file"
+                      accept="image/png,image/webp,image/jpeg"
+                      className="sr-only"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setUploadingFooterLogo(true);
+                        try {
+                          const url = await uploadGalleryPhoto(file, {
+                            maxWidth: 640,
+                            maxHeight: 320,
+                            maxBytes: 120 * 1024,
+                            category: 'logo',
+                          });
+                          setSettingsData({
+                            ...settingsData,
+                            settings: { ...settingsData.settings, footer_logo_url: url },
+                          });
+                          showToast('Footer logo uploaded — click Save Store Settings to publish', 'success');
+                        } catch (err: any) {
+                          showToast(err?.message || 'Footer logo upload failed', 'error');
+                        } finally {
+                          setUploadingFooterLogo(false);
+                        }
+                      }}
+                    />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <AdminButton
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={uploadingFooterLogo}
+                        onClick={() => footerLogoInputRef.current?.click()}
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>
+                          {uploadingFooterLogo
+                            ? 'Uploading...'
+                            : settingsData.settings.footer_logo_url
+                            ? 'Change Footer Logo'
+                            : 'Upload Footer Logo'}
+                        </span>
+                      </AdminButton>
+                      {settingsData.settings.footer_logo_url && (
+                        <AdminButton
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          onClick={() =>
+                            setSettingsData({
+                              ...settingsData,
+                              settings: { ...settingsData.settings, footer_logo_url: '' },
+                            })
+                          }
+                        >
+                          Remove
+                        </AdminButton>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <AdminInput
                       label="Store Name"
@@ -1462,6 +1565,17 @@ export function AdminPage() {
                           settings: { ...settingsData.settings, logo_text: e.target.value },
                         })
                       }
+                    />
+                    <AdminInput
+                      label="Footer Logo Text (Optional)"
+                      value={settingsData.settings.footer_logo_text || ''}
+                      onChange={(e) =>
+                        setSettingsData({
+                          ...settingsData,
+                          settings: { ...settingsData.settings, footer_logo_text: e.target.value },
+                        })
+                      }
+                      placeholder={settingsData.settings.logo_text || 'OUTFITS BY KD'}
                     />
                     <AdminInput
                       label="WhatsApp Number"
@@ -1504,6 +1618,59 @@ export function AdminPage() {
                           settings: { ...settingsData.settings, address: e.target.value },
                         })
                       }
+                    />
+                  </div>
+                </AdminCard>
+
+                <AdminCard className="p-5 sm:p-6 space-y-5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#1F2937]">Social Media Links</h3>
+                    <p className="text-xs text-[#6B7280]">
+                      Update your Instagram, Facebook, and TikTok profile links shown in the website header, mobile menu, and footer.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <AdminInput
+                      label="Instagram Link"
+                      value={settingsData.settings.social_links?.instagram || ''}
+                      onChange={(e) =>
+                        setSettingsData({
+                          ...settingsData,
+                          settings: {
+                            ...settingsData.settings,
+                            social_links: { ...(settingsData.settings.social_links || {}), instagram: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="https://www.instagram.com/outfitsbykd02/"
+                    />
+                    <AdminInput
+                      label="Facebook Link"
+                      value={settingsData.settings.social_links?.facebook || ''}
+                      onChange={(e) =>
+                        setSettingsData({
+                          ...settingsData,
+                          settings: {
+                            ...settingsData.settings,
+                            social_links: { ...(settingsData.settings.social_links || {}), facebook: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="https://www.facebook.com/outfitsbykd"
+                    />
+                    <AdminInput
+                      label="TikTok Link"
+                      value={settingsData.settings.social_links?.tiktok || ''}
+                      onChange={(e) =>
+                        setSettingsData({
+                          ...settingsData,
+                          settings: {
+                            ...settingsData.settings,
+                            social_links: { ...(settingsData.settings.social_links || {}), tiktok: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="https://www.tiktok.com/@outfits.kd.02"
                     />
                   </div>
                 </AdminCard>
@@ -1871,14 +2038,18 @@ export function AdminPage() {
                     size="sm"
                     onClick={async () => {
                       if (!newZone.city.trim()) return;
-                      await apiFetch('/api/admin/shipping-zones', {
-                        method: 'POST',
-                        authScope: 'admin',
-                        body: JSON.stringify(newZone),
-                      });
-                      setNewZone({ ...newZone, city: '' });
-                      showToast('Shipping zone added', 'success');
-                      await loadTab();
+                      try {
+                        await apiFetch('/api/admin/shipping-zones', {
+                          method: 'POST',
+                          authScope: 'admin',
+                          body: JSON.stringify(newZone),
+                        });
+                        setNewZone({ ...newZone, city: '' });
+                        showToast('Shipping zone added', 'success');
+                        await Promise.all([loadTab(), refreshBootstrap()]);
+                      } catch (err: any) {
+                        showToast(err?.message || 'Failed to add shipping zone', 'error');
+                      }
                     }}
                   >
                     Add City Rate
@@ -1886,13 +2057,35 @@ export function AdminPage() {
                 </div>
                 <div className="divide-y divide-[#E8E8E8] text-xs tabular-nums">
                   {(settingsData.shippingZones || []).map((z: ShippingZone) => (
-                    <div key={z.id} className="py-2.5 flex justify-between gap-2">
-                      <span className="text-[#1F2937] font-medium">
+                    <div key={z.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-[#1F2937] font-medium min-w-0">
                         {z.city} ({z.province}) · <span className="text-[#6B7280] font-normal">{z.estimated_days}</span>
                       </span>
-                      <span className="font-mono text-[#1F2937]">
-                        Rs. {z.base_rate} (Free ≥ Rs. {z.free_shipping_above})
-                      </span>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="font-mono text-[#1F2937]">
+                          Rs. {z.base_rate} (Free ≥ Rs. {z.free_shipping_above})
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${z.city} shipping zone`}
+                          title="Delete shipping zone"
+                          onClick={async () => {
+                            try {
+                              await apiFetch(`/api/admin/shipping-zones/${z.id}`, {
+                                method: 'DELETE',
+                                authScope: 'admin',
+                              });
+                              showToast(`Removed ${z.city} shipping zone`, 'success');
+                              await Promise.all([loadTab(), refreshBootstrap()]);
+                            } catch (err: any) {
+                              showToast(err?.message || 'Failed to delete shipping zone', 'error');
+                            }
+                          }}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#E8E8E8] text-[#6B7280] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1983,6 +2176,76 @@ export function AdminPage() {
                   </div>
                 </AdminCard>
               </div>
+
+              {/* Customer Accounts & Recent Logins */}
+              <AdminCard className="p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#1F2937]">Customer Accounts &amp; Recent Logins</h3>
+                    <p className="text-xs text-[#6B7280]">
+                      Saved customer accounts and sign-ins via Email, Google, or Apple.
+                    </p>
+                  </div>
+                  <AdminBadge tone="neutral">
+                    {(settingsData.customerAccounts || []).length} saved account(s)
+                  </AdminBadge>
+                </div>
+
+                {(settingsData.customerLoginLogs || []).length > 0 && (
+                  <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3.5 space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                      Latest Sign-In Activity
+                    </p>
+                    <div className="divide-y divide-[#E8E8E8] text-xs max-h-48 overflow-y-auto">
+                      {(settingsData.customerLoginLogs || []).map((ev: any) => (
+                        <div key={ev.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[#1F2937]">
+                            <strong className="font-medium">{ev.name || ev.email}</strong>{' '}
+                            <span className="text-[#6B7280]">({ev.email})</span>
+                          </span>
+                          <span className="inline-flex items-center gap-2 text-[11px] text-[#6B7280]">
+                            <AdminBadge tone="success">{ev.method || 'Email'}</AdminBadge>
+                            <span>{new Date(ev.created_at).toLocaleString()}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {(settingsData.customerAccounts || []).length === 0 ? (
+                  <p className="text-xs text-[#6B7280]">
+                    No customer accounts have signed in yet. Accounts created via Email, Google, or Apple appear here automatically.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs tabular-nums">
+                      <thead className="border-b border-[#E8E8E8] bg-[#F7F7F8] text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
+                        <tr>
+                          <th className="p-2.5">Name</th>
+                          <th className="p-2.5">Email</th>
+                          <th className="p-2.5">Phone</th>
+                          <th className="p-2.5">Orders</th>
+                          <th className="p-2.5">Last Active</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8E8E8]">
+                        {(settingsData.customerAccounts || []).map((c: any) => (
+                          <tr key={c.id} className="hover:bg-[#F7F7F8]">
+                            <td className="p-2.5 font-medium text-[#1F2937]">{c.name}</td>
+                            <td className="p-2.5 text-[#4B5563]">{c.email}</td>
+                            <td className="p-2.5 text-[#6B7280]">{c.phone || '—'}</td>
+                            <td className="p-2.5 text-[#1F2937]">{c.orders_count || 0}</td>
+                            <td className="p-2.5 text-[#6B7280]">
+                              {c.updated_at ? new Date(c.updated_at).toLocaleString() : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </AdminCard>
 
               {staff.role === 'owner' && (
                 <AdminCard className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -2152,7 +2415,44 @@ export function AdminPage() {
           {/* 9. INVENTORY */}
           {tab === 'inventory' && (
             <div className="space-y-6 admin-fade-in">
-              <AdminSectionHeader eyebrow="Stock Control" title="Inventory Matrix" />
+              <AdminSectionHeader
+                eyebrow="Stock Control"
+                title="Inventory Matrix"
+                actions={
+                  orphanInventoryCount > 0 ? (
+                    <AdminButton
+                      variant="outline"
+                      size="sm"
+                      disabled={cleaningOrphans}
+                      onClick={async () => {
+                        setCleaningOrphans(true);
+                        try {
+                          const res = await apiFetch<any>('/api/admin/inventory/cleanup-orphans', {
+                            method: 'DELETE',
+                            authScope: 'admin',
+                          });
+                          showToast(
+                            `Removed ${res?.deleted ?? orphanInventoryCount} deleted/dummy stock rows`,
+                            'success'
+                          );
+                          await loadTab();
+                          await refreshBootstrap();
+                          window.dispatchEvent(new Event('obkd:catalog-updated'));
+                        } catch (err: any) {
+                          showToast(err?.message || 'Failed to clean dummy stock rows', 'error');
+                        } finally {
+                          setCleaningOrphans(false);
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {cleaningOrphans
+                        ? 'Cleaning...'
+                        : `Clean ${orphanInventoryCount} Dummy/Deleted Rows`}
+                    </AdminButton>
+                  ) : null
+                }
+              />
               <AdminCard className="overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs tabular-nums">
@@ -2165,41 +2465,127 @@ export function AdminPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E8E8E8]">
-                      {inventoryItems.map((it) => (
-                        <tr key={it.id} className="hover:bg-[#F7F7F8]">
-                          <td className="p-3.5 font-mono font-medium text-[#1F2937]">{it.sku}</td>
-                          <td className="p-3.5 text-[#1F2937]">
-                            <span className="font-medium">{it.product_title}</span> ·{' '}
-                            <span className="text-[#6B7280]">
-                              {it.option1} {it.option2}
-                            </span>
-                          </td>
-                          <td className="p-3.5">
-                            <AdminBadge tone={it.stock_quantity === 0 ? 'danger' : it.stock_quantity <= 5 ? 'neutral' : 'success'}>
-                              {it.stock_quantity}
-                            </AdminBadge>
-                          </td>
-                          <td className="p-3.5">
-                            <input
-                              type="number"
-                              defaultValue={it.stock_quantity}
-                              min={0}
-                              onBlur={async (e) => {
-                                const next = Number(e.target.value);
-                                if (next === it.stock_quantity) return;
-                                await apiFetch(`/api/admin/inventory/${it.id}`, {
-                                  method: 'PATCH',
-                                  authScope: 'admin',
-                                  body: JSON.stringify({ stock_quantity: next, reason: 'inline_inventory_edit' }),
-                                });
-                                showToast(`Updated ${it.sku} stock to ${next}`, 'success');
-                                await loadTab();
-                              }}
-                              className="w-24 min-h-[34px] rounded-lg border border-[#E8E8E8] bg-white px-2.5 text-xs text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
-                            />
+                      {inventoryItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="p-8 text-center text-xs text-[#6B7280]">
+                            No uploaded product inventory found yet. Add a product in Products to manage live stock here.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        inventoryItems.map((it) => {
+                          const draftVal = inventoryDrafts[it.id] ?? String(it.stock_quantity ?? 0);
+                          const parsedDraft = Math.max(0, Math.floor(Number(draftVal)));
+                          const isValid = draftVal !== '' && Number.isFinite(parsedDraft);
+                          const isDirty = isValid && parsedDraft !== Number(it.stock_quantity ?? 0);
+                          const isBusy = adjustingVariantId === it.id;
+
+                          const saveStock = async (nextQty: number) => {
+                            const clamped = Math.max(0, Math.floor(Number(nextQty)));
+                            if (!Number.isFinite(clamped)) return;
+                            setAdjustingVariantId(it.id);
+                            try {
+                              await apiFetch(`/api/admin/inventory/${it.id}`, {
+                                method: 'PATCH',
+                                authScope: 'admin',
+                                body: JSON.stringify({ stock_quantity: clamped, reason: 'manual_stock_adjust' }),
+                              });
+                              setInventoryItems((prev) =>
+                                prev.map((row) =>
+                                  row.id === it.id ? { ...row, stock_quantity: clamped } : row
+                                )
+                              );
+                              setInventoryDrafts((prev) => ({ ...prev, [it.id]: String(clamped) }));
+                              showToast(`Updated ${it.sku} stock to ${clamped}`, 'success');
+                              window.dispatchEvent(new Event('obkd:catalog-updated'));
+                              await refreshBootstrap();
+                              await loadTab();
+                            } catch (err: any) {
+                              showToast(err?.message || 'Failed to update stock', 'error');
+                            } finally {
+                              setAdjustingVariantId(null);
+                            }
+                          };
+
+                          return (
+                            <tr key={it.id} className="hover:bg-[#F7F7F8]">
+                              <td className="p-3.5 font-mono font-medium text-[#1F2937]">{it.sku}</td>
+                              <td className="p-3.5 text-[#1F2937]">
+                                <span className="font-medium">{it.product_title}</span> ·{' '}
+                                <span className="text-[#6B7280]">
+                                  {it.option1} {it.option2}
+                                </span>
+                              </td>
+                              <td className="p-3.5">
+                                <AdminBadge tone={it.stock_quantity === 0 ? 'danger' : it.stock_quantity <= 5 ? 'neutral' : 'success'}>
+                                  {it.stock_quantity}
+                                </AdminBadge>
+                              </td>
+                              <td className="p-3.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    aria-label="Decrease stock"
+                                    onClick={() => {
+                                      const cur = Number.isFinite(parsedDraft) ? parsedDraft : Number(it.stock_quantity ?? 0);
+                                      setInventoryDrafts((prev) => ({
+                                        ...prev,
+                                        [it.id]: String(Math.max(0, cur - 1)),
+                                      }));
+                                    }}
+                                    className="flex h-[34px] w-[30px] items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-sm font-medium text-[#1F2937] hover:bg-[#F3F4F6] disabled:opacity-50 cursor-pointer"
+                                  >
+                                    −
+                                  </button>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    disabled={isBusy}
+                                    value={draftVal}
+                                    onChange={(e) =>
+                                      setInventoryDrafts((prev) => ({
+                                        ...prev,
+                                        [it.id]: e.target.value,
+                                      }))
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && isValid && isDirty) {
+                                        e.preventDefault();
+                                        saveStock(parsedDraft);
+                                      }
+                                    }}
+                                    className="w-20 min-h-[34px] rounded-lg border border-[#E8E8E8] bg-white px-2.5 text-center text-xs text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    aria-label="Increase stock"
+                                    onClick={() => {
+                                      const cur = Number.isFinite(parsedDraft) ? parsedDraft : Number(it.stock_quantity ?? 0);
+                                      setInventoryDrafts((prev) => ({
+                                        ...prev,
+                                        [it.id]: String(cur + 1),
+                                      }));
+                                    }}
+                                    className="flex h-[34px] w-[30px] items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-sm font-medium text-[#1F2937] hover:bg-[#F3F4F6] disabled:opacity-50 cursor-pointer"
+                                  >
+                                    +
+                                  </button>
+                                  <AdminButton
+                                    type="button"
+                                    size="sm"
+                                    variant={isDirty ? 'primary' : 'outline'}
+                                    disabled={isBusy || !isValid || !isDirty}
+                                    onClick={() => saveStock(parsedDraft)}
+                                  >
+                                    {isBusy ? 'Saving...' : 'Adjust'}
+                                  </AdminButton>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -2208,16 +2594,20 @@ export function AdminPage() {
               <AdminCard className="p-5 space-y-3">
                 <h3 className="text-sm font-semibold text-[#1F2937]">Recent Stock History</h3>
                 <div className="divide-y divide-[#E8E8E8] text-xs tabular-nums">
-                  {stockHistory.map((h) => (
-                    <div key={h.id} className="py-2.5 flex justify-between gap-2">
-                      <span className="text-[#1F2937]">
-                        {h.product_title} ({h.sku}) · <span className="text-[#6B7280]">{h.reason}</span>
-                      </span>
-                      <span className="font-mono font-medium text-[#1F2937]">
-                        {h.previous_qty} → {h.new_qty} ({h.delta > 0 ? `+${h.delta}` : h.delta})
-                      </span>
-                    </div>
-                  ))}
+                  {stockHistory.length === 0 ? (
+                    <p className="py-2 text-[#6B7280]">No stock adjustments recorded yet.</p>
+                  ) : (
+                    stockHistory.map((h) => (
+                      <div key={h.id} className="py-2.5 flex justify-between gap-2">
+                        <span className="text-[#1F2937]">
+                          {h.product_title} ({h.sku}) · <span className="text-[#6B7280]">{h.reason}</span>
+                        </span>
+                        <span className="font-mono font-medium text-[#1F2937]">
+                          {h.previous_qty} → {h.new_qty} ({h.delta > 0 ? `+${h.delta}` : h.delta})
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </AdminCard>
             </div>
@@ -2346,14 +2736,22 @@ export function AdminPage() {
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    await apiFetch('/api/admin/discounts', {
-                      method: 'POST',
-                      authScope: 'admin',
-                      body: JSON.stringify(newDiscount),
-                    });
-                    setNewDiscount({ code: '', type: 'percentage', value: 15, min_order: 3000, usage_limit: 100 });
-                    showToast('Discount code created', 'success');
-                    await loadTab();
+                    try {
+                      await apiFetch('/api/admin/discounts', {
+                        method: 'POST',
+                        authScope: 'admin',
+                        body: JSON.stringify({
+                          ...newDiscount,
+                          usage_limit: Math.max(1, Number(newDiscount.usage_limit || 1)),
+                          per_customer_limit: 1,
+                        }),
+                      });
+                      setNewDiscount({ code: '', type: 'percentage', value: 15, min_order: 3000, usage_limit: 1 });
+                      showToast('Discount code created', 'success');
+                      await loadTab();
+                    } catch (err: any) {
+                      showToast(err?.message || 'Failed to create discount code', 'error');
+                    }
                   }}
                   className="lg:col-span-4"
                 >
@@ -2392,12 +2790,16 @@ export function AdminPage() {
                         onChange={(e) => setNewDiscount({ ...newDiscount, min_order: Number(e.target.value) })}
                       />
                       <AdminInput
-                        label="Usage Limit"
+                        label="Usage Limit (1 = One-time)"
                         type="number"
+                        min={1}
                         value={newDiscount.usage_limit}
-                        onChange={(e) => setNewDiscount({ ...newDiscount, usage_limit: Number(e.target.value) })}
+                        onChange={(e) => setNewDiscount({ ...newDiscount, usage_limit: Math.max(1, Number(e.target.value || 1)) })}
                       />
                     </div>
+                    <p className="text-[11px] text-[#6B7280] -mt-1">
+                      Default is 1 use total (one-time code). Each customer can only use a code once.
+                    </p>
                     <AdminButton type="submit" className="w-full">
                       Create Code
                     </AdminButton>
@@ -2406,49 +2808,85 @@ export function AdminPage() {
 
                 <div className="lg:col-span-8 space-y-4">
                   <AdminCard className="overflow-hidden">
-                    <table className="w-full text-left text-xs tabular-nums">
-                      <thead className="border-b border-[#E8E8E8] bg-[#F7F7F8] text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-                        <tr>
-                          <th className="p-3.5">Code</th>
-                          <th className="p-3.5">Type</th>
-                          <th className="p-3.5">Value</th>
-                          <th className="p-3.5">Used</th>
-                          <th className="p-3.5">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E8E8E8]">
-                        {discounts.map((d) => (
-                          <tr key={d.id} className="hover:bg-[#F7F7F8]">
-                            <td className="p-3.5 font-mono font-semibold text-[#1F2937]">{d.code}</td>
-                            <td className="p-3.5 capitalize text-[#4B5563]">{d.type}</td>
-                            <td className="p-3.5 text-[#1F2937]">
-                              {d.type === 'percentage' ? `${d.value}%` : formatMoney(d.value, 'PKR')}
-                            </td>
-                            <td className="p-3.5 text-[#6B7280]">
-                              {d.used_count} / {d.usage_limit || '∞'}
-                            </td>
-                            <td className="p-3.5">
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  await apiFetch(`/api/admin/discounts/${d.id}`, {
-                                    method: 'PATCH',
-                                    authScope: 'admin',
-                                    body: JSON.stringify({ is_active: !d.is_active }),
-                                  });
-                                  await loadTab();
-                                }}
-                                className="cursor-pointer"
-                              >
-                                <AdminBadge tone={d.is_active ? 'success' : 'neutral'}>
-                                  {d.is_active ? 'Active' : 'Paused'}
-                                </AdminBadge>
-                              </button>
-                            </td>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs tabular-nums">
+                        <thead className="border-b border-[#E8E8E8] bg-[#F7F7F8] text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
+                          <tr>
+                            <th className="p-3.5">Code</th>
+                            <th className="p-3.5">Type</th>
+                            <th className="p-3.5">Value</th>
+                            <th className="p-3.5">Used</th>
+                            <th className="p-3.5">Status</th>
+                            <th className="p-3.5 text-right">Action</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-[#E8E8E8]">
+                          {discounts.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="p-6 text-center text-xs text-[#6B7280]">
+                                No discount codes created yet.
+                              </td>
+                            </tr>
+                          ) : (
+                            discounts.map((d) => {
+                              const isExhausted = Boolean(d.usage_limit) && Number(d.used_count || 0) >= Number(d.usage_limit);
+                              return (
+                                <tr key={d.id} className="hover:bg-[#F7F7F8]">
+                                  <td className="p-3.5 font-mono font-semibold text-[#1F2937]">{d.code}</td>
+                                  <td className="p-3.5 capitalize text-[#4B5563]">{String(d.type || '').replace('_', ' ')}</td>
+                                  <td className="p-3.5 text-[#1F2937]">
+                                    {d.type === 'percentage' ? `${d.value}%` : d.type === 'free_shipping' ? 'Free Ship' : formatMoney(d.value, 'PKR')}
+                                  </td>
+                                  <td className="p-3.5 text-[#6B7280]">
+                                    {d.used_count || 0} / {d.usage_limit || '∞'}
+                                  </td>
+                                  <td className="p-3.5">
+                                    {isExhausted ? (
+                                      <AdminBadge tone="danger">
+                                        {Number(d.usage_limit) === 1 ? 'Used (One-time)' : 'Limit Reached'}
+                                      </AdminBadge>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          try {
+                                            await apiFetch(`/api/admin/discounts/${d.id}`, {
+                                              method: 'PATCH',
+                                              authScope: 'admin',
+                                              body: JSON.stringify({ is_active: !d.is_active }),
+                                            });
+                                            showToast(d.is_active ? `Paused ${d.code}` : `Activated ${d.code}`, 'success');
+                                            await loadTab();
+                                          } catch (err: any) {
+                                            showToast(err?.message || 'Failed to update discount code', 'error');
+                                          }
+                                        }}
+                                        className="cursor-pointer"
+                                      >
+                                        <AdminBadge tone={d.is_active ? 'success' : 'neutral'}>
+                                          {d.is_active ? 'Active' : 'Paused'}
+                                        </AdminBadge>
+                                      </button>
+                                    )}
+                                  </td>
+                                  <td className="p-3.5 text-right">
+                                    <button
+                                      type="button"
+                                      aria-label={`Delete discount code ${d.code}`}
+                                      title="Delete discount code"
+                                      onClick={() => setDeletingDiscount(d)}
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E8E8E8] text-[#6B7280] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </AdminCard>
 
                   <AdminCard className="p-5 space-y-3">
@@ -2496,54 +2934,163 @@ export function AdminPage() {
           {/* 13. REVIEWS */}
           {tab === 'reviews' && (
             <div className="space-y-6 admin-fade-in">
-              <AdminSectionHeader eyebrow="Customer Feedback" title="Reviews Moderation" />
-              <div className="space-y-3">
-                {reviewsList.map((r) => (
-                  <AdminCard key={r.id} className="p-5 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-sm text-[#1F2937]">
-                          {r.product_title} · <span className="text-[#4B5563]">{r.rating} / 5 Stars</span>
-                        </p>
-                        <p className="text-xs text-[#6B7280]">By {r.author_name}</p>
-                      </div>
-                      <AdminBadge tone={r.status === 'approved' ? 'success' : r.status === 'rejected' ? 'danger' : 'neutral'}>
-                        {r.status}
-                      </AdminBadge>
-                    </div>
-                    <p className="text-sm text-[#374151]">{r.body}</p>
-                    <div className="flex items-center gap-2 pt-1">
-                      <AdminButton
-                        size="sm"
-                        onClick={async () => {
-                          await apiFetch(`/api/admin/reviews/${r.id}`, {
-                            method: 'PATCH',
-                            authScope: 'admin',
-                            body: JSON.stringify({ status: 'approved' }),
-                          });
-                          await loadTab();
-                        }}
-                      >
-                        Approve
-                      </AdminButton>
-                      <AdminButton
-                        size="sm"
-                        variant="outline"
-                        onClick={async () => {
-                          await apiFetch(`/api/admin/reviews/${r.id}`, {
-                            method: 'PATCH',
-                            authScope: 'admin',
-                            body: JSON.stringify({ status: 'rejected' }),
-                          });
-                          await loadTab();
-                        }}
-                      >
-                        Reject
-                      </AdminButton>
-                    </div>
-                  </AdminCard>
-                ))}
-              </div>
+              <AdminSectionHeader
+                eyebrow="Customer Feedback"
+                title="Reviews Moderation"
+                subtitle="Customer reviews publish live to your storefront and appear here so you can approve, hide, reply, or delete."
+              />
+              {reviewsList.length === 0 ? (
+                <AdminCard className="p-8 text-center text-xs text-[#6B7280]">
+                  No customer reviews submitted yet. Once a shopper submits a review on any product, it appears here and on the storefront.
+                </AdminCard>
+              ) : (
+                <div className="space-y-3">
+                  {reviewsList.map((r: any) => {
+                    const isBusy = reviewBusyId === r.id;
+                    const draftReply = replyDrafts[r.id] ?? (r.reply || '');
+                    const photos = Array.isArray(r.photos) ? r.photos : [];
+                    return (
+                      <AdminCard key={r.id} className="p-5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-sm text-[#1F2937]">
+                              {r.product_title} · <span className="text-[#4B5563]">{r.rating} / 5 Stars</span>
+                            </p>
+                            <p className="text-xs text-[#6B7280]">
+                              By {r.author_name}
+                              {r.verified_purchase ? ' · Verified Buyer' : ''}
+                              {r.created_at ? ` · ${new Date(r.created_at).toLocaleString()}` : ''}
+                            </p>
+                          </div>
+                          <AdminBadge tone={r.status === 'approved' ? 'success' : r.status === 'rejected' ? 'danger' : 'neutral'}>
+                            {r.status}
+                          </AdminBadge>
+                        </div>
+                        {r.title && <p className="text-xs font-semibold text-[#1F2937]">{r.title}</p>}
+                        <p className="text-sm text-[#374151]">{r.body}</p>
+                        {photos.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {photos.map((src: string, idx: number) => (
+                              <img
+                                key={idx}
+                                src={src}
+                                alt="Review attachment"
+                                className="h-16 w-16 rounded-lg object-cover border border-[#E8E8E8]"
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={draftReply}
+                            onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                            placeholder="Write a public studio reply (optional)..."
+                            className="flex-1 min-h-[36px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                          />
+                          <AdminButton
+                            size="sm"
+                            variant="outline"
+                            disabled={isBusy}
+                            onClick={async () => {
+                              setReviewBusyId(r.id);
+                              try {
+                                await apiFetch(`/api/admin/reviews/${r.id}`, {
+                                  method: 'PATCH',
+                                  authScope: 'admin',
+                                  body: JSON.stringify({ reply: draftReply.trim() }),
+                                });
+                                showToast('Reply saved', 'success');
+                                window.dispatchEvent(new Event('obkd:catalog-updated'));
+                                await loadTab();
+                              } catch (err: any) {
+                                showToast(err?.message || 'Failed to save reply', 'error');
+                              } finally {
+                                setReviewBusyId(null);
+                              }
+                            }}
+                          >
+                            Save Reply
+                          </AdminButton>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <AdminButton
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={async () => {
+                              setReviewBusyId(r.id);
+                              try {
+                                await apiFetch(`/api/admin/reviews/${r.id}`, {
+                                  method: 'PATCH',
+                                  authScope: 'admin',
+                                  body: JSON.stringify({ status: 'approved' }),
+                                });
+                                showToast('Review approved and visible to everyone', 'success');
+                                window.dispatchEvent(new Event('obkd:catalog-updated'));
+                                await loadTab();
+                              } catch (err: any) {
+                                showToast(err?.message || 'Failed to approve review', 'error');
+                              } finally {
+                                setReviewBusyId(null);
+                              }
+                            }}
+                          >
+                            Approve
+                          </AdminButton>
+                          <AdminButton
+                            size="sm"
+                            variant="outline"
+                            disabled={isBusy}
+                            onClick={async () => {
+                              setReviewBusyId(r.id);
+                              try {
+                                await apiFetch(`/api/admin/reviews/${r.id}`, {
+                                  method: 'PATCH',
+                                  authScope: 'admin',
+                                  body: JSON.stringify({ status: 'rejected' }),
+                                });
+                                showToast('Review hidden from storefront', 'success');
+                                window.dispatchEvent(new Event('obkd:catalog-updated'));
+                                await loadTab();
+                              } catch (err: any) {
+                                showToast(err?.message || 'Failed to hide review', 'error');
+                              } finally {
+                                setReviewBusyId(null);
+                              }
+                            }}
+                          >
+                            Reject
+                          </AdminButton>
+                          <AdminButton
+                            size="sm"
+                            variant="outline"
+                            disabled={isBusy}
+                            onClick={async () => {
+                              setReviewBusyId(r.id);
+                              try {
+                                await apiFetch(`/api/admin/reviews/${r.id}`, {
+                                  method: 'DELETE',
+                                  authScope: 'admin',
+                                });
+                                showToast('Review deleted', 'success');
+                                window.dispatchEvent(new Event('obkd:catalog-updated'));
+                                await loadTab();
+                              } catch (err: any) {
+                                showToast(err?.message || 'Failed to delete review', 'error');
+                              } finally {
+                                setReviewBusyId(null);
+                              }
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-[#DC2626]" />
+                            <span>Delete</span>
+                          </AdminButton>
+                        </div>
+                      </AdminCard>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -2551,8 +3098,77 @@ export function AdminPage() {
           {tab === 'marketing' && !marketingData && <PanelSkeleton />}
           {tab === 'marketing' && marketingData && (
             <div className="space-y-6 admin-fade-in">
-              <AdminSectionHeader eyebrow="Retention" title="Marketing & Abandoned Carts" />
+              <AdminSectionHeader
+                eyebrow="Retention"
+                title="Marketing & Abandoned Carts"
+                subtitle="Track unpaid completed orders, abandoned carts, recent website visitors, and subscribers."
+              />
 
+              {/* Unpaid Completed Orders */}
+              <AdminCard className="p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[#1F2937]">
+                    Unpaid Orders ({(marketingData.unpaidOrders || []).length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setTab('orders')}
+                    className="text-xs font-medium text-[#1F2937] underline cursor-pointer"
+                  >
+                    Open Orders →
+                  </button>
+                </div>
+                {(marketingData.unpaidOrders || []).length === 0 ? (
+                  <p className="text-xs text-[#6B7280]">No unpaid completed orders right now.</p>
+                ) : (
+                  <div className="divide-y divide-[#E8E8E8] text-xs">
+                    {(marketingData.unpaidOrders || []).map((o: any) => {
+                      const cleanWa = String(o.phone || '').replace(/[^0-9]/g, '');
+                      const waNum = cleanWa.startsWith('03') ? `92${cleanWa.slice(1)}` : cleanWa;
+                      const waUrl = waNum
+                        ? `https://wa.me/${waNum}?text=${encodeURIComponent(
+                            `Assalam-o-Alaikum ${o.name || ''}! Friendly reminder from Outfits By KD regarding payment for your order ${o.order_number} (Rs. ${o.total}). Please let us know if you need help completing payment.`
+                          )}`
+                        : '';
+                      return (
+                        <div key={o.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="font-semibold text-[#1F2937]">
+                              {o.order_number} · {o.name}
+                            </p>
+                            <p className="text-[#6B7280] tabular-nums">
+                              {[o.phone, o.email, o.city].filter(Boolean).join(' · ')} ·{' '}
+                              <span className="font-medium text-[#1F2937]">{formatMoney(o.total, 'PKR')}</span>{' '}
+                              ({String(o.payment_method || 'cod').replace('_', ' ')})
+                            </p>
+                            <p className="text-[11px] text-[#9CA3AF]">
+                              {o.created_at ? new Date(o.created_at).toLocaleString() : ''}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <AdminBadge tone={o.payment_status === 'awaiting_verification' ? 'neutral' : 'danger'}>
+                              {o.payment_status === 'awaiting_verification' ? 'Pending Verification' : 'Unpaid / Pending'}
+                            </AdminBadge>
+                            {waUrl && (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#E8E8E8] bg-white px-2.5 text-[11px] font-medium text-[#1F2937] hover:bg-[#F7F7F8]"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
+                                <span>WhatsApp</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </AdminCard>
+
+              {/* Abandoned Carts */}
               <AdminCard className="p-5 space-y-3">
                 <h3 className="text-sm font-semibold text-[#1F2937]">
                   Abandoned Carts ({(marketingData.abandonedCarts || []).length})
@@ -2561,35 +3177,92 @@ export function AdminPage() {
                   <p className="text-xs text-[#6B7280]">No abandoned checkouts recorded yet.</p>
                 ) : (
                   <div className="divide-y divide-[#E8E8E8] text-xs">
-                    {(marketingData.abandonedCarts || []).map((c: any) => (
-                      <div key={c.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <p className="font-medium text-[#1F2937]">{c.email || c.phone || 'Guest'}</p>
-                          <p className="text-[#6B7280] tabular-nums">
-                            Subtotal {formatMoney(c.subtotal, 'PKR')} · Reminders sent: {c.reminders_sent}
+                    {(marketingData.abandonedCarts || []).map((c: any) => {
+                      const items = Array.isArray(c.items) ? c.items : [];
+                      const itemSummary = items
+                        .slice(0, 3)
+                        .map((it: any) => `${it?.title || 'Item'}×${it?.quantity || 1}`)
+                        .join(', ');
+                      const cleanWa = String(c.phone || '').replace(/[^0-9]/g, '');
+                      const waNum = cleanWa.startsWith('03') ? `92${cleanWa.slice(1)}` : cleanWa;
+                      return (
+                        <div key={c.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="font-medium text-[#1F2937]">{c.email || c.phone || 'Guest'}</p>
+                            <p className="text-[#6B7280] tabular-nums">
+                              Subtotal {formatMoney(c.subtotal || 0, 'PKR')} · Reminders sent: {c.reminders_sent || 0}
+                              {itemSummary ? ` · ${itemSummary}` : ''}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <AdminBadge tone={c.recovered ? 'success' : 'neutral'}>
+                              {c.recovered ? 'Recovered' : 'Pending'}
+                            </AdminBadge>
+                            {waNum && (
+                              <a
+                                href={`https://wa.me/${waNum}?text=${encodeURIComponent(
+                                  `Assalam-o-Alaikum! Your Outfits By KD bag (${formatMoney(c.subtotal || 0, 'PKR')}) is still waiting for you.`
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#E8E8E8] bg-white px-2.5 text-[11px] font-medium text-[#1F2937] hover:bg-[#F7F7F8]"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
+                                <span>WhatsApp</span>
+                              </a>
+                            )}
+                            {!c.recovered && (
+                              <AdminButton
+                                size="sm"
+                                variant="outline"
+                                onClick={async () => {
+                                  try {
+                                    await apiFetch(`/api/admin/marketing/recover/${c.id}`, {
+                                      method: 'POST',
+                                      authScope: 'admin',
+                                    });
+                                    showToast('Recovery reminder logged', 'success');
+                                    await loadTab();
+                                  } catch (err: any) {
+                                    showToast(err?.message || 'Failed to send recovery reminder', 'error');
+                                  }
+                                }}
+                              >
+                                Send Recovery Email
+                              </AdminButton>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </AdminCard>
+
+              {/* Recent Website Visitors */}
+              <AdminCard className="p-5 space-y-3">
+                <h3 className="text-sm font-semibold text-[#1F2937]">
+                  Recent Website Visitors ({(marketingData.visitors || []).length})
+                </h3>
+                {(marketingData.visitors || []).length === 0 ? (
+                  <p className="text-xs text-[#6B7280]">No website visits logged yet in this session.</p>
+                ) : (
+                  <div className="divide-y divide-[#E8E8E8] text-xs max-h-64 overflow-y-auto">
+                    {(marketingData.visitors || []).map((v: any) => (
+                      <div key={v.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-medium text-[#1F2937]">
+                            {v.email ? `${v.name} (${v.email})` : v.name || 'Guest Visitor'} ·{' '}
+                            <span className="font-mono text-[11px] text-[#4B5563]">{v.path}</span>
+                          </p>
+                          <p className="text-[11px] text-[#6B7280]">
+                            {v.device}
+                            {v.referrer ? ` · from ${v.referrer}` : ''}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <AdminBadge tone={c.recovered ? 'success' : 'neutral'}>
-                            {c.recovered ? 'Recovered' : 'Pending'}
-                          </AdminBadge>
-                          {!c.recovered && (
-                            <AdminButton
-                              size="sm"
-                              variant="outline"
-                              onClick={async () => {
-                                await apiFetch(`/api/admin/marketing/recover/${c.id}`, {
-                                  method: 'POST',
-                                  authScope: 'admin',
-                                });
-                                showToast('Recovery email dispatched', 'success');
-                                await loadTab();
-                              }}
-                            >
-                              Send Recovery Email
-                            </AdminButton>
-                          )}
-                        </div>
+                        <span className="text-[11px] text-[#6B7280] shrink-0">
+                          {v.visited_at ? new Date(v.visited_at).toLocaleString() : ''}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -2601,28 +3274,36 @@ export function AdminPage() {
                   <h3 className="text-sm font-semibold text-[#1F2937]">
                     Newsletter Subscribers ({(marketingData.subscribers || []).length})
                   </h3>
-                  <div className="divide-y divide-[#E8E8E8] text-xs max-h-64 overflow-y-auto">
-                    {(marketingData.subscribers || []).map((s: any) => (
-                      <div key={s.id} className="py-2 flex justify-between">
-                        <span className="text-[#1F2937]">{s.email}</span>
-                        <span className="text-[#6B7280]">{new Date(s.subscribed_at).toLocaleDateString()}</span>
-                      </div>
-                    ))}
-                  </div>
+                  {(marketingData.subscribers || []).length === 0 ? (
+                    <p className="text-xs text-[#6B7280]">No newsletter subscribers yet.</p>
+                  ) : (
+                    <div className="divide-y divide-[#E8E8E8] text-xs max-h-64 overflow-y-auto">
+                      {(marketingData.subscribers || []).map((s: any) => (
+                        <div key={s.id} className="py-2 flex justify-between">
+                          <span className="text-[#1F2937]">{s.email}</span>
+                          <span className="text-[#6B7280]">{new Date(s.subscribed_at).toLocaleDateString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </AdminCard>
 
                 <AdminCard className="p-5 space-y-3">
                   <h3 className="text-sm font-semibold text-[#1F2937]">Outbound Email Log</h3>
-                  <div className="divide-y divide-[#E8E8E8] text-xs max-h-64 overflow-y-auto">
-                    {(marketingData.emailLogs || []).map((l: any) => (
-                      <div key={l.id} className="py-2 space-y-0.5">
-                        <p className="font-medium text-[#1F2937]">{l.subject}</p>
-                        <p className="text-[#6B7280]">
-                          To: {l.recipient} · {l.body_preview}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
+                  {(marketingData.emailLogs || []).length === 0 ? (
+                    <p className="text-xs text-[#6B7280]">No outbound emails logged yet.</p>
+                  ) : (
+                    <div className="divide-y divide-[#E8E8E8] text-xs max-h-64 overflow-y-auto">
+                      {(marketingData.emailLogs || []).map((l: any) => (
+                        <div key={l.id} className="py-2 space-y-0.5">
+                          <p className="font-medium text-[#1F2937]">{l.subject}</p>
+                          <p className="text-[#6B7280]">
+                            To: {l.recipient} · {l.body_preview}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </AdminCard>
               </div>
             </div>
@@ -2697,23 +3378,28 @@ export function AdminPage() {
                 ...editingCollection,
                 slug: editingCollection.slug || editingCollection.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
               };
-              if (editingCollection.id) {
-                await apiFetch(`/api/admin/collections/${editingCollection.id}`, {
-                  method: 'PUT',
-                  authScope: 'admin',
-                  body: JSON.stringify(payload),
-                });
-              } else {
-                await apiFetch('/api/admin/collections', {
-                  method: 'POST',
-                  authScope: 'admin',
-                  body: JSON.stringify(payload),
-                });
+              try {
+                if (editingCollection.id) {
+                  await apiFetch(`/api/admin/collections/${editingCollection.id}`, {
+                    method: 'PUT',
+                    authScope: 'admin',
+                    body: JSON.stringify(payload),
+                  });
+                } else {
+                  await apiFetch('/api/admin/collections', {
+                    method: 'POST',
+                    authScope: 'admin',
+                    body: JSON.stringify(payload),
+                  });
+                }
+                setEditingCollection(null);
+                await loadTab();
+                await refreshBootstrap();
+                window.dispatchEvent(new Event('obkd:catalog-updated'));
+                showToast('Collection saved', 'success');
+              } catch (err: any) {
+                showToast(err?.message || 'Failed to save collection', 'error');
               }
-              setEditingCollection(null);
-              await loadTab();
-              await refreshBootstrap();
-              showToast('Collection saved', 'success');
             }}
             className="space-y-4"
           >
@@ -3063,7 +3749,35 @@ export function AdminPage() {
         )}
       </AdminModal>
 
-      {/* Clean Light Admin Toast Stack (errors stay visible with Copy + Close) */}
+      {/* DELETE DISCOUNT CODE CONFIRMATION */}
+      <AdminConfirmDialog
+        open={Boolean(deletingDiscount)}
+        onCancel={() => setDeletingDiscount(null)}
+        title={`Delete ${deletingDiscount?.code || 'discount code'}?`}
+        message="This permanently removes the discount code so it can no longer be redeemed at checkout."
+        confirmLabel="Delete Code"
+        tone="danger"
+        loading={deletingDiscountBusy}
+        onConfirm={async () => {
+          if (!deletingDiscount) return;
+          setDeletingDiscountBusy(true);
+          try {
+            await apiFetch(`/api/admin/discounts/${deletingDiscount.id}`, {
+              method: 'DELETE',
+              authScope: 'admin',
+            });
+            showToast(`Deleted discount code ${deletingDiscount.code}`, 'success');
+            setDeletingDiscount(null);
+            await loadTab();
+          } catch (err: any) {
+            showToast(err?.message || 'Failed to delete discount code', 'error');
+          } finally {
+            setDeletingDiscountBusy(false);
+          }
+        }}
+      />
+
+      {/* Clean Light Admin Toast Stack (auto-dismisses errors after 5s, with Copy + Close) */}
       <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 max-w-[min(92vw,440px)] pointer-events-none no-print">
         {toasts.map((t) => {
           const isError = t.tone === 'error';

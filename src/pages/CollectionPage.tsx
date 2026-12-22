@@ -312,6 +312,16 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
   const [totalPages, setTotalPages] = useState(() => cachedInitial?.totalPages ?? 1);
   const [facets, setFacets] = useState<CollectionFacets>(() => cachedInitial?.facets ?? EMPTY_FACETS);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+
+  useEffect(() => {
+    const onCatalogUpdated = () => {
+      collectionCache.clear();
+      setRefreshNonce((n) => n + 1);
+    };
+    window.addEventListener('obkd:catalog-updated', onCatalogUpdated);
+    return () => window.removeEventListener('obkd:catalog-updated', onCatalogUpdated);
+  }, []);
 
   const searchParams = useMemo(() => new URLSearchParams(activeQuery), [activeQuery]);
   const q = searchParams.get('q') || '';
@@ -503,7 +513,8 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
     if (!reqParams.has('limit')) {
       reqParams.set('limit', String(ITEMS_PER_PAGE));
     }
-    apiFetch<any>(`/api/collections/${slug}?${reqParams.toString()}`)
+    reqParams.set('_t', String(Date.now()));
+    apiFetch<any>(`/api/collections/${slug}?${reqParams.toString()}`, { cache: 'no-store' })
       .then((res) => {
         if (cancelled) return;
         const nextCol = res?.collection ?? null;
@@ -555,7 +566,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
     return () => {
       cancelled = true;
     };
-  }, [isActive, slug, collectionIdentity, activeQuery, cacheKey, isSearch, q, size, color, brand, tag, inStock, priceMax, rating, sort, page]);
+  }, [isActive, slug, collectionIdentity, activeQuery, cacheKey, isSearch, q, size, color, brand, tag, inStock, priceMax, rating, sort, page, refreshNonce]);
 
   const hasActiveFilters = Boolean(size || color || brand || tag || inStock || priceMax || rating);
 

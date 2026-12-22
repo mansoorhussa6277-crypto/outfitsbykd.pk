@@ -180,7 +180,13 @@ function readBootstrapCache(): CachedBootstrapSnapshot | null {
       Array.isArray(rawMenus.footerHelp) && rawMenus.footerHelp.length > 0 ? rawMenus.footerHelp : SEED_MENUS.footerHelp;
     const homepageSections =
       Array.isArray(parsed.homepageSections) && parsed.homepageSections.length > 0
-        ? parsed.homepageSections.filter(isPlainObject)
+        ? parsed.homepageSections.filter(
+            (s: any) =>
+              isPlainObject(s) &&
+              s.type !== 'showcase_config' &&
+              s.type !== 'footer_brand' &&
+              s.type !== 'showcase_side_images'
+          )
         : SEED_HOMEPAGE_SECTIONS;
     const collections =
       Array.isArray(parsed.collections) && parsed.collections.length > 0
@@ -273,9 +279,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const showToast = useCallback((message: string, tone: 'neutral' | 'success' | 'error' = 'neutral') => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+    const duration = tone === 'error' ? 5000 : 3600;
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
+    }, duration);
   }, []);
 
   const dismissToast = useCallback((id: string) => {
@@ -412,22 +419,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           data = await prefetchedPromise;
         }
         if (!data) {
-          data = await apiFetch<any>('/api/bootstrap');
+          data = await apiFetch<any>(`/api/bootstrap?_t=${Date.now()}`, { cache: 'no-store' });
         }
         if (data && isPlainObject(data) && isPlainObject(data.settings)) {
           const rawMenus = isPlainObject(data.menus) ? data.menus : {};
           const nextMenus = {
             header: Array.isArray(rawMenus.header) && rawMenus.header.length > 0 ? rawMenus.header : SEED_MENUS.header,
             footerShop:
-              Array.isArray(rawMenus.footerShop) && rawMenus.footerShop.length > 0
+              Array.isArray(rawMenus.footerShop)
                 ? rawMenus.footerShop
                 : SEED_MENUS.footerShop,
             footerHelp:
-              Array.isArray(rawMenus.footerHelp) && rawMenus.footerHelp.length > 0
+              Array.isArray(rawMenus.footerHelp)
                 ? rawMenus.footerHelp
                 : SEED_MENUS.footerHelp,
           };
-          const rawSections = Array.isArray(data.homepageSections) ? data.homepageSections.filter(isPlainObject) : [];
+          const rawSections = Array.isArray(data.homepageSections)
+            ? data.homepageSections.filter(
+                (s: any) =>
+                  isPlainObject(s) &&
+                  s.type !== 'showcase_config' &&
+                  s.type !== 'footer_brand' &&
+                  s.type !== 'showcase_side_images'
+              )
+            : [];
           const rawCollections = Array.isArray(data.collections) ? data.collections.filter(isPlainObject) : [];
           const rawZones = Array.isArray(data.shippingZones) ? data.shippingZones.filter(isPlainObject) : [];
           const nextSections = rawSections.length > 0 ? (rawSections as HomepageSection[]) : SEED_HOMEPAGE_SECTIONS;
@@ -486,7 +501,36 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshBootstrap(true);
+    const onStoreUpdated = () => {
+      refreshBootstrap(false);
+    };
+    window.addEventListener('obkd:catalog-updated', onStoreUpdated);
+    return () => {
+      window.removeEventListener('obkd:catalog-updated', onStoreUpdated);
+    };
   }, [refreshBootstrap]);
+
+  // Log one lightweight website visit per browser session for Marketing visibility
+  useEffect(() => {
+    const path = (routePath.split('?')[0] || '/').trim();
+    if (path.startsWith('/admin')) return;
+    try {
+      const key = 'obkd_visit_logged_v1';
+      if (window.sessionStorage.getItem(key) === '1') return;
+      window.sessionStorage.setItem(key, '1');
+      fetch('/api/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path,
+          referrer: document.referrer || '',
+          device: window.innerWidth < 768 ? 'Mobile' : 'Desktop',
+        }),
+      }).catch(() => {});
+    } catch {
+      // ignore sessionStorage / network errors
+    }
+  }, [routePath]);
 
   // Verify cart prices & stock against server when opening bag or navigating
   useEffect(() => {

@@ -154,45 +154,136 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
     // Keep requestedShipping fallback
   }
 
-  // Validate discount code if provided
-  let discountTotal = requestedDiscount;
+  // Validate & enforce one-time discount code strictly server-side
+  let discountTotal = 0;
   const discountCode = body.discount_code ? String(body.discount_code).trim().toUpperCase() : null;
+  let appliedDiscountRow: any = null;
+  const phoneDigits = phone.replace(/\D/g, '');
+  const effectiveEmail = email || customer?.email || '';
+
   if (discountCode) {
-    try {
-      const { data: disc } = await db
-        .from('discounts')
-        .select('*')
-        .ilike('code', discountCode)
-        .eq('is_active', 1)
-        .maybeSingle();
-      if (disc) {
-        if (subtotal >= Number(disc.min_order || 0)) {
-          if (disc.type === 'free_shipping') {
-            shippingTotal = 0;
-            discountTotal = 0;
-          } else if (disc.type === 'percentage') {
-            discountTotal = Math.round((subtotal * Number(disc.value || 0)) / 100);
-          } else if (disc.type === 'fixed') {
-            discountTotal = Math.min(subtotal, Math.round(Number(disc.value || 0)));
-          }
-          await db
-            .from('discounts')
-            .update({ used_count: Number(disc.used_count || 0) + 1 })
-            .eq('id', disc.id);
-        }
-      }
-    } catch {
-      // Keep requestedDiscount if discount lookup fails
+    const { data: disc } = await db
+      .from('discounts')
+      .select('*')
+      .ilike('code', discountCode)
+      .eq('is_active', 1)
+      .maybeSingle();
+    if (!disc) {
+      return errorJson('This discount code is invalid, inactive, or has already been used.', 400, ctx.request);
     }
+    const usageLimit = disc.usage_limit !== null && disc.usage_limit !== undefined ? Number(disc.usage_limit) : null;
+    const usedCount = Number(disc.used_count || 0);
+    if (usageLimit !== null && usageLimit > 0 && usedCount >= usageLimit) {
+      return errorJson('This discount code has already been used and cannot be reused.', 400, ctx.request);
+    }
+    if (disc.expires_at && new Date(disc.expires_at).getTime() < Date.now()) {
+      return errorJson('This discount code has expired.', 400, ctx.request);
+    }
+    const perCustomerLimit = Math.max(1, Number(disc.per_customer_limit || 1));
+    const { data: prevDiscOrders } = await db
+      .from('orders')
+      .select('email, phone, order_status')
+      .ilike('discount_code', discountCode);
+    if (Array.isArray(prevDiscOrders) && prevDiscOrders.length > 0) {
+      const tail = phoneDigits.slice(-7);
+      const uses = prevDiscOrders.filter((o: any) => {
+        if (String(o.order_status || '').toLowerCase() === 'cancelled') return false;
+        const emMatch = effectiveEmail && String(o.email || '').trim().toLowerCase() === effectiveEmail.toLowerCase();
+        const phMatch = tail.length === 7 && String(o.phone || '').replace(/\D/g, '').endsWith(tail);
+        return emMatch || phMatch;
+      }).length;
+      if (uses >= perCustomerLimit) {
+        return errorJson('You have already used this one-time discount code.', 400, ctx.request);
+      }
+    }
+    const minOrder = Number(disc.min_order ?? disc.min_order_amount ?? 0);
+    if (minOrder > 0 && subtotal < minOrder) {
+      return errorJson(`Minimum order amount for ${disc.code} is Rs. ${minOrder}.`, 400, ctx.request);
+    }
+    if (disc.type === 'free_shipping') {
+      shippingTotal = 0;
+      discountTotal = 0;
+    } else if (disc.type === 'percentage') {
+      discountTotal = Math.round((subtotal * Number(disc.value || 0)) / 100);
+    } else if (disc.type === 'fixed') {
+      discountTotal = Math.min(subtotal, Math.round(Number(disc.value || 0)));
+    }
+    appliedDiscountRow = disc;
   }
 
   const taxTotal = Math.max(0, Math.round(Number(body.tax_total || 0)));
   const total = Math.max(0, subtotal + shippingTotal + taxTotal - discountTotal);
 
+  // Upsert customer record so EVERY order (guest or logged-in) appears in Admin -> Customers
+  let resolvedCustomerId: number | null = customer?.id ? Number(customer.id) : null;
+  const customerLookupEmail =
+    effectiveEmail && !effectiveEmail.endsWith('@outfitsbykd.local') && effectiveEmail !== 'guest@outfitsbykd.com'
+      ? effectiveEmail
+      : '';
+  const fallbackCustEmail =
+    customerLookupEmail || `guest-${phoneDigits || Date.now()}@outfitsbykd.local`;
+  try {
+    let existingCust: any = null;
+    if (resolvedCustomerId) {
+      const { data } = await db.from('customers').select('*').eq('id', resolvedCustomerId).maybeSingle();
+      existingCust = data;
+    }
+    if (!existingCust && customerLookupEmail) {
+      const { data } = await db.from('customers').select('*').ilike('email', customerLookupEmail).maybeSingle();
+      existingCust = data;
+    }
+    if (!existingCust && phoneDigits.length >= 7) {
+      const { data: allByPhone } = await db
+        .from('customers')
+        .select('*')
+        .ilike('phone', `%${phoneDigits.slice(-7)}%`)
+        .limit(1);
+      if (Array.isArray(allByPhone) && allByPhone.length > 0) {
+        existingCust = allByPhone[0];
+      }
+    }
+    const nowIso = new Date().toISOString();
+    if (existingCust?.id) {
+      resolvedCustomerId = Number(existingCust.id);
+      const nextCount = Number(existingCust.orders_count || 0) + 1;
+      const nextSpent = Number(existingCust.total_spent || 0) + total;
+      const custPatch: Record<string, unknown> = {
+        orders_count: nextCount,
+        total_spent: nextSpent,
+        updated_at: nowIso,
+      };
+      if (name && name !== 'Guest Customer') custPatch.name = name;
+      if (phone) custPatch.phone = phone;
+      if (body.save_address) custPatch.accepts_marketing = 1;
+      await db.from('customers').update(custPatch).eq('id', resolvedCustomerId);
+    } else {
+      const { data: createdCust, error: custErr } = await db
+        .from('customers')
+        .insert({
+          name: name || 'Guest Customer',
+          email: fallbackCustEmail,
+          phone,
+          password_hash: 'guest_no_password',
+          accepts_marketing: body.save_address ? 1 : 0,
+          tags: JSON.stringify(['customer']),
+          total_spent: total,
+          orders_count: 1,
+          store_credit: 0,
+        })
+        .select('id')
+        .single();
+      if (!custErr && createdCust?.id) {
+        resolvedCustomerId = Number(createdCust.id);
+      }
+    }
+  } catch {
+    // Non-fatal customer directory sync
+  }
+
   const insertPayload: Record<string, unknown> = {
     order_number: orderNumber,
-    customer_id: customer?.id ?? null,
-    email: email || customer?.email || 'guest@outfitsbykd.com',
+    customer_id: resolvedCustomerId,
+    email: customerLookupEmail || fallbackCustEmail,
     phone,
     shipping_address: JSON.stringify(shippingAddressPayload),
     subtotal,
@@ -206,7 +297,7 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
     fulfillment_status: 'unfulfilled',
     order_status: 'placed',
     notes: String(body.notes || body.note || ''),
-    discount_code: discountCode,
+    discount_code: appliedDiscountRow ? appliedDiscountRow.code : null,
     payment_reference: paymentReference || null,
     payment_token: paymentToken,
     payment_submitted_at: paymentSubmitted ? new Date().toISOString() : null,
@@ -218,6 +309,23 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
 
   const inserted = await must<any[]>(db.from('orders').insert(insertPayload).select('*'));
   const order = inserted[0];
+
+  // Mark discount code as used & automatically deactivate once usage_limit is reached
+  if (appliedDiscountRow?.id) {
+    try {
+      const nextUsed = Number(appliedDiscountRow.used_count || 0) + 1;
+      const limit = appliedDiscountRow.usage_limit !== null && appliedDiscountRow.usage_limit !== undefined
+        ? Number(appliedDiscountRow.usage_limit)
+        : null;
+      const discPatch: Record<string, unknown> = { used_count: nextUsed };
+      if (limit !== null && limit > 0 && nextUsed >= limit) {
+        discPatch.is_active = 0;
+      }
+      await db.from('discounts').update(discPatch).eq('id', appliedDiscountRow.id);
+    } catch {
+      // Non-fatal
+    }
+  }
 
   if (order?.id) {
     const orderItems = items.map((it: any) => ({
@@ -239,15 +347,62 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
         ? `Order ${orderNumber} placed via ${paymentMethod.toUpperCase()} with payment reference ${paymentReference} (awaiting verification).`
         : `Order ${orderNumber} placed via ${paymentMethod.toUpperCase()}.`,
     });
+
+    // Decrement variant stock & recompute parent product stock automatically
+    const touchedProductIds = new Set<number>();
+    for (const oi of orderItems) {
+      if (oi.variant_id > 0) {
+        try {
+          const { data: vr } = await db
+            .from('product_variants')
+            .select('id, product_id, stock_quantity')
+            .eq('id', oi.variant_id)
+            .maybeSingle();
+          if (vr?.id) {
+            const prevQty = Number(vr.stock_quantity || 0);
+            const nextQty = Math.max(0, prevQty - oi.quantity);
+            await db
+              .from('product_variants')
+              .update({ stock_quantity: nextQty, updated_at: new Date().toISOString() })
+              .eq('id', vr.id);
+            await db.from('stock_history').insert({
+              variant_id: vr.id,
+              product_id: vr.product_id,
+              delta: nextQty - prevQty,
+              previous_qty: prevQty,
+              new_qty: nextQty,
+              reason: `order_${orderNumber}`,
+            });
+            if (Number(vr.product_id) > 0) touchedProductIds.add(Number(vr.product_id));
+          }
+        } catch {
+          // Non-fatal stock decrement
+        }
+      }
+    }
+    for (const pid of touchedProductIds) {
+      try {
+        const { data: pVars } = await db
+          .from('product_variants')
+          .select('stock_quantity')
+          .eq('product_id', pid);
+        if (Array.isArray(pVars)) {
+          const totalStock = pVars.reduce((acc, v) => acc + Math.max(0, Number(v.stock_quantity || 0)), 0);
+          await db.from('products').update({ stock: totalStock, updated_at: new Date().toISOString() }).eq('id', pid);
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
   }
 
-  // Persist customer address permanently when logged in & requested
-  if (customer?.id && body.save_address) {
+  // Persist customer address permanently when linked & requested
+  if (resolvedCustomerId && body.save_address) {
     try {
       const { data: existingAddrs } = await db
         .from('addresses')
         .select('id, address_line, city')
-        .eq('customer_id', customer.id);
+        .eq('customer_id', resolvedCustomerId);
       const match = (existingAddrs || []).find(
         (a: any) =>
           String(a.address_line || '').trim().toLowerCase() === address.toLowerCase() &&
@@ -259,9 +414,9 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
           .update({ name, phone, province, postal_code: postalCode, is_default: 1 })
           .eq('id', match.id);
       } else {
-        await db.from('addresses').update({ is_default: 0 }).eq('customer_id', customer.id);
+        await db.from('addresses').update({ is_default: 0 }).eq('customer_id', resolvedCustomerId);
         await db.from('addresses').insert({
-          customer_id: customer.id,
+          customer_id: resolvedCustomerId,
           name,
           phone,
           address_line: address,

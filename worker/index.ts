@@ -6,6 +6,7 @@ import { onRequest as adminHandler } from '../functions/api/admin/[[path]]';
 import { onRequestPost as authForgotPassword } from '../functions/api/auth/forgot-password';
 import { onRequestPost as authLogin } from '../functions/api/auth/login';
 import { onRequestPost as authLogout } from '../functions/api/auth/logout';
+import { onRequestPost as authOauth } from '../functions/api/auth/oauth';
 import { onRequestPost as authSignup } from '../functions/api/auth/signup';
 import { onRequestPost as backInStock } from '../functions/api/back-in-stock';
 import { onRequestGet as blogList } from '../functions/api/blog/index';
@@ -29,6 +30,7 @@ import { onRequestPost as returns } from '../functions/api/returns';
 import { onRequestPost as reviews } from '../functions/api/reviews';
 import { onRequestGet as search } from '../functions/api/search';
 import { onRequestGet as showcase } from '../functions/api/showcase';
+import { onRequestPost as visit } from '../functions/api/visit';
 
 type AnyHandler = (ctx: PagesContext<any>) => Promise<Response> | Response;
 
@@ -89,6 +91,7 @@ function routeApi(
   if (clean === '/api/auth/login' && method === 'POST') return dispatch(authLogin, request, env, executionCtx);
   if (clean === '/api/auth/signup' && method === 'POST') return dispatch(authSignup, request, env, executionCtx);
   if (clean === '/api/auth/logout' && method === 'POST') return dispatch(authLogout, request, env, executionCtx);
+  if (clean === '/api/auth/oauth' && method === 'POST') return dispatch(authOauth, request, env, executionCtx);
   if (clean === '/api/auth/forgot-password' && method === 'POST') return dispatch(authForgotPassword, request, env, executionCtx);
   if (clean === '/api/orders/track' && method === 'POST') return dispatch(orderTrack, request, env, executionCtx);
   if (clean === '/api/blog' && method === 'GET') return dispatch(blogList, request, env, executionCtx);
@@ -97,6 +100,7 @@ function routeApi(
   if (clean === '/api/reviews' && method === 'POST') return dispatch(reviews, request, env, executionCtx);
   if (clean === '/api/returns' && method === 'POST') return dispatch(returns, request, env, executionCtx);
   if (clean === '/api/back-in-stock' && method === 'POST') return dispatch(backInStock, request, env, executionCtx);
+  if (clean === '/api/visit' && method === 'POST') return dispatch(visit, request, env, executionCtx);
 
   // Catch-all routes
   if (clean === '/api/account' || clean.startsWith('/api/account/')) {

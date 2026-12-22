@@ -7,6 +7,8 @@ import { getReturnDays, getReturnPolicyStatement } from '../utils/returnPolicy';
 import { canPayOrderNow, getPaymentStatusMeta, isValidPkMobile, normalizePkMobile, saveOrderPaymentToken } from '../utils/paymentHelpers';
 import { Badge, Button, Input, ProductImage } from '../components/ui/DesignSystem';
 import { readSavedCustomerDetails, writeSavedCustomerDetails } from '../components/showcase/ShopifyCheckoutModal';
+import { markReturningOrderPopupHandled, saveRecentCustomerOrder } from '../utils/recentOrder';
+import { OrderDetailsModal } from '../components/storefront/OrderDetailsModal';
 import type { CustomerAddress } from '../types/store';
 
 export function CartPage() {
@@ -204,6 +206,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmedPopupOrder, setConfirmedPopupOrder] = useState<any | null>(null);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
 
   const idempotencyKeyRef = useRef<string>('');
   useEffect(() => {
@@ -357,16 +360,22 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
       method: 'POST',
       body: JSON.stringify({
         code: appliedDiscountCode,
+        subtotal: cartSubtotal,
         city,
-        items: cart.map((i) => ({ variant_id: i.variant_id, quantity: i.quantity })),
+        email: email.trim(),
+        phone: normalizePkMobile(phone),
+        items: cart.map((i) => ({ variant_id: i.variant_id, quantity: i.quantity, price: i.price })),
       }),
     })
       .then((res) => {
         setDiscountAmount(res.freeShipping ? 0 : res.discountAmount || 0);
         setFreeShippingCode(Boolean(res.freeShipping));
       })
-      .catch(() => {});
-  }, [appliedDiscountCode, cart, city]);
+      .catch(() => {
+        setDiscountAmount(0);
+        setFreeShippingCode(false);
+      });
+  }, [appliedDiscountCode, cart, cartSubtotal, city, email, phone]);
 
   const captureAbandonedCart = () => {
     if (!email && !phone) return;
@@ -388,8 +397,11 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
         method: 'POST',
         body: JSON.stringify({
           code: promoCode,
+          subtotal: cartSubtotal,
           city,
-          items: cart.map((i) => ({ variant_id: i.variant_id, quantity: i.quantity })),
+          email: email.trim(),
+          phone: normalizePkMobile(phone),
+          items: cart.map((i) => ({ variant_id: i.variant_id, quantity: i.quantity, price: i.price })),
         }),
       });
       setAppliedDiscountCode(res.code);
@@ -482,10 +494,22 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
         value: res.order.total,
       });
       clearCart();
+      saveRecentCustomerOrder({
+        order_number: res.order.order_number,
+        phone: normalizedPhone,
+        email: email.trim() || undefined,
+        placed_at: new Date().toISOString(),
+        total: Number(res.order.total || grandTotal),
+        payment_status: res.order.payment_status || 'pending',
+        payment_method: res.order.payment_method || paymentMethod,
+      });
+      markReturningOrderPopupHandled();
       await refreshBootstrap();
       onOrderComplete(res.order);
       setConfirmedPopupOrder({
         ...res.order,
+        email: email.trim() || res.order?.email,
+        phone: normalizedPhone,
         shipping_address: res.order?.shipping_address || {
           name: name.trim(),
           phone: normalizedPhone,
@@ -594,32 +618,52 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <a
-              href={waUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8]"
-            >
-              <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
-              <span>WhatsApp</span>
-            </a>
+          <div className="space-y-2">
             <button
               type="button"
-              onClick={() => {
-                const target =
-                  confirmedPopupOrder.payment_method === 'cod' || isPaid
-                    ? `/thank-you?order=${encodeURIComponent(confirmedPopupOrder.order_number)}`
-                    : `/payment/${encodeURIComponent(confirmedPopupOrder.order_number)}`;
-                setConfirmedPopupOrder(null);
-                navigate(target);
-              }}
-              className="min-h-[40px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
+              onClick={() => setDetailsModalOpen(true)}
+              className="w-full min-h-[42px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
             >
-              {confirmedPopupOrder.payment_method === 'cod' || isPaid ? 'View Order' : 'Pay Now'}
+              View Details
             </button>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8]"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
+                <span>WhatsApp</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  const target =
+                    confirmedPopupOrder.payment_method === 'cod' || isPaid
+                      ? `/thank-you?order=${encodeURIComponent(confirmedPopupOrder.order_number)}`
+                      : `/payment/${encodeURIComponent(confirmedPopupOrder.order_number)}`;
+                  setConfirmedPopupOrder(null);
+                  setDetailsModalOpen(false);
+                  navigate(target);
+                }}
+                className="min-h-[40px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              >
+                {confirmedPopupOrder.payment_method === 'cod' || isPaid ? 'Done' : 'Pay Now'}
+              </button>
+            </div>
           </div>
         </div>
+        <OrderDetailsModal
+          open={detailsModalOpen}
+          orderRef={{
+            order_number: confirmedPopupOrder.order_number,
+            phone: confirmedPopupOrder.phone || phone,
+            email: confirmedPopupOrder.email || email,
+          }}
+          fallbackOrder={confirmedPopupOrder}
+          onClose={() => setDetailsModalOpen(false)}
+        />
       </div>
     );
   }

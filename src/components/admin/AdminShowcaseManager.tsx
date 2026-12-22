@@ -92,13 +92,11 @@ export function AdminShowcaseManager({
 
   // Edit / Create custom showcase look modal
   const [editingLook, setEditingLook] = useState<AdminShowcaseItem | null>(null);
-  const [lookUploading, setLookUploading] = useState<'side' | 'front' | 'back' | null>(null);
+  const [lookUploading, setLookUploading] = useState<'side' | 'front' | null>(null);
   const [sideTransparencyWarn, setSideTransparencyWarn] = useState(false);
   const [frontTransparencyWarn, setFrontTransparencyWarn] = useState(false);
-  const [backTransparencyWarn, setBackTransparencyWarn] = useState(false);
   const sideInputRef = useRef<HTMLInputElement>(null);
   const frontInputRef = useRef<HTMLInputElement>(null);
-  const backInputRef = useRef<HTMLInputElement>(null);
 
   const [deletingItem, setDeletingItem] = useState<AdminShowcaseItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -139,7 +137,7 @@ export function AdminShowcaseManager({
           name: it.title,
           sideImage: it.side_image || it.front_image,
           frontImage: it.front_image,
-          backImage: it.back_image || it.front_image,
+          backImage: it.front_image,
           price: Number(it.price || 0),
           salePrice:
             it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) < Number(it.price)
@@ -321,7 +319,7 @@ export function AdminShowcaseManager({
     }
   };
 
-  const handleUploadLookImage = async (file: File, viewSlot: 'side' | 'front' | 'back') => {
+  const handleUploadLookImage = async (file: File, viewSlot: 'side' | 'front') => {
     if (!file.type.startsWith('image/')) {
       showToast('Please select a valid image file (PNG, WebP, or JPG).', 'error');
       return;
@@ -343,10 +341,9 @@ export function AdminShowcaseManager({
       });
       const warn = !(canvasHasAlpha || Boolean(res.hasTransparency));
       if (viewSlot === 'side') setSideTransparencyWarn(warn);
-      else if (viewSlot === 'front') setFrontTransparencyWarn(warn);
-      else setBackTransparencyWarn(warn);
+      else setFrontTransparencyWarn(warn);
 
-      const fieldName = viewSlot === 'side' ? 'side_image' : viewSlot === 'front' ? 'front_image' : 'back_image';
+      const fieldName = viewSlot === 'side' ? 'side_image' : 'front_image';
       setEditingLook((prev) => (prev ? { ...prev, [fieldName]: res.url } : prev));
       showToast('Image uploaded', 'success');
     } catch (err: any) {
@@ -359,17 +356,12 @@ export function AdminShowcaseManager({
   const handleSaveLookModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingLook) return;
-    const editingIsShoe = isShoeItem(editingLook);
     if (!editingLook.title.trim()) {
       showToast('Item name is required.', 'error');
       return;
     }
     if (!editingLook.front_image) {
       showToast('Front / Main image is required.', 'error');
-      return;
-    }
-    if (!editingIsShoe && !editingLook.back_image) {
-      showToast('Both Front and Back images are required for the garment turn.', 'error');
       return;
     }
     if (!Number.isFinite(Number(editingLook.price)) || Number(editingLook.price) <= 0) {
@@ -379,7 +371,7 @@ export function AdminShowcaseManager({
 
     const cleanLook: AdminShowcaseItem = {
       ...editingLook,
-      back_image: editingLook.back_image || editingLook.front_image,
+      back_image: editingLook.front_image,
       side_image: editingLook.side_image || editingLook.front_image,
     };
 
@@ -473,7 +465,6 @@ export function AdminShowcaseManager({
               onClick={() => {
                 setSideTransparencyWarn(false);
                 setFrontTransparencyWarn(false);
-                setBackTransparencyWarn(false);
                 setEditingLook({
                   id: 0,
                   key: isShoe ? `kd-shoe-${Date.now()}` : `custom-${Date.now()}`,
@@ -750,7 +741,6 @@ export function AdminShowcaseManager({
                         onClick={() => {
                           setSideTransparencyWarn(false);
                           setFrontTransparencyWarn(false);
-                          setBackTransparencyWarn(false);
                           setEditingLook({ ...item });
                         }}
                       >
@@ -922,11 +912,7 @@ export function AdminShowcaseManager({
             ? 'Add Custom Shoe'
             : 'Add Custom Showcase Look'
         }
-        subtitle={
-          editingIsShoe
-            ? 'Upload a transparent PNG/WebP studio cutout of the shoe.'
-            : 'Upload transparent PNG/WebP cutouts for Side, Front, and Back views.'
-        }
+        subtitle="Upload transparent PNG/WebP cutouts for Front and Side views."
         maxWidth="max-w-2xl"
       >
         {editingLook && (
@@ -939,50 +925,11 @@ export function AdminShowcaseManager({
               placeholder={editingIsShoe ? 'e.g. Obsidian Leather Penny Loafer' : 'e.g. Zardozi Champagne Raw Silk Kurta'}
             />
 
-            <div className={`grid grid-cols-1 ${editingIsShoe ? 'sm:grid-cols-1 max-w-xs' : 'sm:grid-cols-3'} gap-3`}>
-              {!editingIsShoe && (
-                <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#1F2937]">SIDE Image</span>
-                    {editingLook.side_image && <AdminBadge tone="success">Ready</AdminBadge>}
-                  </div>
-                  <div className="h-36 w-full rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center overflow-hidden p-2">
-                    {editingLook.side_image ? (
-                      <img src={editingLook.side_image} alt="Side" className="h-full w-full object-contain" />
-                    ) : (
-                      <span className="text-[11px] text-[#6B7280] text-center">PNG/WebP cutout</span>
-                    )}
-                  </div>
-                  {sideTransparencyWarn && <p className="text-[10px] text-[#6B7280]">Transparent PNG/WebP recommended.</p>}
-                  <input
-                    ref={sideInputRef}
-                    type="file"
-                    accept="image/png,image/webp,image/jpeg"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (f) handleUploadLookImage(f, 'side');
-                    }}
-                  />
-                  <AdminButton
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="w-full"
-                    disabled={lookUploading !== null}
-                    onClick={() => sideInputRef.current?.click()}
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    <span>{lookUploading === 'side' ? 'Uploading...' : 'Upload Side'}</span>
-                  </AdminButton>
-                </div>
-              )}
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#1F2937]">
-                    {editingIsShoe ? 'Shoe Cutout Image *' : 'FRONT Image *'}
+                    {editingIsShoe ? 'FRONT / Main Image *' : 'FRONT Image *'}
                   </span>
                   {editingLook.front_image && <AdminBadge tone="success">Ready</AdminBadge>}
                 </div>
@@ -1014,48 +961,46 @@ export function AdminShowcaseManager({
                   onClick={() => frontInputRef.current?.click()}
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  <span>{lookUploading === 'front' ? 'Uploading...' : editingIsShoe ? 'Upload Shoe Photo' : 'Upload Front'}</span>
+                  <span>{lookUploading === 'front' ? 'Uploading...' : 'Upload Front'}</span>
                 </AdminButton>
               </div>
 
-              {!editingIsShoe && (
-                <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#1F2937]">BACK Image *</span>
-                    {editingLook.back_image && <AdminBadge tone="success">Ready</AdminBadge>}
-                  </div>
-                  <div className="h-36 w-full rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center overflow-hidden p-2">
-                    {editingLook.back_image ? (
-                      <img src={editingLook.back_image} alt="Back" className="h-full w-full object-contain" />
-                    ) : (
-                      <span className="text-[11px] text-[#6B7280] text-center">PNG/WebP cutout</span>
-                    )}
-                  </div>
-                  {backTransparencyWarn && <p className="text-[10px] text-[#6B7280]">Transparent PNG/WebP recommended.</p>}
-                  <input
-                    ref={backInputRef}
-                    type="file"
-                    accept="image/png,image/webp,image/jpeg"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (f) handleUploadLookImage(f, 'back');
-                    }}
-                  />
-                  <AdminButton
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="w-full"
-                    disabled={lookUploading !== null}
-                    onClick={() => backInputRef.current?.click()}
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    <span>{lookUploading === 'back' ? 'Uploading...' : 'Upload Back'}</span>
-                  </AdminButton>
+              <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#1F2937]">SIDE Image</span>
+                  {editingLook.side_image && <AdminBadge tone="success">Ready</AdminBadge>}
                 </div>
-              )}
+                <div className="h-36 w-full rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center overflow-hidden p-2">
+                  {editingLook.side_image ? (
+                    <img src={editingLook.side_image} alt="Side" className="h-full w-full object-contain" />
+                  ) : (
+                    <span className="text-[11px] text-[#6B7280] text-center">PNG/WebP cutout</span>
+                  )}
+                </div>
+                {sideTransparencyWarn && <p className="text-[10px] text-[#6B7280]">Transparent PNG/WebP recommended.</p>}
+                <input
+                  ref={sideInputRef}
+                  type="file"
+                  accept="image/png,image/webp,image/jpeg"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) handleUploadLookImage(f, 'side');
+                  }}
+                />
+                <AdminButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  disabled={lookUploading !== null}
+                  onClick={() => sideInputRef.current?.click()}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{lookUploading === 'side' ? 'Uploading...' : 'Upload Side'}</span>
+                </AdminButton>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

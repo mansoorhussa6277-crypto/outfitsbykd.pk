@@ -8,6 +8,8 @@ import { canPayOrderNow, getPaymentStatusMeta, saveOrderPaymentToken } from '../
 import { Accordion, Badge, Button, Input, ProductCard, ProductCardSkeleton, ProductImage, Skeleton, Tabs } from '../components/ui/DesignSystem';
 import type { BlogPost, CustomerAddress, Order, Product, ReturnRequest, StaticPage } from '../types/store';
 
+import { supabase, isSupabaseConfigured as isSupaClientConfigured } from '../lib/supabase';
+
 export function AccountPage() {
   const { customer, setCustomer, logoutCustomer, navigate, currency, addToCart, showToast } = useStore();
   const [authMode, setAuthMode] = useState<'login' | 'signup' | 'forgot'>('login');
@@ -16,6 +18,9 @@ export function AccountPage() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState<'google' | 'apple' | null>(null);
+  const [authError, setAuthError] = useState('');
+  const oauthExchangedRef = React.useRef<string>('');
 
   const [tab, setTab] = useState<'orders' | 'addresses' | 'wishlist' | 'returns' | 'profile'>('orders');
   const [orders, setOrders] = useState<Order[]>([]);
@@ -57,34 +62,119 @@ export function AccountPage() {
     }
   }, [customer]);
 
+  // Complete Google / Apple OAuth redirect if Supabase session is present
+  useEffect(() => {
+    if (!supabase || customer) return;
+    let cancelled = false;
+    const exchangeSession = async (session: any) => {
+      const accessToken = session?.access_token;
+      if (!accessToken || oauthExchangedRef.current === accessToken) return;
+      oauthExchangedRef.current = accessToken;
+      const rawProvider = String(session?.user?.app_metadata?.provider || 'google').toLowerCase();
+      const provider = rawProvider === 'apple' ? 'apple' : 'google';
+      setLoading(true);
+      setAuthError('');
+      try {
+        const res = await apiFetch<{ token: string; customer: any; provider?: string }>('/api/auth/oauth', {
+          method: 'POST',
+          body: JSON.stringify({ access_token: accessToken, provider }),
+        });
+        if (!cancelled && res?.customer) {
+          setCustomer(res.customer, res.token);
+          showToast(`Signed in with ${res.provider || (provider === 'apple' ? 'Apple' : 'Google')}`, 'success');
+          if (window.location.hash.includes('access_token') || window.location.search.includes('code=')) {
+            window.history.replaceState({}, '', '/account');
+          }
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          const msg = err?.message || 'Unable to finish social sign-in.';
+          setAuthError(msg);
+          showToast(msg, 'error');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session) exchangeSession(data.session);
+    }).catch(() => {});
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) exchangeSession(session);
+    });
+
+    return () => {
+      cancelled = true;
+      sub?.subscription?.unsubscribe();
+    };
+  }, [customer, setCustomer, showToast]);
+
+  const handleOAuthSignIn = async (provider: 'google' | 'apple') => {
+    setAuthError('');
+    const label = provider === 'apple' ? 'Apple' : 'Google';
+    if (!isSupaClientConfigured || !supabase) {
+      const msg = `${label} sign-in requires Supabase Auth to be configured. You can sign in right now with your Email & Password above.`;
+      setAuthError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    setOauthBusy(provider);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/account`,
+        },
+      });
+      if (error) {
+        throw error;
+      }
+    } catch (err: any) {
+      const msg =
+        err?.message ||
+        `${label} sign-in is not enabled yet. Enable the ${label} provider in your Supabase Auth settings or sign in with Email & Password.`;
+      setAuthError(msg);
+      showToast(msg, 'error');
+      setOauthBusy(null);
+    }
+  };
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthError('');
     setLoading(true);
     try {
       if (authMode === 'forgot') {
         const res = await apiFetch<{ message: string }>('/api/auth/forgot-password', {
           method: 'POST',
-          body: JSON.stringify({ email }),
+          body: JSON.stringify({ email: email.trim() }),
         });
         showToast(res.message, 'success');
         setAuthMode('login');
       } else if (authMode === 'signup') {
         const res = await apiFetch<{ token: string; customer: any }>('/api/auth/signup', {
           method: 'POST',
-          body: JSON.stringify({ name, email, phone, password }),
+          body: JSON.stringify({ name: name.trim(), email: email.trim(), phone: phone.trim(), password }),
         });
         setCustomer(res.customer, res.token);
         showToast('Account created and signed in', 'success');
       } else {
-        const res = await apiFetch<{ token: string; customer: any }>('/api/auth/login', {
+        const res = await apiFetch<{ token: string; customer: any; created?: boolean }>('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email: email.trim(), password }),
         });
         setCustomer(res.customer, res.token);
-        showToast('Signed in successfully', 'success');
+        showToast(
+          res.created ? 'Account created and signed in successfully' : 'Signed in successfully',
+          'success'
+        );
       }
     } catch (err: any) {
-      showToast(err.message, 'error');
+      const msg = err?.message || 'Unable to sign in. Please check your details and try again.';
+      setAuthError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -138,20 +228,78 @@ export function AccountPage() {
 
   if (!customer) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16">
-        <div className="rounded-2xl border border-[#E8E8E8] bg-white p-8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-6">
+      <div className="mx-auto max-w-md px-4 py-14">
+        <div className="rounded-2xl border border-[#E8E8E8] bg-white p-7 sm:p-8 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-5">
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold text-[#1F2937]">
               {authMode === 'login' ? 'Sign In' : authMode === 'signup' ? 'Create Account' : 'Reset Password'}
             </h1>
             <p className="text-xs text-[#6B7280]">
               {authMode === 'login'
-                ? 'View order history, saved addresses, and wishlist.'
+                ? 'Sign in with your email and password — new accounts are created automatically and saved permanently.'
                 : authMode === 'signup'
                 ? 'Join Outfits By KD for faster checkout and return tracking.'
                 : 'Enter your email to receive password reset instructions.'}
             </p>
           </div>
+
+          {authError && (
+            <div role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C]">
+              {authError}
+            </div>
+          )}
+
+          {authMode !== 'forgot' && (
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={loading || oauthBusy !== null}
+                onClick={() => handleOAuthSignIn('google')}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-lg border border-[#E5E7EB] bg-white px-4 text-sm font-medium text-[#1F2937] hover:bg-[#F9FAFB] transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                  />
+                </svg>
+                <span>{oauthBusy === 'google' ? 'Connecting to Google...' : 'Continue with Google'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={loading || oauthBusy !== null}
+                onClick={() => handleOAuthSignIn('apple')}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 rounded-lg border border-[#111827] bg-[#111827] px-4 text-sm font-medium text-white hover:bg-[#1F2937] transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true">
+                  <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                </svg>
+                <span>{oauthBusy === 'apple' ? 'Connecting to Apple...' : 'Continue with Apple'}</span>
+              </button>
+
+              <div className="relative py-1">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-[#E8E8E8]" />
+                </div>
+                <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
+                  <span className="bg-white px-2.5 text-[#9CA3AF]">or with email</span>
+                </div>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleAuth} className="space-y-4">
             {authMode === 'signup' && (
@@ -160,11 +308,26 @@ export function AccountPage() {
                 <Input label="Mobile Number" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0300-1234567" />
               </>
             )}
-            <Input label="Email Address" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input
+              label="Email Address"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
             {authMode !== 'forgot' && (
-              <Input label="Password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input
+                label="Password"
+                type="password"
+                required
+                minLength={6}
+                autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             )}
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full min-h-[44px]" disabled={loading || oauthBusy !== null}>
               {loading ? 'Please wait...' : authMode === 'login' ? 'Sign In' : authMode === 'signup' ? 'Create Account' : 'Send Reset Link'}
             </Button>
           </form>
@@ -172,15 +335,36 @@ export function AccountPage() {
           <div className="flex items-center justify-between text-xs text-[#6B7280] pt-3 border-t border-[#E8E8E8]">
             {authMode === 'login' ? (
               <>
-                <button type="button" onClick={() => setAuthMode('signup')} className="hover:text-[#1F2937] underline cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError('');
+                    setAuthMode('signup');
+                  }}
+                  className="hover:text-[#1F2937] underline cursor-pointer"
+                >
                   Create account
                 </button>
-                <button type="button" onClick={() => setAuthMode('forgot')} className="hover:text-[#1F2937] underline cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError('');
+                    setAuthMode('forgot');
+                  }}
+                  className="hover:text-[#1F2937] underline cursor-pointer"
+                >
                   Forgot password?
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => setAuthMode('login')} className="hover:text-[#1F2937] underline cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthError('');
+                  setAuthMode('login');
+                }}
+                className="hover:text-[#1F2937] underline cursor-pointer"
+              >
                 Back to Sign In
               </button>
             )}
