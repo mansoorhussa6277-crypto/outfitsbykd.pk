@@ -51,7 +51,7 @@ interface ProductFormState {
   title: string;
   slug: string;
   frontImage: string;
-  backImage: string;
+  sideImage: string;
   extraImages: string[];
   price: string;
   salePrice: string;
@@ -78,7 +78,7 @@ function emptyProductForm(defaultCategory = 'Women'): ProductFormState {
     title: '',
     slug: '',
     frontImage: '',
-    backImage: '',
+    sideImage: '',
     extraImages: [],
     price: '',
     salePrice: '',
@@ -116,15 +116,15 @@ function productToFormState(p: Product): ProductFormState {
       : Array.from(new Set(p.variants.map((v) => String(v.option1 || '').trim()).filter(Boolean)));
 
   const frontImg = p.images[0]?.url || '';
-  const backImg = p.back_image || p.images[1]?.url || '';
-  const gallerySet = p.images.map((im) => im.url).filter((u) => u && u !== frontImg && u !== backImg);
+  const sideImg = p.side_image || p.back_image || p.images[1]?.url || '';
+  const gallerySet = p.images.map((im) => im.url).filter((u) => u && u !== frontImg && u !== sideImg);
 
   return {
     id: p.id,
     title: p.title,
     slug: p.slug,
     frontImage: frontImg,
-    backImage: backImg,
+    sideImage: sideImg,
     extraImages: gallerySet,
     price: regularPrice,
     salePrice,
@@ -250,10 +250,10 @@ export function AdminProductsManager({
   const [form, setForm] = useState<ProductFormState>(() => emptyProductForm());
   const [initialFormSnapshot, setInitialFormSnapshot] = useState('');
   const [saving, setSaving] = useState(false);
-  const [uploadingSlot, setUploadingSlot] = useState<'front' | 'back' | 'extra' | null>(null);
+  const [uploadingSlot, setUploadingSlot] = useState<'front' | 'side' | 'extra' | null>(null);
   const [frontOpaqueWarning, setFrontOpaqueWarning] = useState(false);
-  const [backOpaqueWarning, setBackOpaqueWarning] = useState(false);
-  const [previewBack, setPreviewBack] = useState(false);
+  const [sideOpaqueWarning, setSideOpaqueWarning] = useState(false);
+  const [previewFront, setPreviewFront] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [colorInput, setColorInput] = useState('');
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
@@ -265,7 +265,7 @@ export function AdminProductsManager({
   const undoTimerRef = useRef<number | null>(null);
 
   const frontFileRef = useRef<HTMLInputElement>(null);
-  const backFileRef = useRef<HTMLInputElement>(null);
+  const sideFileRef = useRef<HTMLInputElement>(null);
   const extraFileRef = useRef<HTMLInputElement>(null);
 
   const combinedSearch = (search || globalSearch).trim().toLowerCase();
@@ -328,8 +328,8 @@ export function AdminProductsManager({
     setForm(fresh);
     setInitialFormSnapshot(JSON.stringify(fresh));
     setFrontOpaqueWarning(false);
-    setBackOpaqueWarning(false);
-    setPreviewBack(false);
+    setSideOpaqueWarning(false);
+    setPreviewFront(false);
     setShowAdvanced(false);
     setColorInput('');
     setModalOpen(true);
@@ -339,18 +339,18 @@ export function AdminProductsManager({
     const mapped = productToFormState(p);
     setForm(mapped);
     setInitialFormSnapshot(JSON.stringify(mapped));
-    setPreviewBack(false);
+    setPreviewFront(false);
     setShowAdvanced(false);
     setColorInput('');
     setFrontOpaqueWarning(false);
-    setBackOpaqueWarning(false);
+    setSideOpaqueWarning(false);
     setModalOpen(true);
 
     if (mapped.frontImage) {
       checkImageHasTransparency(mapped.frontImage).then((hasAlpha) => setFrontOpaqueWarning(!hasAlpha));
     }
-    if (mapped.backImage) {
-      checkImageHasTransparency(mapped.backImage).then((hasAlpha) => setBackOpaqueWarning(!hasAlpha));
+    if (mapped.sideImage) {
+      checkImageHasTransparency(mapped.sideImage).then((hasAlpha) => setSideOpaqueWarning(!hasAlpha));
     }
   };
 
@@ -363,7 +363,7 @@ export function AdminProductsManager({
     setModalOpen(false);
   };
 
-  const uploadSingleImage = async (file: File, slot: 'front' | 'back' | 'extra') => {
+  const uploadSingleImage = async (file: File, slot: 'front' | 'side' | 'extra') => {
     setUploadingSlot(slot);
     try {
       const { dataUrl, hasTransparency } = await compressPreservingAlpha(file);
@@ -376,9 +376,9 @@ export function AdminProductsManager({
       if (slot === 'front') {
         setForm((prev) => ({ ...prev, frontImage: res.url }));
         setFrontOpaqueWarning(!finalAlpha);
-      } else if (slot === 'back') {
-        setForm((prev) => ({ ...prev, backImage: res.url }));
-        setBackOpaqueWarning(!finalAlpha);
+      } else if (slot === 'side') {
+        setForm((prev) => ({ ...prev, sideImage: res.url }));
+        setSideOpaqueWarning(!finalAlpha);
       } else {
         setForm((prev) => ({ ...prev, extraImages: [...prev.extraImages, res.url] }));
       }
@@ -492,8 +492,8 @@ export function AdminProductsManager({
       showToast('FRONT image is required', 'error');
       return;
     }
-    if (!form.backImage.trim()) {
-      showToast('BACK image is required', 'error');
+    if (!form.sideImage.trim()) {
+      showToast('SIDE image is required', 'error');
       return;
     }
 
@@ -524,7 +524,7 @@ export function AdminProductsManager({
 
     const allImages = [
       { url: form.frontImage.trim(), alt_text: `${form.title.trim()} Front`, focal_x: 50, focal_y: 15 },
-      { url: form.backImage.trim(), alt_text: `${form.title.trim()} Back`, focal_x: 50, focal_y: 15 },
+      { url: form.sideImage.trim(), alt_text: `${form.title.trim()} Side`, focal_x: 50, focal_y: 15 },
       ...form.extraImages.filter(Boolean).map((u, idx) => ({
         url: u,
         alt_text: `${form.title.trim()} Photo ${idx + 3}`,
@@ -561,7 +561,8 @@ export function AdminProductsManager({
       status: form.status,
       fabric: form.fabric.trim(),
       colors: form.colors,
-      back_image: form.backImage.trim(),
+      side_image: form.sideImage.trim(),
+      back_image: form.sideImage.trim(),
       show_in_showcase: form.showInShowcase,
       fit_note: form.fitNote.trim(),
       care_instructions: form.careInstructions.trim(),
@@ -616,7 +617,7 @@ export function AdminProductsManager({
       <AdminSectionHeader
         eyebrow="Catalog"
         title="Products"
-        subtitle="Manage your store dresses, front & back photography, inventory, and Collection Showcase visibility."
+        subtitle="Manage your store dresses, front & side photography, inventory, and Collection Showcase visibility."
         actions={
           <>
             <AdminButton variant="outline" size="sm" onClick={handleExportCsv}>
@@ -992,7 +993,7 @@ export function AdminProductsManager({
         open={modalOpen}
         onClose={requestCloseModal}
         title={form.id ? `Edit Product — ${form.title}` : 'Add New Product'}
-        subtitle="Upload Front & Back dress photos (auto-converted to WebP) and preview the hanging boutique display live."
+        subtitle="Upload Side & Front dress photos (auto-converted to WebP) and preview the hanging boutique display live."
         maxWidth="max-w-6xl"
       >
         <form onSubmit={handleSaveForm} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1011,14 +1012,14 @@ export function AdminProductsManager({
               }}
             />
             <input
-              ref={backFileRef}
+              ref={sideFileRef}
               type="file"
               accept="image/*"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) uploadSingleImage(file, 'back');
+                if (file) uploadSingleImage(file, 'side');
               }}
             />
             <input
@@ -1036,20 +1037,64 @@ export function AdminProductsManager({
               }}
             />
 
-            {/* FRONT & BACK Required Image Uploads */}
+            {/* SIDE & FRONT Required Image Uploads */}
             <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-4 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1F2937]">
-                    Garment Photos (Front &amp; Back Required)
+                    Garment Photos (Side &amp; Front Required)
                   </h4>
                   <p className="text-[11px] text-[#6B7280] mt-0.5">
-                    Transparent PNGs look sharpest on the hanging rail. Automatically compressed to WebP ≤ 100KB.
+                    Side image shows normally on the hanging rail. Front image shows when tapped or selected with the arrow.
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* SIDE SLOT */}
+                <div className="rounded-xl border border-[#E8E8E8] bg-white p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#1F2937]">
+                      SIDE Image <span className="text-[#DC2626]">*</span>
+                    </span>
+                    {form.sideImage && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, sideImage: '' });
+                          setSideOpaqueWarning(false);
+                        }}
+                        className="text-[11px] text-[#DC2626] hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-[#6B7280] -mt-1">Shown normally on the rail</p>
+                  <div
+                    onClick={() => sideFileRef.current?.click()}
+                    className="aspect-[3/4] w-full rounded-lg border border-dashed border-[#D1D5DB] bg-[#F7F7F8] flex flex-col items-center justify-center overflow-hidden cursor-pointer hover:border-[#1F2937] transition-colors relative"
+                  >
+                    {form.sideImage ? (
+                      <img src={form.sideImage} alt="Side dress preview" className="h-full w-full object-contain p-2" />
+                    ) : (
+                      <div className="text-center p-4 space-y-1.5">
+                        <Upload className="h-5 w-5 text-[#6B7280] mx-auto" />
+                        <p className="text-xs font-medium text-[#1F2937]">
+                          {uploadingSlot === 'side' ? 'Compressing WebP...' : 'Upload Side Photo'}
+                        </p>
+                        <p className="text-[11px] text-[#6B7280]">PNG / WebP / JPG</p>
+                      </div>
+                    )}
+                  </div>
+                  {sideOpaqueWarning && (
+                    <div className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-2.5 py-2 text-[11px] text-[#4B5563] flex items-start gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>This image has a background; it will look better as a transparent PNG.</span>
+                    </div>
+                  )}
+                </div>
+
                 {/* FRONT SLOT */}
                 <div className="rounded-xl border border-[#E8E8E8] bg-white p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
@@ -1069,6 +1114,7 @@ export function AdminProductsManager({
                       </button>
                     )}
                   </div>
+                  <p className="text-[10px] text-[#6B7280] -mt-1">Shown on tap / arrow</p>
                   <div
                     onClick={() => frontFileRef.current?.click()}
                     className="aspect-[3/4] w-full rounded-lg border border-dashed border-[#D1D5DB] bg-[#F7F7F8] flex flex-col items-center justify-center overflow-hidden cursor-pointer hover:border-[#1F2937] transition-colors relative"
@@ -1086,49 +1132,6 @@ export function AdminProductsManager({
                     )}
                   </div>
                   {frontOpaqueWarning && (
-                    <div className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-2.5 py-2 text-[11px] text-[#4B5563] flex items-start gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                      <span>This image has a background; it will look better as a transparent PNG.</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* BACK SLOT */}
-                <div className="rounded-xl border border-[#E8E8E8] bg-white p-3 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#1F2937]">
-                      BACK Image <span className="text-[#DC2626]">*</span>
-                    </span>
-                    {form.backImage && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setForm({ ...form, backImage: '' });
-                          setBackOpaqueWarning(false);
-                        }}
-                        className="text-[11px] text-[#DC2626] hover:underline cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                  <div
-                    onClick={() => backFileRef.current?.click()}
-                    className="aspect-[3/4] w-full rounded-lg border border-dashed border-[#D1D5DB] bg-[#F7F7F8] flex flex-col items-center justify-center overflow-hidden cursor-pointer hover:border-[#1F2937] transition-colors relative"
-                  >
-                    {form.backImage ? (
-                      <img src={form.backImage} alt="Back dress preview" className="h-full w-full object-contain p-2" />
-                    ) : (
-                      <div className="text-center p-4 space-y-1.5">
-                        <Upload className="h-5 w-5 text-[#6B7280] mx-auto" />
-                        <p className="text-xs font-medium text-[#1F2937]">
-                          {uploadingSlot === 'back' ? 'Compressing WebP...' : 'Upload Back Photo'}
-                        </p>
-                        <p className="text-[11px] text-[#6B7280]">PNG / WebP / JPG</p>
-                      </div>
-                    )}
-                  </div>
-                  {backOpaqueWarning && (
                     <div className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-2.5 py-2 text-[11px] text-[#4B5563] flex items-start gap-1.5">
                       <Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                       <span>This image has a background; it will look better as a transparent PNG.</span>
@@ -1432,16 +1435,16 @@ export function AdminProductsManager({
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block">
                     Live Showcase Preview
                   </span>
-                  <p className="text-xs text-[#6B7280]">Front &amp; back render at identical scale</p>
+                  <p className="text-xs text-[#6B7280]">Side shows normally; click to reveal Front</p>
                 </div>
                 <AdminButton
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => setPreviewBack((v) => !v)}
+                  onClick={() => setPreviewFront((v) => !v)}
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
-                  <span>{previewBack ? 'Show Front' : 'Flip to Back'}</span>
+                  <span>{previewFront ? 'Show Side' : 'Show Front'}</span>
                 </AdminButton>
               </div>
 
@@ -1457,46 +1460,46 @@ export function AdminProductsManager({
                   <span className="h-3 w-[1.5px] bg-[#1F2937]" />
                 </div>
 
-                {/* 3D Flip Dress Container (equal 3:4 size for Front & Back) */}
+                {/* 3D Flip Dress Container (default shows Side, click flips to Front — matching Collection Showcase) */}
                 <div
-                  onClick={() => setPreviewBack((v) => !v)}
+                  onClick={() => setPreviewFront((v) => !v)}
                   className="showcase-3d-stage mx-auto w-full max-w-[230px] aspect-[3/4] cursor-pointer select-none"
-                  title="Click dress to flip Front / Back"
+                  title="Click dress to flip Side / Front"
                 >
                   <div
                     className="relative h-full w-full showcase-3d-card"
                     style={{
-                      transform: previewBack ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                      transform: previewFront ? 'rotateY(180deg)' : 'rotateY(0deg)',
                     }}
                   >
-                    {/* FRONT FACE */}
+                    {/* SIDE FACE (default visible on rail) */}
                     <div className="showcase-face showcase-face-front absolute inset-0 flex items-center justify-center">
-                      {form.frontImage ? (
+                      {form.sideImage || form.frontImage ? (
                         <img
-                          src={form.frontImage}
-                          alt="Live Front Preview"
+                          src={form.sideImage || form.frontImage}
+                          alt="Live Side Preview"
                           className="h-full w-full object-contain"
                         />
                       ) : (
                         <div className="flex flex-col items-center justify-center text-center p-4 text-[#9CA3AF]">
                           <ImagePlus className="h-7 w-7 mb-1.5" />
-                          <span className="text-xs">Front Photo</span>
+                          <span className="text-xs">Side Photo</span>
                         </div>
                       )}
                     </div>
 
-                    {/* BACK FACE */}
+                    {/* FRONT FACE (revealed on tap / arrow) */}
                     <div className="showcase-face showcase-face-back absolute inset-0 flex items-center justify-center">
-                      {form.backImage || form.frontImage ? (
+                      {form.frontImage || form.sideImage ? (
                         <img
-                          src={form.backImage || form.frontImage}
-                          alt="Live Back Preview"
+                          src={form.frontImage || form.sideImage}
+                          alt="Live Front Preview"
                           className="h-full w-full object-contain"
                         />
                       ) : (
                         <div className="flex flex-col items-center justify-center text-center p-4 text-[#9CA3AF]">
                           <RotateCw className="h-7 w-7 mb-1.5" />
-                          <span className="text-xs">Back Photo</span>
+                          <span className="text-xs">Front Photo</span>
                         </div>
                       )}
                     </div>
@@ -1505,7 +1508,7 @@ export function AdminProductsManager({
 
                 <div className="mt-3 text-center space-y-1.5">
                   <div className="flex items-center justify-center gap-1.5">
-                    <AdminBadge tone="neutral">{previewBack ? 'Back View' : 'Front View'}</AdminBadge>
+                    <AdminBadge tone="neutral">{previewFront ? 'Front View' : 'Side View'}</AdminBadge>
                     {form.showInShowcase && <AdminBadge tone="dark">In Showcase</AdminBadge>}
                     {!form.inStock && <AdminBadge tone="danger">Out of Stock</AdminBadge>}
                   </div>

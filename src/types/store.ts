@@ -58,6 +58,7 @@ export interface Product {
   fabric?: string;
   colors?: string[];
   back_image?: string;
+  side_image?: string;
   show_in_showcase?: number;
   deleted_at?: string | null;
   created_at: string;

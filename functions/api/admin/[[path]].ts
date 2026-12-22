@@ -1044,7 +1044,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
           sizes: sizeValues,
           stock: totalStock,
           front_image: String(imagesArr[0]?.url || imagesArr[0] || body.front_image || ''),
-          back_image: String(body.back_image || imagesArr[1]?.url || ''),
+          back_image: String(body.side_image || body.back_image || imagesArr[1]?.url || ''),
           show_in_showcase: body.show_in_showcase ? 1 : 0,
           fit_note: String(body.fit_note || ''),
           care_instructions: String(body.care_instructions || ''),
@@ -1193,8 +1193,14 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       if (body.is_new !== undefined) patch.is_new = body.is_new ? 1 : 0;
       if (body.show_in_showcase !== undefined) patch.show_in_showcase = body.show_in_showcase ? 1 : 0;
 
+      if (body.side_image !== undefined || body.back_image !== undefined) {
+        patch.back_image = String(body.side_image ?? body.back_image ?? '');
+      }
       if (Array.isArray(body.images) && body.images.length > 0) {
         patch.front_image = String(body.images[0]?.url || body.images[0] || '');
+        if (patch.back_image === undefined && body.images[1]) {
+          patch.back_image = String(body.images[1]?.url || body.images[1] || '');
+        }
       }
       if (Array.isArray(body.options) && body.options[0]?.values) {
         patch.sizes = Array.isArray(body.options[0].values) ? body.options[0].values : [];
@@ -1249,6 +1255,34 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
               }))
             )
           );
+        }
+      }
+      // Keep any linked Showcase entries synced with updated Front & Side photos
+      if (patch.front_image !== undefined || patch.back_image !== undefined) {
+        const linkedItems = await safeRows<any>(
+          db.from('showcase_items').select('id, key, front_image, back_image').eq('product_id', pid)
+        );
+        if (linkedItems.length > 0) {
+          const sideUpdates: Record<string, string> = {};
+          const nowIso = new Date().toISOString();
+          for (const si of linkedItems) {
+            const nextFront = patch.front_image !== undefined ? String(patch.front_image) : String(si.front_image || '');
+            const nextSide = patch.back_image !== undefined ? String(patch.back_image) : '';
+            await db
+              .from('showcase_items')
+              .update({
+                front_image: nextFront,
+                back_image: nextFront,
+                updated_at: nowIso,
+              })
+              .eq('id', si.id);
+            if (si.key && nextSide) {
+              sideUpdates[String(si.key)] = nextSide;
+            }
+          }
+          if (Object.keys(sideUpdates).length > 0) {
+            await saveShowcaseSideMap(ctx.env, sideUpdates);
+          }
         }
       }
       await recordAudit(ctx.env, staff, 'update_product', 'product', pid);
@@ -1306,7 +1340,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     if (!prod) return errorJson('Product not found.', 404, ctx.request);
     const [hydrated] = await hydrateProducts(ctx.env, [prod]);
     const front = hydrated.images?.[0]?.url || prod.front_image || '';
-    const back = prod.back_image || hydrated.images?.[1]?.url || front;
+    const side = prod.back_image || hydrated.images?.[1]?.url || front;
     const price = Number(hydrated.variants?.[0]?.compare_at_price || hydrated.variants?.[0]?.price || prod.price || 0);
     const salePrice = hydrated.variants?.[0]?.compare_at_price ? Number(hydrated.variants[0].price) : prod.sale_price ?? null;
     const defaultSizes = section === 'shoe' ? ['39', '40', '41', '42', '43', '44'] : ['S', 'M', 'L'];
@@ -1333,7 +1367,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         sort_order: existingCount,
       })
     );
-    await saveShowcaseSideMap(ctx.env, { [newKey]: front });
+    await saveShowcaseSideMap(ctx.env, { [newKey]: side });
     await db.from('products').update({ show_in_showcase: 1 }).eq('id', prod.id);
     const [rows, sideMap, config] = await Promise.all([
       safeRows<any>(db.from('showcase_items').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),

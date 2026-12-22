@@ -669,8 +669,8 @@ export function AdminShowcaseManager({
                       {idx + 1}
                     </span>
                     <div className="h-14 w-12 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden shrink-0">
-                      {item.front_image ? (
-                        <img src={item.front_image} alt={item.title} className="h-full w-full object-contain" />
+                      {item.side_image || item.front_image ? (
+                        <img src={item.side_image || item.front_image} alt={item.title} className="h-full w-full object-contain" />
                       ) : (
                         <span className="text-[10px] text-[#6B7280]">Img</span>
                       )}
@@ -928,46 +928,12 @@ export function AdminShowcaseManager({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#1F2937]">
-                    {editingIsShoe ? 'FRONT / Main Image *' : 'FRONT Image *'}
-                  </span>
-                  {editingLook.front_image && <AdminBadge tone="success">Ready</AdminBadge>}
-                </div>
-                <div className="h-36 w-full rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center overflow-hidden p-2">
-                  {editingLook.front_image ? (
-                    <img src={editingLook.front_image} alt="Front" className="h-full w-full object-contain" />
-                  ) : (
-                    <span className="text-[11px] text-[#6B7280] text-center">PNG/WebP cutout</span>
-                  )}
-                </div>
-                {frontTransparencyWarn && <p className="text-[10px] text-[#6B7280]">Transparent PNG/WebP recommended.</p>}
-                <input
-                  ref={frontInputRef}
-                  type="file"
-                  accept="image/png,image/webp,image/jpeg"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) handleUploadLookImage(f, 'front');
-                  }}
-                />
-                <AdminButton
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="w-full"
-                  disabled={lookUploading !== null}
-                  onClick={() => frontInputRef.current?.click()}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>{lookUploading === 'front' ? 'Uploading...' : 'Upload Front'}</span>
-                </AdminButton>
-              </div>
-
-              <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#1F2937]">SIDE Image</span>
+                  <div>
+                    <span className="text-xs font-semibold text-[#1F2937] block">
+                      {editingIsShoe ? 'SIDE / Profile Image' : 'SIDE Image'}
+                    </span>
+                    <span className="text-[10px] text-[#6B7280]">Shown normally on rail</span>
+                  </div>
                   {editingLook.side_image && <AdminBadge tone="success">Ready</AdminBadge>}
                 </div>
                 <div className="h-36 w-full rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center overflow-hidden p-2">
@@ -999,6 +965,48 @@ export function AdminShowcaseManager({
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>{lookUploading === 'side' ? 'Uploading...' : 'Upload Side'}</span>
+                </AdminButton>
+              </div>
+
+              <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-semibold text-[#1F2937] block">
+                      {editingIsShoe ? 'FRONT / Main Image *' : 'FRONT Image *'}
+                    </span>
+                    <span className="text-[10px] text-[#6B7280]">Shown on tap / arrow</span>
+                  </div>
+                  {editingLook.front_image && <AdminBadge tone="success">Ready</AdminBadge>}
+                </div>
+                <div className="h-36 w-full rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center overflow-hidden p-2">
+                  {editingLook.front_image ? (
+                    <img src={editingLook.front_image} alt="Front" className="h-full w-full object-contain" />
+                  ) : (
+                    <span className="text-[11px] text-[#6B7280] text-center">PNG/WebP cutout</span>
+                  )}
+                </div>
+                {frontTransparencyWarn && <p className="text-[10px] text-[#6B7280]">Transparent PNG/WebP recommended.</p>}
+                <input
+                  ref={frontInputRef}
+                  type="file"
+                  accept="image/png,image/webp,image/jpeg"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) handleUploadLookImage(f, 'front');
+                  }}
+                />
+                <AdminButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  disabled={lookUploading !== null}
+                  onClick={() => frontInputRef.current?.click()}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{lookUploading === 'front' ? 'Uploading...' : 'Upload Front'}</span>
                 </AdminButton>
               </div>
             </div>
