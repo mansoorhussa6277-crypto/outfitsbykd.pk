@@ -1,0 +1,3 @@
+          sideImage: it.side_image || '',
+          frontImage: it.front_image,
+          backImage: it.front_image,

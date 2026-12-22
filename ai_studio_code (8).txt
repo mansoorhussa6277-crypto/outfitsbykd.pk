@@ -1,0 +1,15 @@
+                  {editingLook.side_image &&
+                  editingLook.side_image.split('?')[0] !== (editingLook.front_image || '').split('?')[0] ? (
+                    <AdminBadge tone="success">Ready</AdminBadge>
+                  ) : editingLook.side_image ? (
+                    <AdminBadge tone="warning">Same as Front</AdminBadge>
+                  ) : null}
+                </div>
+                <div className="h-36 w-full rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center overflow-hidden p-2">
+                  {editingLook.side_image &&
+                  editingLook.side_image.split('?')[0] !== (editingLook.front_image || '').split('?')[0] ? (
+                    <img src={editingLook.side_image} alt="Side" className="h-full w-full object-contain" />
+                  ) : (
+                    <span className="text-[11px] text-[#6B7280] text-center">Upload separate side PNG/WebP cutout</span>
+                  )}
+                </div>

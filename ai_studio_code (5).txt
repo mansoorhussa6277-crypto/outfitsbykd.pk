@@ -1,0 +1,172 @@
+  // --- Showcase Manager ---
+  const hydrateShowcaseItems = async (rows: any[], sideMap: Record<string, string>) => {
+    const prodFallbacks = await loadProductSideFallbackMap(ctx.env, rows, sideMap);
+    return rows.map((r) => ({
+      ...r,
+      sizes: safeJsonParse<string[]>(r.sizes, ['S', 'M', 'L']),
+      side_image: resolveShowcaseSideImage(r, sideMap, prodFallbacks[Number(r.product_id || 0)]),
+    }));
+  };
+
+  if (sub === 'showcase' && method === 'GET') {
+    const [rows, sideMap, config] = await Promise.all([
+      safeRows<any>(db.from('showcase_items').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),
+      loadShowcaseSideMap(ctx.env),
+      loadShowcaseConfig(ctx.env),
+    ]);
+    const items = await hydrateShowcaseItems(rows, sideMap);
+    return json({ items, config }, 200, { 'Cache-Control': 'no-store' }, ctx.request);
+  }
+
+  if (sub === 'showcase/config' && method === 'PUT') {
+    const body = await readJsonBody<any>(ctx.request);
+    const config = await saveShowcaseConfig(ctx.env, {
+      dressEyebrow: body.dressEyebrow,
+      dressHeading: body.dressHeading,
+      dressSubtitle: body.dressSubtitle,
+      shoeEyebrow: body.shoeEyebrow,
+      shoeHeading: body.shoeHeading,
+      shoeSubtitle: body.shoeSubtitle,
+    });
+    await recordAudit(ctx.env, staff, 'update_showcase_config', 'showcase', 'config');
+    return json({ ok: true, config }, 200, {}, ctx.request);
+  }
+
+  if (sub === 'showcase/add-product' && method === 'POST') {
+    const body = await readJsonBody<{ product_id?: number; section?: 'dress' | 'shoe' }>(ctx.request);
+    const pid = Number(body.product_id || 0);
+    const section = body.section === 'shoe' ? 'shoe' : 'dress';
+    if (!pid) return errorJson('Product ID is required.', 400, ctx.request);
+    const prod = await mustMaybe<any>(db.from('products').select('*').eq('id', pid).maybeSingle());
+    if (!prod) return errorJson('Product not found.', 404, ctx.request);
+    const [hydrated] = await hydrateProducts(ctx.env, [prod]);
+    const front = String(hydrated.images?.[0]?.url || prod.front_image || '').trim();
+    const candidateSides = [
+      String(prod.back_image || '').trim(),
+      ...((Array.isArray(hydrated.images) ? hydrated.images : []).slice(1).map((im: any) => String(im?.url || '').trim())),
+    ].filter(Boolean);
+    const side = candidateSides.find((u) => isDistinctImageUrl(u, front)) || '';
+    const price = Number(hydrated.variants?.[0]?.compare_at_price || hydrated.variants?.[0]?.price || prod.price || 0);
+    const salePrice = hydrated.variants?.[0]?.compare_at_price ? Number(hydrated.variants[0].price) : prod.sale_price ?? null;
+    const defaultSizes = section === 'shoe' ? ['39', '40', '41', '42', '43', '44'] : ['S', 'M', 'L'];
+    const sizes = hydrated.options?.[0]?.values?.length ? hydrated.options[0].values : (Array.isArray(prod.sizes) && prod.sizes.length ? prod.sizes : defaultSizes);
+    const existingCount = (await safeRows<any>(db.from('showcase_items').select('id'))).length;
+    const baseSlug = slugify(prod.slug || prod.title || (section === 'shoe' ? 'shoe' : 'look'));
+    const keyPrefix = section === 'shoe' ? 'kd-shoe-' : '';
+
+    const newKey = `${keyPrefix}${baseSlug}-${Date.now().toString().slice(-4)}`;
+    const insertPayload: Record<string, unknown> = {
+      key: newKey,
+      product_id: prod.id,
+      title: prod.title,
+      front_image: front,
+      back_image: front,
+      side_image: side,
+      price,
+      sale_price: salePrice,
+      fabric: prod.fabric || (section === 'shoe' ? 'Handcrafted Leather' : ''),
+      sizes: JSON.stringify(sizes),
+      description: prod.description || '',
+      is_active: 1,
+      is_center: 0,
+      sort_order: existingCount,
+    };
+    const insRes = await db.from('showcase_items').insert(insertPayload);
+    if (insRes.error && /side_image/i.test(insRes.error.message || '')) {
+      delete insertPayload.side_image;
+      await mustExec(db.from('showcase_items').insert(insertPayload));
+    } else if (insRes.error) {
+      throw new HttpError(insRes.error.message, 500);
+    }
+    if (side) {
+      await saveShowcaseSideMap(ctx.env, { [newKey]: side });
+    }
+    await db.from('products').update({ show_in_showcase: 1 }).eq('id', prod.id);
+    const [rows, sideMap, config] = await Promise.all([
+      safeRows<any>(db.from('showcase_items').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),
+      loadShowcaseSideMap(ctx.env),
+      loadShowcaseConfig(ctx.env),
+    ]);
+    return json(
+      {
+        ok: true,
+        items: await hydrateShowcaseItems(rows, sideMap),
+        config,
+      },
+      201,
+      {},
+      ctx.request
+    );
+  }
+
+  if (sub === 'showcase' && method === 'PUT') {
+    const body = await readJsonBody<{ items?: any[]; config?: any }>(ctx.request);
+    const items = Array.isArray(body.items) ? body.items : [];
+    const sideUpdates: Record<string, string> = {};
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const itemKey = String(it.key || `look-${Date.now()}-${i}`);
+      const frontImg = String(it.front_image || '').trim();
+      const rawSideImg = it.side_image !== undefined ? String(it.side_image || '').trim() : undefined;
+      // Never poison side_image with front_image; keep empty string so fallbacks can resolve the real side photo
+      const safeSideImg = rawSideImg !== undefined ? (isDistinctImageUrl(rawSideImg, frontImg) ? rawSideImg : '') : undefined;
+      if (safeSideImg !== undefined) sideUpdates[itemKey] = safeSideImg;
+      const payload: Record<string, unknown> = {
+        title: String(it.title || 'Untitled'),
+        front_image: frontImg,
+        back_image: frontImg,
+        price: Number(it.price || 0),
+        sale_price: it.sale_price !== null && it.sale_price !== undefined && it.sale_price !== '' ? Number(it.sale_price) : null,
+        fabric: String(it.fabric || ''),
+        sizes: JSON.stringify(Array.isArray(it.sizes) ? it.sizes : ['S', 'M', 'L']),
+        description: String(it.description || ''),
+        sort_order: i,
+        is_active: it.is_active ? 1 : 0,
+        is_center: it.is_center ? 1 : 0,
+        updated_at: new Date().toISOString(),
+      };
+      if (safeSideImg !== undefined) payload.side_image = safeSideImg;
+      if (it.id && Number(it.id) > 0) {
+        const updRes = await db.from('showcase_items').update(payload).eq('id', Number(it.id));
+        if (updRes.error && /side_image/i.test(updRes.error.message || '')) {
+          delete payload.side_image;
+          await mustExec(db.from('showcase_items').update(payload).eq('id', Number(it.id)));
+        } else if (updRes.error) {
+          throw new HttpError(updRes.error.message, 500);
+        }
+      } else {
+        const insertPayload: Record<string, unknown> = {
+          ...payload,
+          key: itemKey,
+          product_id: it.product_id ? Number(it.product_id) : null,
+        };
+        const insRes = await db.from('showcase_items').insert(insertPayload);
+        if (insRes.error && /side_image/i.test(insRes.error.message || '')) {
+          delete insertPayload.side_image;
+          await mustExec(db.from('showcase_items').insert(insertPayload));
+        } else if (insRes.error) {
+          throw new HttpError(insRes.error.message, 500);
+        }
+      }
+    }
+    if (Object.keys(sideUpdates).length > 0) await saveShowcaseSideMap(ctx.env, sideUpdates);
+    let config = await loadShowcaseConfig(ctx.env);
+    if (body.config && typeof body.config === 'object') {
+      config = await saveShowcaseConfig(ctx.env, body.config);
+    }
+    await recordAudit(ctx.env, staff, 'update_showcase', 'showcase', 'bulk');
+    const [updated, sideMap] = await Promise.all([
+      safeRows<any>(db.from('showcase_items').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true })),
+      loadShowcaseSideMap(ctx.env),
+    ]);
+    return json(
+      {
+        ok: true,
+        items: await hydrateShowcaseItems(updated, sideMap),
+        config,
+      },
+      200,
+      {},
+      ctx.request
+    );
+  }

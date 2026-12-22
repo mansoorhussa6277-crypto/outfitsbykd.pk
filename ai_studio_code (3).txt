@@ -1,0 +1,20 @@
+      const showRows = SEED_SHOWCASE_DRESSES.map((d, idx) => ({
+        key: d.id,
+        title: d.name,
+        front_image: d.frontImage,
+        back_image: d.backImage || d.frontImage,
+        side_image: d.sideImage || '',
+        price: d.price,
+        sale_price: d.salePrice ?? null,
+        fabric: d.fabric,
+        sizes: JSON.stringify(d.sizes || ['S', 'M', 'L']),
+        description: d.description,
+        is_active: 1,
+        is_center: d.isDefaultCenter ? 1 : 0,
+        sort_order: idx + 1,
+      }));
+      let insShow = await db.from('showcase_items').insert(showRows).select('id');
+      if (insShow.error && /side_image/i.test(insShow.error.message || '')) {
+        insShow = await db.from('showcase_items').insert(showRows.map(({ side_image: _s, ...rest }) => rest)).select('id');
+      }
+      inserted.showcase_items = insShow.data?.length || 0;

@@ -1,0 +1,21 @@
+          for (const si of linkedItems) {
+            const nextFront = patch.front_image !== undefined ? String(patch.front_image) : String(si.front_image || '');
+            const rawNextSide = patch.back_image !== undefined ? String(patch.back_image || '').trim() : '';
+            const safeNextSide = isDistinctImageUrl(rawNextSide, nextFront) ? rawNextSide : '';
+            const updatePayload: Record<string, unknown> = {
+              front_image: nextFront,
+              back_image: nextFront,
+              updated_at: nowIso,
+            };
+            if (patch.back_image !== undefined) {
+              updatePayload.side_image = safeNextSide;
+            }
+            const updRes = await db.from('showcase_items').update(updatePayload).eq('id', si.id);
+            if (updRes.error && /side_image/i.test(updRes.error.message || '')) {
+              delete updatePayload.side_image;
+              await db.from('showcase_items').update(updatePayload).eq('id', si.id);
+            }
+            if (si.key && patch.back_image !== undefined) {
+              sideUpdates[String(si.key)] = safeNextSide;
+            }
+          }

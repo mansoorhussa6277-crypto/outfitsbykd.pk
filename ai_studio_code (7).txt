@@ -1,0 +1,10 @@
+    const cleanSide = String(editingLook.side_image || '').trim();
+    const cleanFront = String(editingLook.front_image || '').trim();
+    const sideDiffersFromFront = Boolean(cleanSide && cleanSide.split('?')[0] !== cleanFront.split('?')[0]);
+
+    const cleanLook: AdminShowcaseItem = {
+      ...editingLook,
+      front_image: cleanFront,
+      back_image: cleanFront,
+      side_image: sideDiffersFromFront ? cleanSide : '',
+    };

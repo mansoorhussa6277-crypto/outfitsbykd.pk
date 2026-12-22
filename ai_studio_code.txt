@@ -1,7 +1,109 @@
-                      <div
-                        ref={(el) => {
-                          sideFaceRefs.current[slotKey] = el;
-                        }}
-                        style={{ visibility: 'visible' }}
-                        className="showcase-face flex items-center justify-center pointer-events-none"
-                      >
+function normalizeImgUrl(url: unknown): string {
+  return typeof url === 'string' ? url.trim() : '';
+}
+
+export function isDistinctImageUrl(candidate: unknown, front: unknown): boolean {
+  const c = normalizeImgUrl(candidate);
+  const f = normalizeImgUrl(front);
+  if (!c) return false;
+  if (!f) return true;
+  return c.split('?')[0] !== f.split('?')[0];
+}
+
+export async function loadProductSideFallbackMap(
+  env: Env,
+  rows: Array<{ product_id?: number | null; front_image?: string; side_image?: string; products?: { back_image?: string | null } | null }>,
+  sideMap: Record<string, string>
+): Promise<Record<number, string>> {
+  const out: Record<number, string> = {};
+  if (!isSupabaseConfigured(env) || !rows.length) return out;
+
+  const needIds = new Set<number>();
+  for (const r of rows) {
+    const pid = Number(r.product_id || 0);
+    if (pid <= 0) continue;
+    const front = normalizeImgUrl(r.front_image);
+    const hasDistinct =
+      isDistinctImageUrl(r.side_image, front) ||
+      isDistinctImageUrl((r as any).key ? sideMap[String((r as any).key)] : '', front) ||
+      isDistinctImageUrl(r.products?.back_image, front);
+    if (!hasDistinct) {
+      needIds.add(pid);
+    }
+  }
+
+  if (needIds.size === 0) return out;
+
+  try {
+    const db = getSupabaseAdmin(env);
+    const ids = [...needIds];
+    const [prodRes, imgRes] = await Promise.all([
+      db.from('products').select('id, front_image, back_image').in('id', ids),
+      db.from('product_images').select('product_id, url, position').in('product_id', ids).order('position', { ascending: true }),
+    ]);
+
+    const frontById = new Map<number, string>();
+    if (!prodRes.error && Array.isArray(prodRes.data)) {
+      for (const p of prodRes.data) {
+        const pid = Number(p.id);
+        const pf = normalizeImgUrl(p.front_image);
+        const pb = normalizeImgUrl(p.back_image);
+        if (pf) frontById.set(pid, pf);
+        if (pb && isDistinctImageUrl(pb, pf)) {
+          out[pid] = pb;
+        }
+      }
+    }
+
+    if (!imgRes.error && Array.isArray(imgRes.data)) {
+      const grouped = new Map<number, string[]>();
+      for (const im of imgRes.data) {
+        const pid = Number(im.product_id);
+        const u = normalizeImgUrl(im.url);
+        if (!u) continue;
+        const arr = grouped.get(pid) || [];
+        arr.push(u);
+        grouped.set(pid, arr);
+      }
+      for (const [pid, urls] of grouped.entries()) {
+        if (out[pid]) continue;
+        const refFront = frontById.get(pid) || urls[0] || '';
+        const distinct = urls.find((u) => isDistinctImageUrl(u, refFront));
+        if (distinct) out[pid] = distinct;
+      }
+    }
+  } catch {
+    // Non-fatal fallback lookup
+  }
+
+  return out;
+}
+
+export function resolveShowcaseSideImage(
+  row: {
+    key?: string;
+    side_image?: string;
+    back_image?: string;
+    front_image?: string;
+    products?: { back_image?: string | null } | null;
+  },
+  sideMap: Record<string, string>,
+  fallbackProductSide?: string | null
+): string {
+  const front = normalizeImgUrl(row.front_image);
+  const k = String(row.key || '').trim();
+
+  const candidates = [
+    normalizeImgUrl(row.side_image),
+    k ? normalizeImgUrl(sideMap[k]) : '',
+    normalizeImgUrl(row.products?.back_image),
+    normalizeImgUrl(fallbackProductSide),
+    normalizeImgUrl(row.back_image),
+  ].filter(Boolean);
+
+  // Always prefer a real side image that is genuinely different from front_image
+  const distinct = candidates.find((url) => isDistinctImageUrl(url, front));
+  if (distinct) return distinct;
+
+  return candidates[0] || front;
+}

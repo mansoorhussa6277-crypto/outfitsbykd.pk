@@ -1,0 +1,2 @@
+    // Desktop passive hover (no drag): pixel-accurate hit-testing parts neighbors cleanly with zero overlap
+    if (e.pointerType !== 'mouse' || buyAnimPhase !== 'idle') return;

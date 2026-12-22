@@ -1,0 +1,7 @@
+                      <div
+                        ref={(el) => {
+                          sideFaceRefs.current[slotKey] = el;
+                        }}
+                        style={{ visibility: 'visible' }}
+                        className="showcase-face flex items-center justify-center pointer-events-none"
+                      >
