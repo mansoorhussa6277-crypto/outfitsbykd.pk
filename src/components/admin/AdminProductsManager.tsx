@@ -9,6 +9,7 @@ import {
   Download,
   Edit3,
   ImagePlus,
+  Link2,
   Plus,
   RotateCcw,
   RotateCw,
@@ -401,6 +402,43 @@ export function AdminProductsManager({
       await onRefresh();
     } catch (err: any) {
       showToast(err?.message || 'Unable to update Showcase flag', 'error');
+    }
+  };
+
+  const [copiedProductId, setCopiedProductId] = useState<number | null>(null);
+
+  const handleCopyLink = async (p: Product) => {
+    const shareUrl = `${window.location.origin}/product/${encodeURIComponent(p.slug)}`;
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setCopiedProductId(p.id);
+      window.setTimeout(() => setCopiedProductId((curr) => (curr === p.id ? null : curr)), 2000);
+      showToast(`Link copied for "${p.title}"`, 'success');
+    } else {
+      showToast('Unable to copy link', 'error');
     }
   };
 
@@ -865,6 +903,20 @@ export function AdminProductsManager({
                             </div>
                           ) : (
                             <div className="inline-flex items-center gap-1.5">
+                              <AdminButton
+                                size="sm"
+                                variant="outline"
+                                title={`Copy link to ${p.title}`}
+                                aria-label={`Copy link to ${p.title}`}
+                                onClick={() => handleCopyLink(p)}
+                              >
+                                {copiedProductId === p.id ? (
+                                  <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                                ) : (
+                                  <Link2 className="h-3.5 w-3.5" />
+                                )}
+                                <span>{copiedProductId === p.id ? 'Copied' : 'Copy link'}</span>
+                              </AdminButton>
                               <AdminButton size="sm" variant="outline" onClick={() => openEditModal(p)}>
                                 <Edit3 className="h-3.5 w-3.5" />
                                 <span>Edit</span>
@@ -951,14 +1003,22 @@ export function AdminProductsManager({
                           onChange={(next) => handleToggleShowcaseInline(p, next)}
                         />
                       </div>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <AdminButton size="sm" variant="outline" onClick={() => handleCopyLink(p)}>
+                          {copiedProductId === p.id ? (
+                            <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                          ) : (
+                            <Link2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>{copiedProductId === p.id ? 'Copied' : 'Copy link'}</span>
+                        </AdminButton>
                         <AdminButton size="sm" variant="outline" onClick={() => openEditModal(p)}>
                           <Edit3 className="h-3.5 w-3.5" />
                           <span>Edit</span>
                         </AdminButton>
                         <AdminButton size="sm" variant="outline" onClick={() => handleDuplicate(p)}>
                           <Copy className="h-3.5 w-3.5" />
-                          <span>Copy</span>
+                          <span>Duplicate</span>
                         </AdminButton>
                         <AdminButton
                           size="sm"

@@ -360,19 +360,26 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
     };
   }, []);
 
+  const baseRoutePath = React.useMemo(() => {
+    if (isSearch) return '/search';
+    const currentPath = (routePath.split('?')[0] || '/').replace(/\/+$/, '') || '/';
+    if (currentPath === '/shop') return '/shop';
+    if (currentPath.startsWith('/collections/')) return `/collections/${encodeURIComponent(slug)}`;
+    return `/collection/${encodeURIComponent(slug)}`;
+  }, [isSearch, routePath, slug]);
+
   const updateParam = useCallback(
     (key: string, val: string) => {
       const next = new URLSearchParams(activeQuery);
       if (!val) next.delete(key);
       else next.set(key, val);
       if (key !== 'page') next.delete('page');
-      const base = isSearch ? '/search' : `/collections/${slug}`;
       const qs = next.toString();
-      const targetUrl = qs ? `${base}?${qs}` : base;
+      const targetUrl = qs ? `${baseRoutePath}?${qs}` : baseRoutePath;
       // Preserve scroll position & replace history so clicking filters or sliding min/max never jumps to the top
       navigate(targetUrl, { replace: key !== 'page', preserveScroll: key !== 'page' });
     },
-    [activeQuery, isSearch, slug, navigate]
+    [activeQuery, baseRoutePath, navigate]
   );
 
   const handleDraftPriceChange = useCallback(
@@ -409,9 +416,9 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
       priceCommitTimerRef.current = null;
     }
     setDraftPriceMax(null);
-    const targetUrl = isSearch && q ? `/search?q=${encodeURIComponent(q)}` : `/collections/${slug}`;
+    const targetUrl = isSearch && q ? `/search?q=${encodeURIComponent(q)}` : baseRoutePath;
     navigate(targetUrl, { replace: true, preserveScroll: true });
-  }, [isSearch, q, slug, navigate]);
+  }, [isSearch, q, baseRoutePath, navigate]);
 
   const ITEMS_PER_PAGE = 12;
 

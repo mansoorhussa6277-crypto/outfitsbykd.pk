@@ -993,6 +993,21 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     return csvResponse(`outfitsbykd-products-${new Date().toISOString().slice(0, 10)}.csv`, headers, csvRows, ctx.request);
   }
 
+  async function ensureUniqueProductSlug(rawBase: string, excludeId?: number): Promise<string> {
+    const cleanBase = slugify(rawBase || 'product') || 'product';
+    let candidate = cleanBase;
+    for (let attempt = 1; attempt <= 50; attempt++) {
+      let query = db.from('products').select('id').eq('slug', candidate).limit(1);
+      if (excludeId !== undefined && Number.isFinite(excludeId)) {
+        query = query.neq('id', excludeId);
+      }
+      const existing = await must<any[]>(query);
+      if (!existing || existing.length === 0) return candidate;
+      candidate = `${cleanBase}-${attempt + 1}`;
+    }
+    return `${cleanBase}-${Date.now().toString(36)}`;
+  }
+
   if (sub === 'products' && method === 'GET') {
     const url = new URL(ctx.request.url);
     const showDeleted = url.searchParams.get('deleted') === '1';
@@ -1007,7 +1022,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const body = await readJsonBody<any>(ctx.request);
     const title = String(body.title || '').trim();
     if (!title) return errorJson('Product title is required.', 400, ctx.request);
-    const slug = `${slugify(body.slug || title)}-${Date.now().toString().slice(-4)}`;
+    const slug = await ensureUniqueProductSlug(String(body.slug || title));
 
     const variantsArr = Array.isArray(body.variants) ? body.variants : [];
     const imagesArr = Array.isArray(body.images) ? body.images : [];
@@ -1102,13 +1117,14 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
 
     const suffix = Date.now().toString().slice(-4);
     const copyTitle = `${orig.title} (Copy)`;
+    const copySlug = await ensureUniqueProductSlug(`${slugify(orig.slug || orig.title)}-copy`);
     const inserted = await must<any[]>(
       db
         .from('products')
         .insert({
           title: copyTitle,
           name: copyTitle,
-          slug: `${slugify(orig.slug || orig.title)}-copy-${suffix}`,
+          slug: copySlug,
           description: orig.description || '',
           vendor: orig.vendor || 'Outfits By KD',
           product_type: orig.product_type || 'Apparel',
@@ -1178,9 +1194,19 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const pid = Number(parts[1]);
     if (method === 'PUT' || method === 'PATCH') {
       const body = await readJsonBody<any>(ctx.request);
+      const existingProduct = await mustMaybe<any>(
+        db.from('products').select('id, slug, title').eq('id', pid).maybeSingle()
+      );
+      if (!existingProduct) return errorJson('Product not found.', 404, ctx.request);
+
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-      for (const k of ['title', 'slug', 'description', 'vendor', 'product_type', 'fabric', 'back_image', 'fit_note', 'care_instructions', 'image_fit']) {
+      for (const k of ['title', 'description', 'vendor', 'product_type', 'fabric', 'back_image', 'fit_note', 'care_instructions', 'image_fit']) {
         if (body[k] !== undefined) patch[k] = body[k];
+      }
+      // Permanent slug lock: only assign a unique slug if the existing row has none.
+      if (!String(existingProduct.slug || '').trim()) {
+        const seedTitle = String(body.slug || body.title || existingProduct.title || `product-${pid}`);
+        patch.slug = await ensureUniqueProductSlug(seedTitle, pid);
       }
       if (body.title !== undefined) patch.name = body.title;
       if (body.product_type !== undefined) patch.category = body.product_type;

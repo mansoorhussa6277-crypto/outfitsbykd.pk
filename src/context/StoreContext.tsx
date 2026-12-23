@@ -18,6 +18,7 @@ import type {
   MenuItem,
   Product,
   ProductVariant,
+  SaleHighlight,
   ShippingZone,
   SiteSettings,
 } from '../types/store';
@@ -39,6 +40,7 @@ interface StoreContextValue {
   homepageSections: HomepageSection[];
   collections: Collection[];
   shippingZones: ShippingZone[];
+  saleHighlights: SaleHighlight[];
   customer: CustomerUser | null;
   guestSessionId: string;
   setCustomer: (c: CustomerUser | null, token?: string | null) => void;
@@ -157,6 +159,7 @@ interface CachedBootstrapSnapshot {
   homepageSections: HomepageSection[];
   collections: Collection[];
   shippingZones: ShippingZone[];
+  saleHighlights?: SaleHighlight[];
 }
 
 function isPlainObject(value: unknown): value is Record<string, any> {
@@ -203,6 +206,7 @@ function readBootstrapCache(): CachedBootstrapSnapshot | null {
       homepageSections: homepageSections.length > 0 ? (homepageSections as HomepageSection[]) : SEED_HOMEPAGE_SECTIONS,
       collections: collections.length > 0 ? (collections as Collection[]) : SEED_COLLECTIONS,
       shippingZones: shippingZones.length > 0 ? (shippingZones as ShippingZone[]) : SEED_SHIPPING_ZONES,
+      saleHighlights: Array.isArray(parsed.saleHighlights) ? (parsed.saleHighlights.filter(isPlainObject) as SaleHighlight[]) : [],
     };
   } catch {
     try {
@@ -257,6 +261,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const [shippingZones, setShippingZones] = useState<ShippingZone[]>(
     () => (initialBootstrap?.shippingZones?.length ? initialBootstrap.shippingZones : SEED_SHIPPING_ZONES)
+  );
+  const [saleHighlights, setSaleHighlights] = useState<SaleHighlight[]>(
+    () => (Array.isArray(initialBootstrap?.saleHighlights) ? initialBootstrap.saleHighlights : [])
   );
   const [customer, setCustomerState] = useState<CustomerUser | null>(null);
   const [guestSessionId, setGuestSessionId] = useState<string>('');
@@ -445,6 +452,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             : [];
           const rawCollections = Array.isArray(data.collections) ? data.collections.filter(isPlainObject) : [];
           const rawZones = Array.isArray(data.shippingZones) ? data.shippingZones.filter(isPlainObject) : [];
+          const rawSales = Array.isArray(data.saleHighlights) ? data.saleHighlights.filter(isPlainObject) : [];
           const nextSections = rawSections.length > 0 ? (rawSections as HomepageSection[]) : SEED_HOMEPAGE_SECTIONS;
           const nextCollections = rawCollections.length > 0 ? (rawCollections as Collection[]) : SEED_COLLECTIONS;
           const nextZones = rawZones.length > 0 ? (rawZones as ShippingZone[]) : SEED_SHIPPING_ZONES;
@@ -455,12 +463,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setHomepageSections(nextSections);
           setCollections(nextCollections);
           setShippingZones(nextZones);
+          setSaleHighlights(rawSales as SaleHighlight[]);
           writeBootstrapCache({
             settings: nextSettings,
             menus: nextMenus,
             homepageSections: nextSections,
             collections: nextCollections,
             shippingZones: nextZones,
+            saleHighlights: rawSales as SaleHighlight[],
           });
           if (typeof data.guestSessionId === 'string' && data.guestSessionId) {
             guestSidRef.current = data.guestSessionId;
@@ -737,6 +747,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         homepageSections,
         collections,
         shippingZones,
+        saleHighlights,
         customer,
         guestSessionId,
         setCustomer,

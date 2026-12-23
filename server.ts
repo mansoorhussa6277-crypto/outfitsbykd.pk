@@ -132,6 +132,33 @@ async function startServer() {
     }
   });
 
+  // Serve live XML sitemap via Worker in both dev and production
+  app.get('/sitemap.xml', async (req, res) => {
+    try {
+      const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || `localhost:${port}`)
+        .split(',')[0]
+        .trim();
+      const fullUrl = new URL(req.originalUrl, `${proto}://${reqHost}`);
+      const webReq = new Request(fullUrl.toString(), { method: req.method });
+      const webRes = await worker.fetch(webReq, buildWorkerEnv(), {
+        waitUntil: (promise: Promise<unknown>) => {
+          promise.catch((err) => console.warn('[sitemap:waitUntil]', err));
+        },
+        passThroughOnException: () => {},
+      });
+      res.status(webRes.status);
+      webRes.headers.forEach((value, key) => res.setHeader(key, value));
+      if (!webRes.body) {
+        res.end();
+        return;
+      }
+      Readable.fromWeb(webRes.body as any).pipe(res);
+    } catch (err: any) {
+      res.status(500).send(err?.message || 'Unable to generate sitemap.');
+    }
+  });
+
   if (isProd) {
     const distDir = path.resolve(ROOT_DIR, 'dist');
     app.use(
@@ -145,12 +172,51 @@ async function startServer() {
       })
     );
 
-    app.use((req, res, next) => {
+    app.use(async (req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') return next();
       const indexPath = path.join(distDir, 'index.html');
       if (!fs.existsSync(indexPath)) {
         return res.status(404).send('Production build not found. Run npm run build first.');
       }
+
+      if (/^\/(?:product|products)\/[^/]+\/?$/.test(req.path)) {
+        try {
+          const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+          const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || `localhost:${port}`)
+            .split(',')[0]
+            .trim();
+          const fullUrl = new URL(req.originalUrl, `${proto}://${reqHost}`);
+          const webReq = new Request(fullUrl.toString(), { method: req.method });
+          const workerEnv: Env = {
+            ...buildWorkerEnv(),
+            ASSETS: {
+              fetch: async () =>
+                new Response(fs.readFileSync(indexPath, 'utf-8'), {
+                  status: 200,
+                  headers: { 'Content-Type': 'text/html; charset=utf-8' },
+                }),
+            },
+          };
+          const executionCtx = {
+            waitUntil: (promise: Promise<unknown>) => {
+              promise.catch((err) => console.warn('[og:waitUntil]', err));
+            },
+            passThroughOnException: () => {},
+          };
+          const webRes = await worker.fetch(webReq, workerEnv, executionCtx);
+          res.status(webRes.status);
+          webRes.headers.forEach((value, key) => res.setHeader(key, value));
+          if (!webRes.body || req.method === 'HEAD') {
+            res.end();
+            return;
+          }
+          Readable.fromWeb(webRes.body as any).pipe(res);
+          return;
+        } catch (err) {
+          console.warn('[og:fallback]', err);
+        }
+      }
+
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
       res.setHeader('Pragma', 'no-cache');
       return res.sendFile(indexPath);

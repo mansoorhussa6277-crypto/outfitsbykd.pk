@@ -418,7 +418,7 @@ export function AccountPage() {
           {orders.length === 0 ? (
             <div className="rounded-xl border border-[#E8E8E8] bg-white p-10 text-center space-y-3">
               <p className="text-sm text-[#6B7280]">You have not placed any orders yet.</p>
-              <Button onClick={() => navigate('/collections/all')}>Start Shopping</Button>
+              <Button onClick={() => navigate('/shop')}>Start Shopping</Button>
             </div>
           ) : (
             orders.map((o) => {
@@ -803,7 +803,7 @@ export function WishlistPage() {
       ) : products.length === 0 ? (
         <div className="py-16 text-center space-y-3">
           <p className="text-sm text-[#6B7280]">Your wishlist is currently empty.</p>
-          <Button onClick={() => navigate('/collections/all')}>Explore Pieces</Button>
+          <Button onClick={() => navigate('/shop')}>Explore Pieces</Button>
         </div>
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
@@ -961,14 +961,58 @@ export function StaticContentPage({ slug }: { slug: string }) {
   const [lastWaUrl, setLastWaUrl] = useState('');
 
   useEffect(() => {
+    const returnDaysFallback = getReturnDays(settings);
+    const FALLBACK_PAGES: Record<string, StaticPage> = {
+      'shipping-policy': {
+        id: 0,
+        title: 'Shipping Policy',
+        slug: 'shipping-policy',
+        content:
+          'We deliver all over Pakistan via trusted nationwide couriers.\n\nOrder Dispatch:\nOrders placed before 2:00 PM PKT (Monday to Saturday) are typically processed and dispatched within 24–48 business hours.\n\nEstimated Delivery Times:\n• Rawalpindi & Islamabad: 1–3 working days\n• Lahore, Karachi, Faisalabad & major cities: 2–4 working days\n• Other cities & remote areas: 3–6 working days\n\nCash on Delivery (COD) & Bank Transfer:\nBoth payment options are supported nationwide. You will receive tracking details once your parcel is handed over to the courier.',
+        updated_at: '',
+      },
+      'return-policy': {
+        id: 0,
+        title: 'Return & Exchange Policy',
+        slug: 'return-policy',
+        content: `We stand behind the quality of every piece at Outfits By KD.\n\n${getReturnPolicyStatement(returnDaysFallback)}\n\nEligibility:\n• Items must be unworn, unwashed, and in original condition with all tags and packaging intact.\n• Exchanges for size or store credit are handled quickly via our WhatsApp support team.\n\nHow to Request an Exchange or Return:\nReach out on WhatsApp (${settings?.contact_phone || '+923709317114'}) with your order number and photos of the item. Our team will guide you through the pickup or return steps.`,
+        updated_at: '',
+      },
+      faq: {
+        id: 0,
+        title: 'Frequently Asked Questions',
+        slug: 'faq',
+        content:
+          'Q: Do you deliver all over Pakistan?\nA: Yes, we ship nationwide to every city and town in Pakistan via reliable courier partners.\n\nQ: How long does delivery take?\nA: Major cities typically receive parcels within 2–4 working days, while remote areas may take 3–6 working days.\n\nQ: Can I track my order?\nA: Yes! Visit the Track Order page and enter your order number to check live fulfillment and payment status.\n\nQ: What is your return and exchange policy?\nA: We offer an easy return and exchange window for unworn items with original tags. Contact our WhatsApp team with your order number for quick assistance.\n\nQ: What payment methods do you accept?\nA: We support Cash on Delivery (COD) and direct bank/wallet transfers across Pakistan.',
+        updated_at: '',
+      },
+      'privacy-policy': {
+        id: 0,
+        title: 'Privacy Policy',
+        slug: 'privacy-policy',
+        content:
+          'Your privacy matters to Outfits By KD. Information you provide during checkout or account creation (name, phone number, email, and shipping address) is used solely to process orders, provide tracking updates, and assist with customer support. We never sell your personal details to third parties.',
+        updated_at: '',
+      },
+      terms: {
+        id: 0,
+        title: 'Terms of Service',
+        slug: 'terms',
+        content:
+          'By placing an order with Outfits By KD, you agree to provide accurate delivery and contact information. Prices are displayed in PKR and subject to confirmation upon order placement. Please review our Shipping Policy and Return & Exchange Policy for full details.',
+        updated_at: '',
+      },
+    };
+
     if (slug === 'contact') {
       setPage({ id: 0, title: 'Contact Outfits By KD', slug: 'contact', content: '', updated_at: '' });
       return;
     }
-    apiFetch<{ page: StaticPage }>(`/api/pages/${slug}`)
-      .then((res) => setPage(res.page))
-      .catch(() => setPage(null));
-  }, [slug]);
+    setPage(null);
+    apiFetch<{ page: StaticPage }>(`/api/pages/${encodeURIComponent(slug)}`)
+      .then((res) => setPage(res.page || FALLBACK_PAGES[slug] || null))
+      .catch(() => setPage(FALLBACK_PAGES[slug] || { id: 0, title: 'Page Not Found', slug, content: 'This page could not be loaded right now. Please check back shortly or contact our team on WhatsApp.', updated_at: '' }));
+  }, [slug, settings]);
 
   if (slug === 'contact') {
     const handleContactSubmit = (e: React.FormEvent) => {

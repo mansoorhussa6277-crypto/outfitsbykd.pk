@@ -13,7 +13,12 @@ function findSeedProduct(slug: string) {
 }
 
 export const onRequestGet = withErrorHandling(async (ctx: PagesContext<{ slug: string }>) => {
-  const slug = String(ctx.params.slug || '').trim();
+  let slug = String(ctx.params.slug || '').trim();
+  try {
+    slug = decodeURIComponent(slug).trim();
+  } catch {
+    // Keep raw slug if malformed percent-encoding
+  }
   if (!slug) return errorJson('Product slug is required.', 400, ctx.request);
 
   if (!isSupabaseConfigured(ctx.env)) {

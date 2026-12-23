@@ -2648,7 +2648,7 @@ export function AdminPage() {
                         <AdminBadge tone="neutral">{c.type}</AdminBadge>
                       </div>
                       <p className="text-xs text-[#6B7280]">{c.description}</p>
-                      <p className="text-[11px] font-mono text-[#6B7280]">/collections/{c.slug}</p>
+                      <p className="text-[11px] font-mono text-[#6B7280]">/collection/{c.slug}</p>
                     </div>
                     <AdminButton size="sm" variant="outline" onClick={() => setEditingCollection(c)}>
                       Edit

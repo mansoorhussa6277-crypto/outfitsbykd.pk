@@ -74,17 +74,17 @@ export const SEED_SETTINGS: SiteSettings = {
 
 export const SEED_MENUS: { header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] } = {
   header: [
-    { id: 1, menu_id: 1, label: 'All Pieces', url: '/collections/all', position: 1, is_visible: 1 },
-    { id: 2, menu_id: 1, label: 'Men', url: '/collections/men', position: 2, is_visible: 1 },
-    { id: 3, menu_id: 1, label: 'Women', url: '/collections/women', position: 3, is_visible: 1 },
-    { id: 4, menu_id: 1, label: 'Footwear', url: '/collections/footwear', position: 4, is_visible: 1 },
-    { id: 5, menu_id: 1, label: 'New Arrivals', url: '/collections/new-arrivals', position: 5, is_visible: 1 },
+    { id: 1, menu_id: 1, label: 'All Pieces', url: '/shop', position: 1, is_visible: 1 },
+    { id: 2, menu_id: 1, label: 'Men', url: '/collection/men', position: 2, is_visible: 1 },
+    { id: 3, menu_id: 1, label: 'Women', url: '/collection/women', position: 3, is_visible: 1 },
+    { id: 4, menu_id: 1, label: 'Footwear', url: '/collection/footwear', position: 4, is_visible: 1 },
+    { id: 5, menu_id: 1, label: 'New Arrivals', url: '/collection/new-arrivals', position: 5, is_visible: 1 },
   ],
   footerShop: [
-    { id: 10, menu_id: 2, label: 'Shop All', url: '/collections/all', position: 1, is_visible: 1 },
-    { id: 11, menu_id: 2, label: 'Men', url: '/collections/men', position: 2, is_visible: 1 },
-    { id: 12, menu_id: 2, label: 'Women', url: '/collections/women', position: 3, is_visible: 1 },
-    { id: 13, menu_id: 2, label: 'Footwear', url: '/collections/footwear', position: 4, is_visible: 1 },
+    { id: 10, menu_id: 2, label: 'Shop All', url: '/shop', position: 1, is_visible: 1 },
+    { id: 11, menu_id: 2, label: 'Men', url: '/collection/men', position: 2, is_visible: 1 },
+    { id: 12, menu_id: 2, label: 'Women', url: '/collection/women', position: 3, is_visible: 1 },
+    { id: 13, menu_id: 2, label: 'Footwear', url: '/collection/footwear', position: 4, is_visible: 1 },
   ],
   footerHelp: [
     { id: 20, menu_id: 3, label: 'Track Order', url: '/track-order', position: 1, is_visible: 1 },

@@ -111,7 +111,7 @@ export function ProductPage({ slug }: { slug: string }) {
     setQuantity(1);
     setBisSent(false);
 
-    apiFetch<any>(`/api/products/${slug}`)
+    apiFetch<any>(`/api/products/${encodeURIComponent(slug)}`)
       .then((res) => {
         if (res.redirectTo) {
           navigate(res.redirectTo);
@@ -235,7 +235,7 @@ export function ProductPage({ slug }: { slug: string }) {
       <div className="mx-auto max-w-xl px-4 py-24 text-center space-y-4">
         <h1 className="text-3xl font-semibold text-[#1F2937]">Piece Not Found</h1>
         <p className="text-sm text-[#6B7280]">This garment may have been archived or moved.</p>
-        <Button onClick={() => goBack('/collections/all')}>Return to Catalog</Button>
+        <Button onClick={() => goBack('/shop')}>Return to Catalog</Button>
       </div>
     );
   }
@@ -313,12 +313,52 @@ export function ProductPage({ slug }: { slug: string }) {
     reviewSort === 'highest' ? b.rating - a.rating : b.created_at.localeCompare(a.created_at)
   );
 
-  const shareUrl = window.location.href;
+  const shareUrl = `${window.location.origin}/product/${encodeURIComponent(product.slug || slug)}`;
   const returnDays = getReturnDays(settings);
   const variantLabel = [selectedOpt1, selectedOpt2].filter(Boolean).join(' / ');
   const whatsappText = encodeURIComponent(
     `Assalam-o-Alaikum, I want to order ${product.title}${variantLabel ? ` (${variantLabel})` : ''} - ${formatMoney(price, 'PKR')}. Link: ${shareUrl} (${getReturnPolicyStatement(returnDays)})`
   );
+
+  const handleShareProduct = async () => {
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({
+          title: `${product.title} | Outfits By KD`,
+          text: `${product.title} — ${formatMoney(price, 'PKR')}`,
+          url: shareUrl,
+        });
+        return;
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+    }
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch {
+        copied = false;
+      }
+    }
+    showToast(copied ? 'Product link copied' : 'Unable to copy product link', copied ? 'success' : 'error');
+  };
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 py-8 pb-28 space-y-14 lg:space-y-[80px]">
@@ -328,7 +368,7 @@ export function ProductPage({ slug }: { slug: string }) {
           Home
         </button>
         <span>/</span>
-        <button type="button" onClick={() => goBack('/collections/all')} className="hover:text-[#1F2937] cursor-pointer">
+        <button type="button" onClick={() => goBack('/shop')} className="hover:text-[#1F2937] cursor-pointer">
           {product.product_type}
         </button>
         <span>/</span>
@@ -651,10 +691,7 @@ export function ProductPage({ slug }: { slug: string }) {
             <span className="text-[#D1D5DB]">·</span>
             <button
               type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(shareUrl);
-                showToast('Product link copied', 'success');
-              }}
+              onClick={handleShareProduct}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
             >
               <Share2 className="h-4 w-4" />

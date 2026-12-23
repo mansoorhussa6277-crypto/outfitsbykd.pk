@@ -1,4 +1,7 @@
+import { hydrateProducts } from '../functions/_lib/catalog';
 import { corsPreflight, errorJson } from '../functions/_lib/http';
+import { SEED_COLLECTIONS, SEED_PRODUCTS } from '../functions/_lib/seed';
+import { getSupabaseAdmin, isSupabaseConfigured, mustMaybe } from '../functions/_lib/supabase';
 import type { Env, PagesContext } from '../functions/_lib/types';
 
 import { onRequest as accountHandler } from '../functions/api/account/[[path]]';
@@ -155,6 +158,261 @@ function routeApi(
   return Promise.resolve(errorJson(`API route not found: ${method} ${clean}`, 404, request));
 }
 
+interface ProductOgMeta {
+  title: string;
+  description: string;
+  image: string | null;
+  url: string;
+  price: number | null;
+  currency: string;
+  availability: 'in stock' | 'out of stock';
+}
+
+function escapeHtml(value: string): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function stripPlainText(value: string, maxLen = 200): string {
+  const cleaned = String(value ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function resolveSafeOrigin(request: Request, env: Env): string {
+  const configured = String(env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // Fall back to request origin
+    }
+  }
+  return new URL(request.url).origin;
+}
+
+function resolveSafeOgImage(raw: unknown, origin: string): string | null {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  const lower = s.toLowerCase();
+  if (
+    lower.startsWith('javascript:') ||
+    lower.startsWith('data:') ||
+    lower.startsWith('vbscript:') ||
+    lower.startsWith('file:') ||
+    lower.startsWith('svg:')
+  ) {
+    return null;
+  }
+  if (s.startsWith('/') && !s.startsWith('//')) {
+    return `${origin}${s}`;
+  }
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function buildProductOgMeta(product: any, slug: string, origin: string): ProductOgMeta {
+  const rawTitle = String(product?.seo_title || product?.title || '').trim();
+  const title = rawTitle
+    ? rawTitle.includes('Outfits By KD')
+      ? rawTitle
+      : `${rawTitle} | Outfits By KD`
+    : 'Outfits By KD';
+
+  const descSource =
+    String(product?.seo_description || '').trim() ||
+    String(product?.description || '').trim() ||
+    `Shop ${product?.title || 'contemporary apparel'} at Outfits By KD with delivery all over Pakistan.`;
+  const description = stripPlainText(descSource, 200);
+
+  const images = Array.isArray(product?.images) ? product.images : [];
+  let image: string | null = null;
+  for (const im of images) {
+    const candidate = resolveSafeOgImage(typeof im === 'string' ? im : im?.url, origin);
+    if (candidate) {
+      image = candidate;
+      break;
+    }
+  }
+  if (!image) {
+    image =
+      resolveSafeOgImage(product?.front_image, origin) ||
+      resolveSafeOgImage(product?.side_image || product?.back_image, origin);
+  }
+
+  const variants = Array.isArray(product?.variants) ? product.variants : [];
+  const activeVariant = variants.find((v: any) => Number(v?.stock_quantity || 0) > 0) || variants[0];
+  const rawPrice =
+    activeVariant?.price ??
+    (Number(product?.sale_price || 0) > 0 ? product.sale_price : product?.price);
+  const numericPrice = Number(rawPrice);
+  const price = Number.isFinite(numericPrice) && numericPrice > 0 ? numericPrice : null;
+
+  const hasStock =
+    variants.length > 0
+      ? variants.some((v: any) => Number(v?.stock_quantity || 0) > 0)
+      : Number(product?.stock || 0) > 0;
+
+  const canonicalSlug = String(product?.slug || slug).trim();
+  const url = `${origin}/product/${encodeURIComponent(canonicalSlug)}`;
+
+  return {
+    title,
+    description,
+    image,
+    url,
+    price,
+    currency: 'PKR',
+    availability: hasStock ? 'in stock' : 'out of stock',
+  };
+}
+
+async function lookupProductForOg(rawSlug: string, request: Request, env: Env): Promise<ProductOgMeta | null> {
+  const slug = rawSlug.trim();
+  if (!slug) return null;
+  const origin = resolveSafeOrigin(request, env);
+
+  if (isSupabaseConfigured(env)) {
+    try {
+      const db = getSupabaseAdmin(env);
+      const row = await mustMaybe<any>(
+        db.from('products').select('*').eq('slug', slug).eq('status', 'active').is('deleted_at', null).maybeSingle()
+      );
+      if (row) {
+        const [hydrated] = await hydrateProducts(env, [row]);
+        return buildProductOgMeta(hydrated || row, slug, origin);
+      }
+    } catch {
+      // Fall through to seed fallback below
+    }
+  }
+
+  const seed = SEED_PRODUCTS.find((p) => p.slug === slug);
+  if (seed) {
+    return buildProductOgMeta(seed, slug, origin);
+  }
+  return null;
+}
+
+function injectProductOgTags(html: string, meta: ProductOgMeta): string {
+  // Remove existing default title / description / OG / Twitter / canonical tags so Facebook reads one clean set
+  let out = html
+    .replace(/<title>[\s\S]*?<\/title>/gi, '')
+    .replace(/<meta\s+[^>]*name=["'](?:description|twitter:card|twitter:title|twitter:description|twitter:image)["'][^>]*>/gi, '')
+    .replace(/<meta\s+[^>]*property=["'](?:og:[^"']+|product:[^"']+)["'][^>]*>/gi, '')
+    .replace(/<link\s+[^>]*rel=["']canonical["'][^>]*>/gi, '');
+
+  const tags: string[] = [
+    `<title>${escapeHtml(meta.title)}</title>`,
+    `<meta name="description" content="${escapeHtml(meta.description)}" />`,
+    `<link rel="canonical" href="${escapeHtml(meta.url)}" />`,
+    `<meta property="og:site_name" content="Outfits By KD" />`,
+    `<meta property="og:type" content="product" />`,
+    `<meta property="og:title" content="${escapeHtml(meta.title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(meta.description)}" />`,
+    `<meta property="og:url" content="${escapeHtml(meta.url)}" />`,
+    `<meta property="product:availability" content="${escapeHtml(meta.availability)}" />`,
+  ];
+
+  if (meta.image) {
+    tags.push(`<meta property="og:image" content="${escapeHtml(meta.image)}" />`);
+    tags.push(`<meta property="og:image:alt" content="${escapeHtml(meta.title)}" />`);
+  }
+  if (meta.price !== null) {
+    tags.push(`<meta property="product:price:amount" content="${escapeHtml(meta.price.toFixed(2))}" />`);
+    tags.push(`<meta property="product:price:currency" content="${escapeHtml(meta.currency)}" />`);
+    tags.push(`<meta property="og:price:amount" content="${escapeHtml(meta.price.toFixed(2))}" />`);
+    tags.push(`<meta property="og:price:currency" content="${escapeHtml(meta.currency)}" />`);
+  }
+
+  tags.push(`<meta name="twitter:card" content="${meta.image ? 'summary_large_image' : 'summary'}" />`);
+  tags.push(`<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`);
+  tags.push(`<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`);
+  if (meta.image) {
+    tags.push(`<meta name="twitter:image" content="${escapeHtml(meta.image)}" />`);
+  }
+
+  const block = `\n    ${tags.join('\n    ')}\n`;
+  if (/<\/head>/i.test(out)) {
+    return out.replace(/<\/head>/i, `${block}  </head>`);
+  }
+  return `${block}${out}`;
+}
+
+async function buildSitemapXml(request: Request, env: Env): Promise<string> {
+  const origin = resolveSafeOrigin(request, env);
+  const paths = new Set<string>([
+    '/',
+    '/shop',
+    '/collection',
+    '/contact',
+    '/track-order',
+    '/shipping',
+    '/returns',
+    '/faq',
+    '/blog',
+  ]);
+
+  let collectionSlugs: string[] = [];
+  let productSlugs: string[] = [];
+
+  if (isSupabaseConfigured(env)) {
+    try {
+      const db = getSupabaseAdmin(env);
+      const [colRes, prodRes] = await Promise.all([
+        db.from('collections').select('slug').limit(100),
+        db.from('products').select('slug').eq('status', 'active').is('deleted_at', null).limit(500),
+      ]);
+      if (!colRes.error && Array.isArray(colRes.data)) {
+        collectionSlugs = colRes.data.map((r: any) => String(r?.slug || '').trim()).filter(Boolean);
+      }
+      if (!prodRes.error && Array.isArray(prodRes.data)) {
+        productSlugs = prodRes.data.map((r: any) => String(r?.slug || '').trim()).filter(Boolean);
+      }
+    } catch {
+      // Fall back to seed catalog below
+    }
+  }
+
+  if (collectionSlugs.length === 0) {
+    collectionSlugs = SEED_COLLECTIONS.map((c) => String(c.slug || '').trim()).filter(Boolean);
+  }
+  if (productSlugs.length === 0) {
+    productSlugs = SEED_PRODUCTS.filter((p) => p.status === 'active')
+      .map((p) => String(p.slug || '').trim())
+      .filter(Boolean);
+  }
+
+  for (const slug of collectionSlugs) {
+    paths.add(`/collection/${encodeURIComponent(slug)}`);
+  }
+  for (const slug of productSlugs) {
+    paths.add(`/product/${encodeURIComponent(slug)}`);
+  }
+
+  const urls = Array.from(paths)
+    .map((p) => `  <url><loc>${escapeHtml(`${origin}${p}`)}</loc></url>`)
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
 export default {
   async fetch(request: Request, env: Env, executionCtx: WorkerExecutionContext): Promise<Response> {
     try {
@@ -162,6 +420,55 @@ export default {
       if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
         const res = routeApi(request, url.pathname, env, executionCtx);
         if (res) return await res;
+      }
+
+      const method = request.method.toUpperCase();
+      if (url.pathname === '/sitemap.xml' && (method === 'GET' || method === 'HEAD')) {
+        const xml = await buildSitemapXml(request, env);
+        return new Response(method === 'HEAD' ? null : xml, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/xml; charset=utf-8',
+            'Cache-Control': 'public, max-age=300',
+          },
+        });
+      }
+      const productPageMatch =
+        (method === 'GET' || method === 'HEAD')
+          ? url.pathname.match(/^\/(?:product|products)\/([^/]+)\/?$/)
+          : null;
+
+      if (productPageMatch && env.ASSETS) {
+        let decodedSlug = '';
+        try {
+          decodedSlug = decodeURIComponent(productPageMatch[1]);
+        } catch {
+          decodedSlug = productPageMatch[1];
+        }
+
+        const indexReq = new Request(new URL('/index.html', url.origin).toString(), {
+          method: 'GET',
+          headers: { Accept: 'text/html' },
+        });
+        const assetRes = await env.ASSETS.fetch(indexReq);
+        const ct = assetRes.headers.get('content-type') || '';
+
+        if (assetRes.ok && ct.includes('text/html')) {
+          let html = await assetRes.text();
+          const ogMeta = await lookupProductForOg(decodedSlug, request, env);
+          if (ogMeta) {
+            html = injectProductOgTags(html, ogMeta);
+          }
+          const headers = new Headers(assetRes.headers);
+          headers.set('Content-Type', 'text/html; charset=utf-8');
+          headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+          headers.set('Pragma', 'no-cache');
+          headers.delete('content-length');
+          return new Response(method === 'HEAD' ? null : html, {
+            status: 200,
+            headers,
+          });
+        }
       }
 
       if (env.ASSETS) {

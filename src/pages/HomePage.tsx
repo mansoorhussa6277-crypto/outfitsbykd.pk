@@ -199,7 +199,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
             <div className="flex flex-wrap items-center justify-start pt-1">
               <button
                 type="button"
-                onClick={() => navigate(current.buttonLink || '/collections/all')}
+                onClick={() => navigate(current.buttonLink || '/shop')}
                 className="inline-flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#1F2937] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] shadow-sm transition-colors duration-200 cursor-pointer"
               >
                 <span>{current.buttonText}</span>
@@ -461,7 +461,7 @@ export function HomePage() {
             Explore our collection of tailored cotton kurtas, linen overshirts, handwoven shawls, and artisanal leather footwear.
           </p>
           <div className="pt-2">
-            <Button onClick={() => navigate('/collections/all')}>Browse All Pieces</Button>
+            <Button onClick={() => navigate('/shop')}>Browse All Pieces</Button>
           </div>
         </div>
       </div>
@@ -553,7 +553,7 @@ export function HomePage() {
                             <button
                               key={col.id}
                               type="button"
-                              onClick={() => navigate(`/collections/${col.slug}`)}
+                              onClick={() => navigate(`/collection/${encodeURIComponent(col.slug)}`)}
                               className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E4E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#C7CBD1] hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)] transition-all"
                             >
                               <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#EFEFF2]">
@@ -602,7 +602,7 @@ export function HomePage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => navigate('/collections/all')}
+                        onClick={() => navigate('/shop')}
                         className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:text-[#4B5563] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
                       >
                         Shop All Pieces →
@@ -639,7 +639,7 @@ export function HomePage() {
                       <Button
                         variant="primary"
                         size="lg"
-                        onClick={() => navigate(section.content?.ctaUrl || '/collections/under-8000')}
+                        onClick={() => navigate(section.content?.ctaUrl || '/collection/under-8000')}
                       >
                         {section.content?.ctaText || 'Shop Seasonal Edit'}
                       </Button>
@@ -696,7 +696,7 @@ export function HomePage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => navigate('/collections/all?sort=best_selling')}
+                        onClick={() => navigate('/shop?sort=best_selling')}
                         className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:text-[#4B5563] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
                       >
                         Shop Best Sellers →

@@ -55,7 +55,7 @@ export function CartPage() {
         <ShoppingBag className="h-12 w-12 mx-auto text-[#9CA3AF]" />
         <h1 className="text-3xl font-semibold text-[#1F2937]">Your Shopping Bag is Empty</h1>
         <p className="text-sm text-[#6B7280]">Explore our tailored cotton kurtas, linen overshirts, and footwear.</p>
-        <Button onClick={() => navigate('/collections/all')}>{t('continueShopping')}</Button>
+        <Button onClick={() => navigate('/shop')}>{t('continueShopping')}</Button>
       </div>
     );
   }
@@ -78,7 +78,7 @@ export function CartPage() {
               <div className="flex-1 min-w-0 space-y-1">
                 <button
                   type="button"
-                  onClick={() => navigate(`/products/${item.slug}`)}
+                  onClick={() => navigate(`/product/${encodeURIComponent(item.slug)}`)}
                   className="font-semibold text-base text-[#1F2937] hover:text-[#4B5563] text-left cursor-pointer"
                 >
                   {item.title}
@@ -673,7 +673,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
       <div className="mx-auto max-w-md px-4 py-20 text-center space-y-4">
         <h1 className="text-2xl font-semibold text-[#1F2937]">Nothing in Checkout</h1>
         <p className="text-sm text-[#6B7280]">Add items to your shopping bag before proceeding to checkout.</p>
-        <Button onClick={() => navigate('/collections/all')}>Browse Collection</Button>
+        <Button onClick={() => navigate('/shop')}>Browse Collection</Button>
       </div>
     );
   }
@@ -734,7 +734,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onBlur={captureAbandonedCart}
-              placeholder="ayesha@example.pk"
+              placeholder="name@example.com"
             />
             <div>
               <Input
@@ -756,7 +756,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
         {/* 2. Delivery Location */}
         <div className="rounded-xl border border-[#E8E8E8] bg-white p-4 sm:p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-[#6B7280]">2. Delivery Location</h2>
-          <Input label="Full Name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ayesha Khan" />
+          <Input label="Full Name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Your Name" />
           <Input
             label="Street Address, House / Apartment & Sector"
             required
@@ -955,7 +955,7 @@ export function ThankYouPage({ lastOrder }: { lastOrder: any }) {
         <h1 className="text-3xl font-semibold text-[#1F2937]">Thank You for Your Order</h1>
         <p className="text-sm text-[#6B7280]">You can check live courier status anytime on our Order Tracking page.</p>
         <div className="flex justify-center gap-3">
-          <Button onClick={() => navigate('/track')}>Track Order</Button>
+          <Button onClick={() => navigate('/track-order')}>Track Order</Button>
           <Button variant="outline" onClick={() => navigate('/')}>
             Back to Store
           </Button>
@@ -1060,8 +1060,8 @@ export function ThankYouPage({ lastOrder }: { lastOrder: any }) {
         <p className="text-xs text-[#6B7280]">{policyText}</p>
 
         <div className="flex flex-wrap gap-3">
-          <Button onClick={() => navigate('/track')}>Track Order Status</Button>
-          <Button variant="outline" onClick={() => navigate('/collections/all')}>
+          <Button onClick={() => navigate('/track-order')}>Track Order Status</Button>
+          <Button variant="outline" onClick={() => navigate('/shop')}>
             Continue Shopping
           </Button>
         </div>

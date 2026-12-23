@@ -221,6 +221,15 @@ export interface ShippingZone {
   is_active: number;
 }
 
+export interface SaleHighlight {
+  id: number;
+  title: string;
+  slug: string;
+  price: number;
+  compare_at_price: number;
+  discountPct: number;
+}
+
 export interface CartItem {
   product_id: number;
   variant_id: number;

@@ -196,7 +196,7 @@ export function StoreFooter() {
               <li>
                 <button
                   type="button"
-                  onClick={() => navigate('/pages/return-policy')}
+                  onClick={() => navigate('/returns')}
                   className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
                 >
                   7-Day Return & Exchange
@@ -205,7 +205,7 @@ export function StoreFooter() {
               <li>
                 <button
                   type="button"
-                  onClick={() => navigate('/pages/shipping-policy')}
+                  onClick={() => navigate('/shipping')}
                   className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
                 >
                   Shipping Policy

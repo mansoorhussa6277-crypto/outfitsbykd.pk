@@ -7,9 +7,44 @@ import {
   SEED_COLLECTIONS,
   SEED_HOMEPAGE_SECTIONS,
   SEED_MENUS,
+  SEED_PRODUCTS,
   SEED_SETTINGS,
   SEED_SHIPPING_ZONES,
 } from '../_lib/seed';
+
+interface SaleHighlight {
+  id: number;
+  title: string;
+  slug: string;
+  price: number;
+  compare_at_price: number;
+  discountPct: number;
+}
+
+function buildSaleHighlightsFromSeed(): SaleHighlight[] {
+  const out: SaleHighlight[] = [];
+  for (const p of SEED_PRODUCTS) {
+    if (p.status !== 'active') continue;
+    const v = Array.isArray(p.variants)
+      ? p.variants.find((vr: any) => Number(vr.compare_at_price || 0) > Number(vr.price || 0))
+      : null;
+    if (!v) continue;
+    const price = Number(v.price || 0);
+    const compare = Number(v.compare_at_price || 0);
+    if (price > 0 && compare > price) {
+      out.push({
+        id: p.id,
+        title: String(p.title || '').trim(),
+        slug: String(p.slug || '').trim(),
+        price,
+        compare_at_price: compare,
+        discountPct: Math.round(((compare - price) / compare) * 100),
+      });
+    }
+    if (out.length >= 6) break;
+  }
+  return out;
+}
 
 function buildSeedBootstrap(customer: unknown = null, configured = false) {
   return {
@@ -20,6 +55,7 @@ function buildSeedBootstrap(customer: unknown = null, configured = false) {
     menus: SEED_MENUS,
     collections: SEED_COLLECTIONS,
     shippingZones: SEED_SHIPPING_ZONES,
+    saleHighlights: buildSaleHighlightsFromSeed(),
     customer,
   };
 }
@@ -56,17 +92,29 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
 
   try {
     const db = getSupabaseAdmin(ctx.env);
-    const [settingsKvRes, siteSettingsRes, sectionsRes, menusRes, menuItemsRes, collectionsRes, zonesRes, customer] =
-      await Promise.all([
-        getAllSettings(ctx.env).catch(() => ({} as Record<string, string>)),
-        db.from('site_settings').select('*').eq('id', 1).maybeSingle(),
-        db.from('homepage_sections').select('*').order('position', { ascending: true }).order('id', { ascending: true }),
-        db.from('menus').select('*').order('id', { ascending: true }),
-        db.from('menu_items').select('*').order('position', { ascending: true }).order('id', { ascending: true }),
-        db.from('collections').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true }),
-        db.from('shipping_zones').select('*').order('id', { ascending: true }),
-        attachCustomer(ctx.request, ctx.env).catch(() => null),
-      ]);
+    const [
+      settingsKvRes,
+      siteSettingsRes,
+      sectionsRes,
+      menusRes,
+      menuItemsRes,
+      collectionsRes,
+      zonesRes,
+      saleProductsRes,
+      saleVariantsRes,
+      customer,
+    ] = await Promise.all([
+      getAllSettings(ctx.env).catch(() => ({} as Record<string, string>)),
+      db.from('site_settings').select('*').eq('id', 1).maybeSingle(),
+      db.from('homepage_sections').select('*').order('position', { ascending: true }).order('id', { ascending: true }),
+      db.from('menus').select('*').order('id', { ascending: true }),
+      db.from('menu_items').select('*').order('position', { ascending: true }).order('id', { ascending: true }),
+      db.from('collections').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true }),
+      db.from('shipping_zones').select('*').order('id', { ascending: true }),
+      db.from('products').select('id, title, slug, price, sale_price').eq('status', 'active').is('deleted_at', null).order('id', { ascending: false }).limit(80),
+      db.from('product_variants').select('product_id, price, compare_at_price').gt('compare_at_price', 0).limit(120),
+      attachCustomer(ctx.request, ctx.env).catch(() => null),
+    ]);
 
     const siteRow = !siteSettingsRes.error && siteSettingsRes.data ? (siteSettingsRes.data as Record<string, any>) : null;
     const publicSettings: Record<string, any> = { ...SEED_SETTINGS };
@@ -119,6 +167,52 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
     const menus = !menusRes.error && Array.isArray(menusRes.data) ? menusRes.data : [];
     const menuItems = !menuItemsRes.error && Array.isArray(menuItemsRes.data) ? menuItemsRes.data : [];
 
+    const activeProducts = !saleProductsRes.error && Array.isArray(saleProductsRes.data) ? saleProductsRes.data : [];
+    const saleVariants = !saleVariantsRes.error && Array.isArray(saleVariantsRes.data) ? saleVariantsRes.data : [];
+    const bestVariantSaleByProduct = new Map<number, { price: number; compare: number }>();
+    for (const v of saleVariants) {
+      const pid = Number(v.product_id);
+      const vp = Number(v.price || 0);
+      const vc = Number(v.compare_at_price || 0);
+      if (!pid || vp <= 0 || vc <= vp) continue;
+      const prev = bestVariantSaleByProduct.get(pid);
+      if (!prev || (vc - vp) / vc > (prev.compare - prev.price) / prev.compare) {
+        bestVariantSaleByProduct.set(pid, { price: vp, compare: vc });
+      }
+    }
+
+    const saleHighlights: SaleHighlight[] = [];
+    for (const p of activeProducts) {
+      const pid = Number(p.id);
+      const title = String(p.title || '').trim();
+      const slug = String(p.slug || '').trim();
+      if (!pid || !title || !slug) continue;
+
+      const vSale = bestVariantSaleByProduct.get(pid);
+      const rowPrice = Number(p.price || 0);
+      const rowSale = p.sale_price !== null && p.sale_price !== undefined ? Number(p.sale_price) : 0;
+      let finalPrice = 0;
+      let comparePrice = 0;
+      if (vSale) {
+        finalPrice = vSale.price;
+        comparePrice = vSale.compare;
+      } else if (rowSale > 0 && rowPrice > rowSale) {
+        finalPrice = rowSale;
+        comparePrice = rowPrice;
+      }
+      if (finalPrice > 0 && comparePrice > finalPrice) {
+        saleHighlights.push({
+          id: pid,
+          title,
+          slug,
+          price: finalPrice,
+          compare_at_price: comparePrice,
+          discountPct: Math.round(((comparePrice - finalPrice) / comparePrice) * 100),
+        });
+      }
+      if (saleHighlights.length >= 6) break;
+    }
+
     return json(
       {
         configured: true,
@@ -128,6 +222,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
         menus: formatMenus(menus, menuItems),
         collections: formattedCollections,
         shippingZones: formattedZones,
+        saleHighlights,
         customer,
       },
       200,

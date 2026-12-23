@@ -865,7 +865,7 @@ export function ShopifyCheckoutModal({
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ali Raza"
+                  placeholder="Your Name"
                   className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-sm text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
                 />
               </label>

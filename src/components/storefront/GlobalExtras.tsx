@@ -32,7 +32,7 @@ export function GlobalExtras() {
   const { settings, currency, toasts, dismissToast, showToast, routePath } = useStore();
   const normalizedPath = routePath.split('?')[0];
   const isAdminRoute = normalizedPath === '/admin' || normalizedPath.startsWith('/admin/');
-  const isMobileProductSticky = normalizedPath.startsWith('/products/');
+  const isMobileProductSticky = normalizedPath.startsWith('/product/') || normalizedPath.startsWith('/products/');
   const [showTop, setShowTop] = useState(false);
   const [cookieAccepted, setCookieAccepted] = useState<boolean>(() => getCookieFlag('obkd_cookie_ok'));
   const [popupOpen, setPopupOpen] = useState(false);

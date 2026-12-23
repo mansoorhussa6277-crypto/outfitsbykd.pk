@@ -117,7 +117,7 @@ export function PredictiveSearchOverlay() {
                         type="button"
                         onClick={() => {
                           setSearchOpen(false);
-                          navigate(`/collections/${c.slug}`);
+                          navigate(`/collection/${encodeURIComponent(c.slug)}`);
                         }}
                         className="rounded-lg px-3 py-1.5 border border-[#E8E8E8] bg-[#F7F7F8] text-xs font-medium text-[#1F2937] hover:border-[#1F2937] cursor-pointer"
                       >
@@ -138,7 +138,7 @@ export function PredictiveSearchOverlay() {
                         type="button"
                         onClick={() => {
                           setSearchOpen(false);
-                          navigate(`/products/${p.slug}`);
+                          navigate(`/product/${encodeURIComponent(p.slug)}`);
                         }}
                         className="flex items-center gap-3 rounded-xl p-2 border border-[#E8E8E8] bg-white hover:border-[#1F2937] hover:bg-[#F7F7F8] text-left cursor-pointer transition-colors"
                       >
@@ -270,7 +270,7 @@ export function CartSideDrawer() {
             <Button
               onClick={() => {
                 setCartDrawerOpen(false);
-                navigate('/collections/all');
+                navigate('/shop');
               }}
             >
               {t('continueShopping')}
@@ -288,7 +288,7 @@ export function CartSideDrawer() {
                         type="button"
                         onClick={() => {
                           setCartDrawerOpen(false);
-                          navigate(`/products/${item.slug}`);
+                          navigate(`/product/${encodeURIComponent(item.slug)}`);
                         }}
                         className="text-sm font-medium text-[#1F2937] text-left hover:underline truncate cursor-pointer"
                       >
@@ -716,7 +716,7 @@ export function QuickViewModal() {
                 onClick={() => {
                   const targetSlug = quickViewProduct.slug;
                   setQuickViewProduct(null);
-                  navigate(`/products/${targetSlug}`);
+                  navigate(`/product/${encodeURIComponent(targetSlug)}`);
                 }}
                 className="w-full pt-1 text-center text-[11px] font-medium text-[#6B7280] hover:text-[#1F2937] underline underline-offset-4 cursor-pointer"
               >
