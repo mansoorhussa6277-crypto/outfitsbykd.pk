@@ -186,19 +186,49 @@ function stripPlainText(value: string, maxLen = 200): string {
   return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
 }
 
+function isLocalHostname(hostname: string): boolean {
+  const h = String(hostname || '').toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1' || h === '0.0.0.0' || h === '[::1]' || h.endsWith('.local');
+}
+
+function isClientHttps(request: Request, url: URL): boolean {
+  if (url.protocol === 'https:') return true;
+  const xfProto = String(request.headers.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  if (xfProto === 'https') return true;
+  const cfVisitor = String(request.headers.get('cf-visitor') || '').toLowerCase();
+  if (cfVisitor.includes('"scheme":"https"') || cfVisitor.includes('"scheme": "https"')) return true;
+  return false;
+}
+
+function applyHttpsSecurityHeaders(headers: Headers, isLocal: boolean): void {
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (!isLocal) {
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    headers.set('Content-Security-Policy', 'upgrade-insecure-requests');
+  }
+}
+
 function resolveSafeOrigin(request: Request, env: Env): string {
   const configured = String(env.APP_URL || '').trim().replace(/\/+$/, '');
   if (configured) {
     try {
       const parsed = new URL(configured);
       if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        if (!isLocalHostname(parsed.hostname) && parsed.protocol === 'http:') {
+          parsed.protocol = 'https:';
+        }
         return parsed.origin;
       }
     } catch {
       // Fall back to request origin
     }
   }
-  return new URL(request.url).origin;
+  const reqUrl = new URL(request.url);
+  if (!isLocalHostname(reqUrl.hostname) && reqUrl.protocol === 'http:') {
+    reqUrl.protocol = 'https:';
+  }
+  return reqUrl.origin;
 }
 
 function resolveSafeOgImage(raw: unknown, origin: string): string | null {
@@ -417,20 +447,45 @@ export default {
   async fetch(request: Request, env: Env, executionCtx: WorkerExecutionContext): Promise<Response> {
     try {
       const url = new URL(request.url);
-      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-        const res = routeApi(request, url.pathname, env, executionCtx);
-        if (res) return await res;
+      const method = request.method.toUpperCase();
+      const isLocal = isLocalHostname(url.hostname);
+
+      // Force HTTPS on public domains so iPhone Safari / mobile browsers never show "Not Secure"
+      if (!isLocal && (method === 'GET' || method === 'HEAD') && !isClientHttps(request, url)) {
+        const httpsUrl = new URL(url.toString());
+        httpsUrl.protocol = 'https:';
+        const redirectHeaders = new Headers({
+          Location: httpsUrl.toString(),
+          'Cache-Control': 'public, max-age=3600',
+        });
+        applyHttpsSecurityHeaders(redirectHeaders, false);
+        return new Response(null, { status: 301, headers: redirectHeaders });
       }
 
-      const method = request.method.toUpperCase();
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+        const res = routeApi(request, url.pathname, env, executionCtx);
+        if (res) {
+          const apiRes = await res;
+          const headers = new Headers(apiRes.headers);
+          applyHttpsSecurityHeaders(headers, isLocal);
+          return new Response(apiRes.body, {
+            status: apiRes.status,
+            statusText: apiRes.statusText,
+            headers,
+          });
+        }
+      }
+
       if (url.pathname === '/sitemap.xml' && (method === 'GET' || method === 'HEAD')) {
         const xml = await buildSitemapXml(request, env);
+        const headers = new Headers({
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=300',
+        });
+        applyHttpsSecurityHeaders(headers, isLocal);
         return new Response(method === 'HEAD' ? null : xml, {
           status: 200,
-          headers: {
-            'Content-Type': 'application/xml; charset=utf-8',
-            'Cache-Control': 'public, max-age=300',
-          },
+          headers,
         });
       }
       const productPageMatch =
@@ -464,6 +519,7 @@ export default {
           headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
           headers.set('Pragma', 'no-cache');
           headers.delete('content-length');
+          applyHttpsSecurityHeaders(headers, isLocal);
           return new Response(method === 'HEAD' ? null : html, {
             status: 200,
             headers,
@@ -474,17 +530,17 @@ export default {
       if (env.ASSETS) {
         const assetRes = await env.ASSETS.fetch(request);
         const ct = assetRes.headers.get('content-type') || '';
+        const headers = new Headers(assetRes.headers);
+        applyHttpsSecurityHeaders(headers, isLocal);
         if (ct.includes('text/html')) {
-          const headers = new Headers(assetRes.headers);
           headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
           headers.set('Pragma', 'no-cache');
-          return new Response(assetRes.body, {
-            status: assetRes.status,
-            statusText: assetRes.statusText,
-            headers,
-          });
         }
-        return assetRes;
+        return new Response(assetRes.body, {
+          status: assetRes.status,
+          statusText: assetRes.statusText,
+          headers,
+        });
       }
 
       return new Response('Not found', { status: 404 });
