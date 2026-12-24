@@ -257,6 +257,8 @@ export function AdminProductsManager({
   const [previewFront, setPreviewFront] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [colorInput, setColorInput] = useState('');
+  const [showCustomSizeInput, setShowCustomSizeInput] = useState(false);
+  const [customSizeInput, setCustomSizeInput] = useState('');
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
 
   // Delete / Undo state
@@ -1358,10 +1360,10 @@ export function AdminProductsManager({
               />
             </div>
 
-            {/* Sizes Checkboxes */}
+            {/* Sizes Checkboxes + Custom Size Adder */}
             <div className="space-y-2">
               <span className="block text-xs font-medium text-[#374151]">Available Sizes</span>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {STANDARD_SIZES.map((sz) => {
                   const active = form.sizes.includes(sz);
                   return (
@@ -1385,7 +1387,116 @@ export function AdminProductsManager({
                     </button>
                   );
                 })}
+                {form.sizes
+                  .filter((sz) => !STANDARD_SIZES.includes(sz))
+                  .map((sz) => (
+                    <span
+                      key={sz}
+                      className="min-h-[40px] pl-3 pr-1.5 rounded-lg border border-[#1F2937] bg-[#1F2937] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Check className="h-3 w-3" />
+                      <span>{sz}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove size ${sz}`}
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            sizes: prev.sizes.filter((s) => s !== sz),
+                          }))
+                        }
+                        className="flex h-5 w-5 items-center justify-center rounded hover:bg-white/20 cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCustomSizeInput((prev) => !prev);
+                    setCustomSizeInput('');
+                  }}
+                  className="min-h-[40px] px-3.5 rounded-lg border border-dashed border-[#9CA3AF] bg-[#F9FAFB] text-xs font-semibold text-[#374151] hover:border-[#1F2937] hover:bg-white hover:text-[#1F2937] transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Size</span>
+                </button>
               </div>
+              {showCustomSizeInput && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={customSizeInput}
+                    onChange={(e) => setCustomSizeInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const tokens = customSizeInput
+                          .split(',')
+                          .map((t) => t.trim())
+                          .filter(Boolean);
+                        if (tokens.length > 0) {
+                          setForm((prev) => {
+                            const merged = [...prev.sizes];
+                            for (const tk of tokens) {
+                              if (!merged.some((existing) => existing.toLowerCase() === tk.toLowerCase())) {
+                                merged.push(tk);
+                              }
+                            }
+                            return { ...prev, sizes: merged };
+                          });
+                          setCustomSizeInput('');
+                          setShowCustomSizeInput(false);
+                        }
+                      } else if (e.key === 'Escape') {
+                        setShowCustomSizeInput(false);
+                        setCustomSizeInput('');
+                      }
+                    }}
+                    placeholder="e.g. XS, 36, 40, Free Size (use comma for multiple)"
+                    className="flex-1 min-w-[200px] min-h-[38px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
+                  />
+                  <AdminButton
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const tokens = customSizeInput
+                        .split(',')
+                        .map((t) => t.trim())
+                        .filter(Boolean);
+                      if (tokens.length === 0) {
+                        showToast('Enter a size first', 'error');
+                        return;
+                      }
+                      setForm((prev) => {
+                        const merged = [...prev.sizes];
+                        for (const tk of tokens) {
+                          if (!merged.some((existing) => existing.toLowerCase() === tk.toLowerCase())) {
+                            merged.push(tk);
+                          }
+                        }
+                        return { ...prev, sizes: merged };
+                      });
+                      setCustomSizeInput('');
+                      setShowCustomSizeInput(false);
+                    }}
+                  >
+                    Add
+                  </AdminButton>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCustomSizeInput(false);
+                      setCustomSizeInput('');
+                    }}
+                    className="min-h-[36px] px-2.5 text-xs font-medium text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Colors (Optional) */}

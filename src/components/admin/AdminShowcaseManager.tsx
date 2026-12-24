@@ -15,6 +15,7 @@ import {
   Trash2,
   Type,
   Upload,
+  X,
 } from 'lucide-react';
 import { apiFetch } from '../../utils/api';
 import { formatMoney } from '../../utils/format';
@@ -95,6 +96,8 @@ export function AdminShowcaseManager({
   const [lookUploading, setLookUploading] = useState<'side' | 'front' | null>(null);
   const [sideTransparencyWarn, setSideTransparencyWarn] = useState(false);
   const [frontTransparencyWarn, setFrontTransparencyWarn] = useState(false);
+  const [showCustomSizeInput, setShowCustomSizeInput] = useState(false);
+  const [customSizeInput, setCustomSizeInput] = useState('');
   const sideInputRef = useRef<HTMLInputElement>(null);
   const frontInputRef = useRef<HTMLInputElement>(null);
 
@@ -1100,7 +1103,7 @@ export function AdminShowcaseManager({
               <span className="block text-xs font-medium text-[#374151]">
                 {editingIsShoe ? 'Sizes (EU)' : 'Sizes'}
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {(editingIsShoe ? SHOE_SIZES : DRESS_SIZES).map((sz) => {
                   const selected = editingLook.sizes.includes(sz);
                   return (
@@ -1123,7 +1126,111 @@ export function AdminShowcaseManager({
                     </button>
                   );
                 })}
+                {editingLook.sizes
+                  .filter((sz) => !(editingIsShoe ? SHOE_SIZES : DRESS_SIZES).includes(sz))
+                  .map((sz) => (
+                    <span
+                      key={sz}
+                      className="min-h-[36px] pl-2.5 pr-1 rounded-lg border border-[#1F2937] bg-[#1F2937] text-white text-xs font-medium inline-flex items-center gap-1"
+                    >
+                      <span>{sz}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove size ${sz}`}
+                        onClick={() =>
+                          setEditingLook({
+                            ...editingLook,
+                            sizes: editingLook.sizes.filter((s) => s !== sz),
+                          })
+                        }
+                        className="flex h-4 w-4 items-center justify-center rounded hover:bg-white/20 cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCustomSizeInput((prev) => !prev);
+                    setCustomSizeInput('');
+                  }}
+                  className="min-h-[36px] px-2.5 rounded-lg border border-dashed border-[#9CA3AF] bg-[#F9FAFB] text-xs font-medium text-[#374151] hover:border-[#1F2937] hover:bg-white hover:text-[#1F2937] transition-colors cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Size</span>
+                </button>
               </div>
+              {showCustomSizeInput && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={customSizeInput}
+                    onChange={(e) => setCustomSizeInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const tokens = customSizeInput
+                          .split(',')
+                          .map((t) => t.trim())
+                          .filter(Boolean);
+                        if (tokens.length > 0) {
+                          const merged = [...editingLook.sizes];
+                          for (const tk of tokens) {
+                            if (!merged.some((existing) => existing.toLowerCase() === tk.toLowerCase())) {
+                              merged.push(tk);
+                            }
+                          }
+                          setEditingLook({ ...editingLook, sizes: merged });
+                          setCustomSizeInput('');
+                          setShowCustomSizeInput(false);
+                        }
+                      } else if (e.key === 'Escape') {
+                        setShowCustomSizeInput(false);
+                        setCustomSizeInput('');
+                      }
+                    }}
+                    placeholder={editingIsShoe ? 'e.g. 36, 37, 46' : 'e.g. 32, 34, Free Size (comma for multiple)'}
+                    className="flex-1 min-w-[180px] min-h-[36px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
+                  />
+                  <AdminButton
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const tokens = customSizeInput
+                        .split(',')
+                        .map((t) => t.trim())
+                        .filter(Boolean);
+                      if (tokens.length === 0) {
+                        showToast('Enter a size first', 'error');
+                        return;
+                      }
+                      const merged = [...editingLook.sizes];
+                      for (const tk of tokens) {
+                        if (!merged.some((existing) => existing.toLowerCase() === tk.toLowerCase())) {
+                          merged.push(tk);
+                        }
+                      }
+                      setEditingLook({ ...editingLook, sizes: merged });
+                      setCustomSizeInput('');
+                      setShowCustomSizeInput(false);
+                    }}
+                  >
+                    Add
+                  </AdminButton>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCustomSizeInput(false);
+                      setCustomSizeInput('');
+                    }}
+                    className="min-h-[34px] px-2 text-xs font-medium text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
             </div>
 
             <AdminTextarea
