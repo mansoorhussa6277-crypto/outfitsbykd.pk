@@ -174,7 +174,7 @@ export function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [topbarSearch, setTopbarSearch] = useState('');
-  const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('30d');
+  const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('today');
   const mainScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

@@ -852,7 +852,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   // --- Dashboard ---
   if (sub === 'dashboard' && method === 'GET') {
     const url = new URL(ctx.request.url);
-    const range = (url.searchParams.get('range') || '30d').toLowerCase();
+    const range = (url.searchParams.get('range') || 'today').toLowerCase();
     const [rawOrders, products, variants, customers] = await Promise.all([
       safeRows<any>(db.from('orders').select('*').order('id', { ascending: false }).limit(200)),
       safeRows<any>(db.from('products').select('id, title, status, deleted_at, price, front_image').is('deleted_at', null)),
