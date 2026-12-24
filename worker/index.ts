@@ -284,7 +284,8 @@ function buildProductOgMeta(product: any, slug: string, origin: string): Product
   if (!image) {
     image =
       resolveSafeOgImage(product?.front_image, origin) ||
-      resolveSafeOgImage(product?.side_image || product?.back_image, origin);
+      resolveSafeOgImage(product?.side_image || product?.back_image, origin) ||
+      resolveSafeOgImage(product?.image_url || product?.image, origin);
   }
 
   const variants = Array.isArray(product?.variants) ? product.variants : [];

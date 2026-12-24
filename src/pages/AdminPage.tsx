@@ -261,6 +261,8 @@ export function AdminPage() {
   const [discounts, setDiscounts] = useState<any[]>([]);
   const [deletingDiscount, setDeletingDiscount] = useState<any | null>(null);
   const [deletingDiscountBusy, setDeletingDiscountBusy] = useState(false);
+  const [deletingGiftCard, setDeletingGiftCard] = useState<any | null>(null);
+  const [deletingGiftCardBusy, setDeletingGiftCardBusy] = useState(false);
   const [giftCards, setGiftCards] = useState<any[]>([]);
   const [newDiscount, setNewDiscount] = useState({ code: '', type: 'percentage', value: 15, min_order: 3000, usage_limit: 1 });
   const [newGiftBalance, setNewGiftBalance] = useState(5000);
@@ -2916,14 +2918,29 @@ export function AdminPage() {
                       </div>
                     </div>
                     <div className="divide-y divide-[#E8E8E8] text-xs tabular-nums">
-                      {giftCards.map((g) => (
-                        <div key={g.id} className="py-2.5 flex justify-between">
-                          <span className="font-mono font-semibold text-[#1F2937]">{g.code}</span>
-                          <span className="text-[#4B5563]">
-                            Balance: {formatMoney(g.balance, 'PKR')} / {formatMoney(g.initial_balance, 'PKR')}
-                          </span>
-                        </div>
-                      ))}
+                      {giftCards.length === 0 ? (
+                        <p className="py-6 text-center text-[#6B7280]">No gift cards issued yet.</p>
+                      ) : (
+                        giftCards.map((g) => (
+                          <div key={g.id} className="py-2.5 flex items-center justify-between gap-3">
+                            <span className="font-mono font-semibold text-[#1F2937]">{g.code}</span>
+                            <div className="flex items-center gap-3">
+                              <span className="text-[#4B5563]">
+                                Balance: {formatMoney(g.balance, 'PKR')} / {formatMoney(g.initial_balance, 'PKR')}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={`Delete gift card ${g.code}`}
+                                title="Delete gift card"
+                                onClick={() => setDeletingGiftCard(g)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E8E8E8] text-[#6B7280] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626] transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </AdminCard>
                 </div>
@@ -3773,6 +3790,34 @@ export function AdminPage() {
             showToast(err?.message || 'Failed to delete discount code', 'error');
           } finally {
             setDeletingDiscountBusy(false);
+          }
+        }}
+      />
+
+      {/* DELETE GIFT CARD CONFIRMATION */}
+      <AdminConfirmDialog
+        open={Boolean(deletingGiftCard)}
+        onCancel={() => setDeletingGiftCard(null)}
+        title={`Delete gift card ${deletingGiftCard?.code || ''}?`}
+        message="This permanently removes the gift card so it can no longer be redeemed at checkout."
+        confirmLabel="Delete Gift Card"
+        tone="danger"
+        loading={deletingGiftCardBusy}
+        onConfirm={async () => {
+          if (!deletingGiftCard) return;
+          setDeletingGiftCardBusy(true);
+          try {
+            await apiFetch(`/api/admin/gift-cards/${deletingGiftCard.id}`, {
+              method: 'DELETE',
+              authScope: 'admin',
+            });
+            showToast(`Deleted gift card ${deletingGiftCard.code}`, 'success');
+            setDeletingGiftCard(null);
+            await loadTab();
+          } catch (err: any) {
+            showToast(err?.message || 'Failed to delete gift card', 'error');
+          } finally {
+            setDeletingGiftCardBusy(false);
           }
         }}
       />

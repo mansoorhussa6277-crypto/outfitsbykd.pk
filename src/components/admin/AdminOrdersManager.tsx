@@ -8,6 +8,7 @@ import {
   PackageCheck,
   Printer,
   Search,
+  Trash2,
   Truck,
 } from 'lucide-react';
 import { apiFetch, getAdminAuthHeaders } from '../../utils/api';
@@ -19,6 +20,7 @@ import {
   AdminBadge,
   AdminButton,
   AdminCard,
+  AdminConfirmDialog,
   AdminInput,
   AdminModal,
   AdminSectionHeader,
@@ -104,6 +106,9 @@ export function AdminOrdersManager({
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [savingDetail, setSavingDetail] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
+  const [deletingOrder, setDeletingOrder] = useState<Order | null>(null);
+  const [deletingBulk, setDeletingBulk] = useState(false);
+  const [deletingBusy, setDeletingBusy] = useState(false);
 
   const activeOrder = activeOrderLocal || selectedOrderFromDashboard || null;
   const closeActiveOrder = () => {
@@ -258,6 +263,14 @@ export function AdminOrdersManager({
               Mark {getOrderStatusBadgeMeta(st).label}
             </AdminButton>
           ))}
+          <AdminButton
+            size="sm"
+            variant="danger"
+            onClick={() => setDeletingBulk(true)}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Delete Selected</span>
+          </AdminButton>
         </div>
       )}
 
@@ -375,6 +388,15 @@ export function AdminOrdersManager({
                           <AdminButton size="sm" variant="outline" onClick={() => setActiveOrderLocal(o)}>
                             Manage
                           </AdminButton>
+                          <button
+                            type="button"
+                            aria-label={`Delete order ${o.order_number}`}
+                            title="Delete order"
+                            onClick={() => setDeletingOrder(o)}
+                            className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-[#E8E8E8] text-[#6B7280] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -437,17 +459,28 @@ export function AdminOrdersManager({
                   </AdminButton>
                 </div>
 
-                {waHref && (
-                  <a
-                    href={waHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] text-xs font-medium text-[#15803D]"
+                <div className="flex items-center gap-2">
+                  {waHref && (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-1 min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] text-xs font-medium text-[#15803D]"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      <span>WhatsApp Customer</span>
+                    </a>
+                  )}
+                  <AdminButton
+                    size="sm"
+                    variant="danger"
+                    className="!min-h-[42px] shrink-0"
+                    onClick={() => setDeletingOrder(o)}
                   >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>WhatsApp Customer</span>
-                  </a>
-                )}
+                    <Trash2 className="h-4 w-4" />
+                    <span>Delete</span>
+                  </AdminButton>
+                </div>
               </AdminCard>
             );
           })
@@ -875,6 +908,71 @@ export function AdminOrdersManager({
           </div>
         )}
       </AdminModal>
+
+      {/* Delete Single Order Confirmation */}
+      <AdminConfirmDialog
+        open={Boolean(deletingOrder)}
+        onCancel={() => setDeletingOrder(null)}
+        title={`Delete order ${deletingOrder?.order_number || ''}?`}
+        message="This permanently removes this order and its history from your store."
+        confirmLabel="Delete Order"
+        tone="danger"
+        loading={deletingBusy}
+        onConfirm={async () => {
+          if (!deletingOrder) return;
+          setDeletingBusy(true);
+          try {
+            await apiFetch(`/api/admin/orders/${deletingOrder.id}`, {
+              method: 'DELETE',
+              authScope: 'admin',
+            });
+            setSelectedIds((prev) => prev.filter((id) => id !== deletingOrder.id));
+            if (activeOrder?.id === deletingOrder.id) closeActiveOrder();
+            showToast(`Deleted order ${deletingOrder.order_number}`, 'success');
+            setDeletingOrder(null);
+            await onRefresh();
+          } catch (err: any) {
+            showToast(err?.message || 'Failed to delete order', 'error');
+          } finally {
+            setDeletingBusy(false);
+          }
+        }}
+      />
+
+      {/* Delete Selected Orders Confirmation */}
+      <AdminConfirmDialog
+        open={deletingBulk && selectedIds.length > 0}
+        onCancel={() => setDeletingBulk(false)}
+        title={`Delete ${selectedIds.length} selected order(s)?`}
+        message="This permanently removes all selected orders and their history from your store."
+        confirmLabel="Delete Selected"
+        tone="danger"
+        loading={deletingBusy}
+        onConfirm={async () => {
+          setDeletingBusy(true);
+          try {
+            const idsToDelete = [...selectedIds];
+            let deletedCount = 0;
+            for (const id of idsToDelete) {
+              await apiFetch(`/api/admin/orders/${id}`, {
+                method: 'DELETE',
+                authScope: 'admin',
+              });
+              deletedCount++;
+            }
+            if (activeOrder && idsToDelete.includes(activeOrder.id)) closeActiveOrder();
+            setSelectedIds([]);
+            setDeletingBulk(false);
+            showToast(`Deleted ${deletedCount} order(s)`, 'success');
+            await onRefresh();
+          } catch (err: any) {
+            showToast(err?.message || 'Failed to delete selected orders', 'error');
+            await onRefresh();
+          } finally {
+            setDeletingBusy(false);
+          }
+        }}
+      />
     </div>
   );
 }

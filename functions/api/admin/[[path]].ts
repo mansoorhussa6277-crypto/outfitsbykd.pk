@@ -1748,6 +1748,26 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     return json({ ok: true, order: freshOrder }, 200, {}, ctx.request);
   }
 
+  if (parts[0] === 'orders' && parts[1] && method === 'DELETE') {
+    const oid = Number(parts[1]);
+    if (!Number.isFinite(oid) || oid <= 0) {
+      return errorJson('Invalid order id.', 400, ctx.request);
+    }
+    const existingOrder = await mustMaybe<any>(
+      db.from('orders').select('id, order_number').eq('id', oid).maybeSingle()
+    );
+    if (!existingOrder) {
+      return errorJson('Order not found.', 404, ctx.request);
+    }
+    // Clean up child rows defensively in case foreign key cascades are absent in an older schema
+    await db.from('order_items').delete().eq('order_id', oid);
+    await db.from('order_events').delete().eq('order_id', oid);
+    await db.from('returns').delete().eq('order_id', oid);
+    await mustExec(db.from('orders').delete().eq('id', oid));
+    await recordAudit(ctx.env, staff, 'delete_order', 'order', oid, String(existingOrder.order_number || oid));
+    return json({ ok: true, deletedId: oid }, 200, {}, ctx.request);
+  }
+
   if (sub === 'returns' && method === 'GET') {
     const rows = await safeRows<any>(db.from('returns').select('*').order('id', { ascending: false }).limit(100));
     return json({ returns: rows.map((r) => ({ ...r, items: safeJsonParse<any[]>(r.items, []) })) }, 200, {}, ctx.request);
@@ -1932,6 +1952,22 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     );
     await recordAudit(ctx.env, staff, 'issue_gift_card', 'gift_card', created.id, `${code}:${balance}`);
     return json({ ok: true, giftCard: created }, 201, {}, ctx.request);
+  }
+
+  if (parts[0] === 'gift-cards' && parts[1] && method === 'DELETE') {
+    const gid = Number(parts[1]);
+    if (!Number.isFinite(gid) || gid <= 0) {
+      return errorJson('Invalid gift card id.', 400, ctx.request);
+    }
+    const existingCard = await mustMaybe<any>(
+      db.from('gift_cards').select('id, code').eq('id', gid).maybeSingle()
+    );
+    if (!existingCard) {
+      return errorJson('Gift card not found.', 404, ctx.request);
+    }
+    await mustExec(db.from('gift_cards').delete().eq('id', gid));
+    await recordAudit(ctx.env, staff, 'delete_gift_card', 'gift_card', gid, String(existingCard.code || gid));
+    return json({ ok: true, deletedId: gid }, 200, {}, ctx.request);
   }
 
   // --- Homepage Sections / Announcement / Theme / Menus / Content ---

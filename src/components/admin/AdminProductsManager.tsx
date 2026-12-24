@@ -406,33 +406,49 @@ export function AdminProductsManager({
   };
 
   const [copiedProductId, setCopiedProductId] = useState<number | null>(null);
+  const [copiedImageSlot, setCopiedImageSlot] = useState<'side' | 'front' | null>(null);
+
+  const copyTextWithFallback = async (text: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // fall through to textarea fallback
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopyImageUrl = async (url: string, slot: 'side' | 'front') => {
+    const clean = url.trim();
+    if (!clean) return;
+    const copied = await copyTextWithFallback(clean);
+    if (copied) {
+      setCopiedImageSlot(slot);
+      window.setTimeout(() => setCopiedImageSlot((curr) => (curr === slot ? null : curr)), 2000);
+      showToast(`${slot === 'side' ? 'Side' : 'Front'} image link copied`, 'success');
+    } else {
+      showToast('Unable to copy image link', 'error');
+    }
+  };
 
   const handleCopyLink = async (p: Product) => {
     const shareUrl = `${window.location.origin}/product/${encodeURIComponent(p.slug)}`;
-    let copied = false;
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(shareUrl);
-        copied = true;
-      }
-    } catch {
-      copied = false;
-    }
-    if (!copied) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = shareUrl;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        copied = document.execCommand('copy');
-        ta.remove();
-      } catch {
-        copied = false;
-      }
-    }
+    const copied = await copyTextWithFallback(shareUrl);
     if (copied) {
       setCopiedProductId(p.id);
       window.setTimeout(() => setCopiedProductId((curr) => (curr === p.id ? null : curr)), 2000);
@@ -1147,6 +1163,31 @@ export function AdminProductsManager({
                       </div>
                     )}
                   </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="url"
+                      value={form.sideImage}
+                      onChange={(e) => setForm({ ...form, sideImage: e.target.value })}
+                      placeholder="Side image link (https://...)"
+                      aria-label="Side image link"
+                      className="flex-1 min-w-0 rounded-md border border-[#E8E8E8] bg-[#F9FAFB] px-2 py-1.5 text-[11px] text-[#374151] font-mono placeholder:font-sans placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:bg-white focus:outline-none"
+                    />
+                    {form.sideImage && (
+                      <button
+                        type="button"
+                        title="Copy side image link"
+                        aria-label="Copy side image link"
+                        onClick={() => handleCopyImageUrl(form.sideImage, 'side')}
+                        className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#E8E8E8] bg-white text-[#4B5563] hover:border-[#1F2937] hover:text-[#1F2937] cursor-pointer"
+                      >
+                        {copiedImageSlot === 'side' ? (
+                          <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                        ) : (
+                          <Link2 className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    )}
+                  </div>
                   {sideOpaqueWarning && (
                     <div className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-2.5 py-2 text-[11px] text-[#4B5563] flex items-start gap-1.5">
                       <Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -1189,6 +1230,31 @@ export function AdminProductsManager({
                         </p>
                         <p className="text-[11px] text-[#6B7280]">PNG / WebP / JPG</p>
                       </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="url"
+                      value={form.frontImage}
+                      onChange={(e) => setForm({ ...form, frontImage: e.target.value })}
+                      placeholder="Front image link (https://...)"
+                      aria-label="Front image link"
+                      className="flex-1 min-w-0 rounded-md border border-[#E8E8E8] bg-[#F9FAFB] px-2 py-1.5 text-[11px] text-[#374151] font-mono placeholder:font-sans placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:bg-white focus:outline-none"
+                    />
+                    {form.frontImage && (
+                      <button
+                        type="button"
+                        title="Copy front image link"
+                        aria-label="Copy front image link"
+                        onClick={() => handleCopyImageUrl(form.frontImage, 'front')}
+                        className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#E8E8E8] bg-white text-[#4B5563] hover:border-[#1F2937] hover:text-[#1F2937] cursor-pointer"
+                      >
+                        {copiedImageSlot === 'front' ? (
+                          <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                        ) : (
+                          <Link2 className="h-3.5 w-3.5" />
+                        )}
+                      </button>
                     )}
                   </div>
                   {frontOpaqueWarning && (
