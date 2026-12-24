@@ -253,6 +253,8 @@ export function AdminPage() {
   const [stockHistory, setStockHistory] = useState<any[]>([]);
   const [collectionsList, setCollectionsList] = useState<any[]>([]);
   const [editingCollection, setEditingCollection] = useState<any | null>(null);
+  const [deletingCollection, setDeletingCollection] = useState<any | null>(null);
+  const [deletingCollectionBusy, setDeletingCollectionBusy] = useState(false);
   const [uploadingCollectionPhoto, setUploadingCollectionPhoto] = useState(false);
 
   const [customersList, setCustomersList] = useState<any[]>([]);
@@ -2652,9 +2654,20 @@ export function AdminPage() {
                       <p className="text-xs text-[#6B7280]">{c.description}</p>
                       <p className="text-[11px] font-mono text-[#6B7280]">/collection/{c.slug}</p>
                     </div>
-                    <AdminButton size="sm" variant="outline" onClick={() => setEditingCollection(c)}>
-                      Edit
-                    </AdminButton>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <AdminButton size="sm" variant="outline" onClick={() => setEditingCollection(c)}>
+                        Edit
+                      </AdminButton>
+                      <AdminButton
+                        size="sm"
+                        variant="danger"
+                        aria-label={`Delete ${c.title}`}
+                        title="Delete collection"
+                        onClick={() => setDeletingCollection(c)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </AdminButton>
+                    </div>
                   </AdminCard>
                 ))}
               </div>
@@ -3818,6 +3831,39 @@ export function AdminPage() {
             showToast(err?.message || 'Failed to delete gift card', 'error');
           } finally {
             setDeletingGiftCardBusy(false);
+          }
+        }}
+      />
+
+      {/* DELETE COLLECTION CONFIRMATION */}
+      <AdminConfirmDialog
+        open={Boolean(deletingCollection)}
+        onCancel={() => setDeletingCollection(null)}
+        title={`Delete collection "${deletingCollection?.title || ''}"?`}
+        message="This permanently removes this collection from your store. Your products inside it will stay safe in the catalog."
+        confirmLabel="Delete Collection"
+        tone="danger"
+        loading={deletingCollectionBusy}
+        onConfirm={async () => {
+          if (!deletingCollection) return;
+          setDeletingCollectionBusy(true);
+          try {
+            await apiFetch(`/api/admin/collections/${deletingCollection.id}`, {
+              method: 'DELETE',
+              authScope: 'admin',
+            });
+            if (editingCollection?.id === deletingCollection.id) {
+              setEditingCollection(null);
+            }
+            showToast(`Deleted collection "${deletingCollection.title}"`, 'success');
+            setDeletingCollection(null);
+            await loadTab();
+            await refreshBootstrap();
+            window.dispatchEvent(new Event('obkd:catalog-updated'));
+          } catch (err: any) {
+            showToast(err?.message || 'Failed to delete collection', 'error');
+          } finally {
+            setDeletingCollectionBusy(false);
           }
         }}
       />

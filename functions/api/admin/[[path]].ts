@@ -1735,7 +1735,16 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       );
     }
     if (method === 'DELETE') {
+      if (!Number.isFinite(cid) || cid <= 0) {
+        return errorJson('Invalid collection ID.', 400, ctx.request);
+      }
+      const existing = await mustMaybe<any>(db.from('collections').select('id, title').eq('id', cid).maybeSingle());
+      if (!existing) {
+        return errorJson('Collection not found.', 404, ctx.request);
+      }
+      await db.from('collection_products').delete().eq('collection_id', cid);
       await mustExec(db.from('collections').delete().eq('id', cid));
+      await recordAudit(ctx.env, staff, 'delete_collection', 'collection', cid, existing.title || '');
       return json({ ok: true }, 200, {}, ctx.request);
     }
   }
