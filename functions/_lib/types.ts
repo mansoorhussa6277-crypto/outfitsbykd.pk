@@ -9,6 +9,9 @@ export interface Env {
   SESSION_SECRET?: string;
   ADMIN_PASSCODE?: string;
   APP_URL?: string;
+  GEMINI_API_KEY?: string;
+  MY_GEMINI_KEY?: string;
+  AI_MONTHLY_BUDGET_USD?: string;
   ASSETS?: {
     fetch: (request: Request | string | URL) => Promise<Response>;
   };

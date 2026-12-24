@@ -1,3 +1,10 @@
+import {
+  handleAiCancel,
+  handleAiChat,
+  handleAiConfirm,
+  handleAiRollback,
+  isAiConfigured,
+} from '../../_lib/aiEditor';
 import { hashPassword, recordAudit, requireStaff, signToken, verifyPassword, verifySecretEqual } from '../../_lib/auth';
 import {
   generateShowcaseKey,
@@ -2748,13 +2755,17 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     return json({ ok: true, id: vid, stock_quantity: nextQty, product_stock: productStock }, 200, {}, ctx.request);
   }
 
-  // --- AI Website Editor Safe Standby Routes ---
+  // --- AI Website Editor Live Routes ---
   if (sub === 'ai/status' && method === 'GET') {
+    const configured = isAiConfigured(ctx.env);
     return json(
       {
         ok: true,
-        aiConfigured: false,
-        message: 'AI assistant is currently on standby. All manual store controls are active.',
+        aiConfigured: configured,
+        admin: { name: staff.name, email: staff.email, role: staff.role },
+        message: configured
+          ? 'AI Website Editor is active and ready.'
+          : 'AI Website Editor is waiting for server configuration.',
       },
       200,
       {},
@@ -2796,8 +2807,25 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     );
     return json({ ok: true, monthlyBudgetUsd: budget }, 200, {}, ctx.request);
   }
-  if (parts[0] === 'ai' && ['chat', 'confirm', 'cancel', 'undo', 'rollback'].includes(parts[1] || '') && method === 'POST') {
-    return errorJson('AI Website Editor is currently on standby. Use the manual tabs on the left to edit your store.', 503, ctx.request);
+  if (sub === 'ai/chat' && method === 'POST') {
+    const body = await readJsonBody<{ message?: string; recentTurns?: Array<{ role: string; content: string }> }>(ctx.request);
+    const result = await handleAiChat(ctx.env, db, staff, body);
+    return json(result, 200, {}, ctx.request);
+  }
+  if (sub === 'ai/confirm' && method === 'POST') {
+    const body = await readJsonBody<{ proposalToken?: string; commandText?: string; language?: string; confirmDangerous?: boolean }>(ctx.request);
+    const result = await handleAiConfirm(ctx.env, db, staff, body);
+    return json(result, 200, {}, ctx.request);
+  }
+  if (sub === 'ai/cancel' && method === 'POST') {
+    const body = await readJsonBody<{ proposalToken?: string; language?: string }>(ctx.request);
+    const result = await handleAiCancel(ctx.env, staff, body);
+    return json(result, 200, {}, ctx.request);
+  }
+  if ((sub === 'ai/undo' || (parts[0] === 'ai' && parts[1] === 'rollback')) && method === 'POST') {
+    const body = await readJsonBody<{ rollbackToken?: string; language?: string }>(ctx.request);
+    const result = await handleAiRollback(ctx.env, db, staff, body);
+    return json(result, 200, {}, ctx.request);
   }
 
   return errorJson(`Admin route not found: ${method} /api/admin/${sub}`, 404, ctx.request);

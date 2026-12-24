@@ -44,6 +44,9 @@ function buildWorkerEnv(): Env {
     SESSION_SECRET: process.env.SESSION_SECRET,
     ADMIN_PASSCODE: process.env.ADMIN_PASSCODE,
     APP_URL: process.env.APP_URL,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    MY_GEMINI_KEY: process.env.MY_GEMINI_KEY,
+    AI_MONTHLY_BUDGET_USD: process.env.AI_MONTHLY_BUDGET_USD,
   };
 }
 
