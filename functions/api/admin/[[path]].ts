@@ -1450,7 +1450,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       showShoeShowcase: typeof body.showShoeShowcase === 'boolean' ? body.showShoeShowcase : undefined,
     });
     await recordAudit(ctx.env, staff, 'update_showcase_config', 'showcase', 'config');
-    return json({ ok: true, config }, 200, {}, ctx.request);
+    return json({ ok: true, config }, 200, { 'Cache-Control': 'no-store' }, ctx.request);
   }
 
   if (sub === 'showcase/add-product' && method === 'POST') {

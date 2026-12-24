@@ -153,9 +153,9 @@ export function ShoeShowcase3D({
 
   const shoes = shoesProp !== undefined ? shoesProp : liveShoes;
   const total = shoes.length;
-  const resolvedEyebrow = eyebrow ?? liveConfig.shoeEyebrow ?? DEFAULT_SHOE_EYEBROW;
-  const resolvedHeading = heading ?? liveConfig.shoeHeading ?? DEFAULT_SHOE_HEADING;
-  const resolvedSubtitle = subtitle ?? liveConfig.shoeSubtitle ?? DEFAULT_SHOE_SUBTITLE;
+  const resolvedEyebrow = eyebrow !== undefined ? eyebrow : (liveConfig.shoeEyebrow || DEFAULT_SHOE_EYEBROW);
+  const resolvedHeading = (heading !== undefined ? heading : liveConfig.shoeHeading) || DEFAULT_SHOE_HEADING;
+  const resolvedSubtitle = subtitle !== undefined ? subtitle : (liveConfig.shoeSubtitle || DEFAULT_SHOE_SUBTITLE);
 
   const [tier, setTier] = useState<ViewportTier>(() =>
     typeof window === 'undefined' ? 'desktop' : getViewportTier(window.innerWidth)

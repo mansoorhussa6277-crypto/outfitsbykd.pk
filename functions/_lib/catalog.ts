@@ -276,10 +276,10 @@ export async function saveShowcaseConfig(env: Env, updates: Partial<ShowcaseConf
   const current = await loadShowcaseConfig(env);
   const next: ShowcaseConfig = {
     dressEyebrow: typeof updates.dressEyebrow === 'string' ? updates.dressEyebrow.trim() : current.dressEyebrow,
-    dressHeading: typeof updates.dressHeading === 'string' ? updates.dressHeading.trim() : current.dressHeading,
+    dressHeading: typeof updates.dressHeading === 'string' ? (updates.dressHeading.trim() || DEFAULT_SHOWCASE_CONFIG.dressHeading) : current.dressHeading,
     dressSubtitle: typeof updates.dressSubtitle === 'string' ? updates.dressSubtitle.trim() : current.dressSubtitle,
     shoeEyebrow: typeof updates.shoeEyebrow === 'string' ? updates.shoeEyebrow.trim() : current.shoeEyebrow,
-    shoeHeading: typeof updates.shoeHeading === 'string' ? updates.shoeHeading.trim() : current.shoeHeading,
+    shoeHeading: typeof updates.shoeHeading === 'string' ? (updates.shoeHeading.trim() || DEFAULT_SHOWCASE_CONFIG.shoeHeading) : current.shoeHeading,
     shoeSubtitle: typeof updates.shoeSubtitle === 'string' ? updates.shoeSubtitle.trim() : current.shoeSubtitle,
     showDressShowcase: typeof updates.showDressShowcase === 'boolean' ? updates.showDressShowcase : current.showDressShowcase,
     showShoeShowcase: typeof updates.showShoeShowcase === 'boolean' ? updates.showShoeShowcase : current.showShoeShowcase,

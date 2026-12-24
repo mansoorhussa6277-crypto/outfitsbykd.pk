@@ -102,6 +102,7 @@ export function AdminShowcaseManager({
   const [customSizeInput, setCustomSizeInput] = useState('');
   const sideInputRef = useRef<HTMLInputElement>(null);
   const frontInputRef = useRef<HTMLInputElement>(null);
+  const hasUnsavedConfigRef = useRef(false);
 
   const [deletingItem, setDeletingItem] = useState<AdminShowcaseItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -112,7 +113,11 @@ export function AdminShowcaseManager({
   }, [serverItems]);
 
   useEffect(() => {
-    if (serverConfig) {
+    hasUnsavedConfigRef.current = hasUnsavedConfig;
+  }, [hasUnsavedConfig]);
+
+  useEffect(() => {
+    if (serverConfig && !hasUnsavedConfigRef.current) {
       setConfig({ ...DEFAULT_CONFIG, ...serverConfig });
       setHasUnsavedConfig(false);
     }
@@ -274,6 +279,7 @@ export function AdminShowcaseManager({
         body: JSON.stringify(config),
       });
       if (res.config) setConfig({ ...DEFAULT_CONFIG, ...res.config });
+      hasUnsavedConfigRef.current = false;
       setHasUnsavedConfig(false);
       window.dispatchEvent(new Event('obkd:showcase-updated'));
       showToast('Showcase headings updated live', 'success');
@@ -299,6 +305,7 @@ export function AdminShowcaseManager({
         body: JSON.stringify(nextConfig),
       });
       if (res.config) setConfig({ ...DEFAULT_CONFIG, ...res.config });
+      hasUnsavedConfigRef.current = false;
       setHasUnsavedConfig(false);
       window.dispatchEvent(new Event('obkd:showcase-updated'));
       showToast(`${label} is now ${nextVisible ? 'displayed' : 'hidden'} on storefront`, 'success');
@@ -323,6 +330,7 @@ export function AdminShowcaseManager({
       setItems(res.items || payloadItems);
       if (res.config) setConfig({ ...DEFAULT_CONFIG, ...res.config });
       setHasUnsavedItems(false);
+      hasUnsavedConfigRef.current = false;
       setHasUnsavedConfig(false);
       setLimitError('');
       window.dispatchEvent(new Event('obkd:showcase-updated'));
@@ -566,7 +574,7 @@ export function AdminShowcaseManager({
             section === 'dress' ? 'bg-[#1F2937] text-white' : 'text-[#6B7280] hover:text-[#1F2937]'
           }`}
         >
-          Collection Showcase ({items.filter((i) => !isShoeItem(i)).length})
+          {(config.dressHeading || '').trim() || 'Collection Showcase'} ({items.filter((i) => !isShoeItem(i)).length})
           {config.showDressShowcase === false ? ' · Hidden' : ''}
         </button>
         <button
@@ -579,7 +587,7 @@ export function AdminShowcaseManager({
             section === 'shoe' ? 'bg-[#1F2937] text-white' : 'text-[#6B7280] hover:text-[#1F2937]'
           }`}
         >
-          Shoes Showcase ({items.filter((i) => isShoeItem(i)).length})
+          {(config.shoeHeading || '').trim() || 'Shoes Showcase'} ({items.filter((i) => isShoeItem(i)).length})
           {config.showShoeShowcase === false ? ' · Hidden' : ''}
         </button>
       </div>
@@ -630,6 +638,7 @@ export function AdminShowcaseManager({
               label="Small Top Label (Eyebrow)"
               value={isShoe ? config.shoeEyebrow : config.dressEyebrow}
               onChange={(e) => {
+                hasUnsavedConfigRef.current = true;
                 setConfig((prev) => ({
                   ...prev,
                   ...(isShoe ? { shoeEyebrow: e.target.value } : { dressEyebrow: e.target.value }),
@@ -642,6 +651,7 @@ export function AdminShowcaseManager({
               label="Main Showcase Name / Heading"
               value={isShoe ? config.shoeHeading : config.dressHeading}
               onChange={(e) => {
+                hasUnsavedConfigRef.current = true;
                 setConfig((prev) => ({
                   ...prev,
                   ...(isShoe ? { shoeHeading: e.target.value } : { dressHeading: e.target.value }),
@@ -654,6 +664,7 @@ export function AdminShowcaseManager({
               label="Subtitle Text"
               value={isShoe ? config.shoeSubtitle : config.dressSubtitle}
               onChange={(e) => {
+                hasUnsavedConfigRef.current = true;
                 setConfig((prev) => ({
                   ...prev,
                   ...(isShoe ? { shoeSubtitle: e.target.value } : { dressSubtitle: e.target.value }),
