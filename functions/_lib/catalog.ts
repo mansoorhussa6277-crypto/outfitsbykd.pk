@@ -66,6 +66,95 @@ async function loadInternalConfigRow<T extends Record<string, any>>(
   }
 }
 
+export const SHOWCASE_MAX_ITEMS = 50;
+
+export function generateShowcaseKey(base: string, isShoe = false): string {
+  const cleanBase = String(base || (isShoe ? 'shoe' : 'look'))
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || (isShoe ? 'shoe' : 'look');
+  const prefix = isShoe && !cleanBase.startsWith('kd-shoe-') ? 'kd-shoe-' : '';
+  const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  return `${prefix}${cleanBase}-${suffix}`;
+}
+
+export function isMissingSideImageColumnError(err: { message?: string } | null | undefined): boolean {
+  const msg = String(err?.message || '').toLowerCase();
+  return msg.includes('side_image') && (msg.includes('column') || msg.includes('schema cache') || msg.includes('does not exist'));
+}
+
+export async function safeShowcaseInsert(
+  db: ReturnType<typeof getSupabaseAdmin>,
+  payload: Record<string, any>
+): Promise<{ data: any; error: { message: string } | null }> {
+  const first = await db.from('showcase_items').insert(payload).select('*').maybeSingle();
+  if (!first.error) return { data: first.data, error: null };
+  if (isMissingSideImageColumnError(first.error) && 'side_image' in payload) {
+    const fallbackPayload = { ...payload };
+    delete fallbackPayload.side_image;
+    const retry = await db.from('showcase_items').insert(fallbackPayload).select('*').maybeSingle();
+    return { data: retry.data, error: retry.error };
+  }
+  return { data: null, error: first.error };
+}
+
+export async function safeShowcaseUpdate(
+  db: ReturnType<typeof getSupabaseAdmin>,
+  id: number,
+  payload: Record<string, any>
+): Promise<{ error: { message: string } | null }> {
+  const first = await db.from('showcase_items').update(payload).eq('id', id);
+  if (!first.error) return { error: null };
+  if (isMissingSideImageColumnError(first.error) && 'side_image' in payload) {
+    const fallbackPayload = { ...payload };
+    delete fallbackPayload.side_image;
+    const retry = await db.from('showcase_items').update(fallbackPayload).eq('id', id);
+    return { error: retry.error };
+  }
+  return { error: first.error };
+}
+
+export async function selectShowcaseItems(
+  db: ReturnType<typeof getSupabaseAdmin>,
+  opts: { onlyActive?: boolean; withProductJoin?: boolean } = {}
+): Promise<any[]> {
+  const baseCols = 'id, key, title, front_image, back_image, price, sale_price, fabric, sizes, description, is_center, product_id, sort_order, is_active';
+  const withSideCols = `${baseCols}, side_image`;
+  const candidates: Array<{ cols: string; hasJoin: boolean }> = [];
+  if (opts.withProductJoin) {
+    candidates.push({ cols: `${withSideCols}, products(status, deleted_at)`, hasJoin: true });
+    candidates.push({ cols: `${baseCols}, products(status, deleted_at)`, hasJoin: true });
+  }
+  candidates.push({ cols: withSideCols, hasJoin: false });
+  candidates.push({ cols: baseCols, hasJoin: false });
+
+  for (const cand of candidates) {
+    let q = db.from('showcase_items').select(cand.cols);
+    if (opts.onlyActive) q = q.eq('is_active', 1);
+    const res = await q.order('sort_order', { ascending: true }).order('id', { ascending: true });
+    if (!res.error && Array.isArray(res.data)) {
+      if (opts.withProductJoin && !cand.hasJoin) {
+        const items = res.data as any[];
+        const linkedIds = [...new Set(items.map((r) => Number(r.product_id || 0)).filter((id) => id > 0))];
+        const prodMap = new Map<number, { status?: string; deleted_at?: string | null }>();
+        if (linkedIds.length > 0) {
+          const prodRes = await db.from('products').select('id, status, deleted_at').in('id', linkedIds);
+          if (!prodRes.error && Array.isArray(prodRes.data)) {
+            for (const p of prodRes.data) prodMap.set(Number(p.id), p);
+          }
+        }
+        return items.map((r) => ({
+          ...r,
+          products: r.product_id ? prodMap.get(Number(r.product_id)) || null : null,
+        }));
+      }
+      return res.data as any[];
+    }
+  }
+  return [];
+}
+
 async function saveInternalConfigRow(
   env: Env,
   sectionType: string,
@@ -97,6 +186,12 @@ async function saveInternalConfigRow(
       })
       .eq('id', primaryId);
     if (updErr) throw new Error(updErr.message);
+    if (existingRows.length > 1) {
+      const staleIds = existingRows.slice(1).map((r: any) => r.id).filter(Boolean);
+      if (staleIds.length > 0) {
+        await db.from('homepage_sections').delete().in('id', staleIds);
+      }
+    }
   } else {
     const { error: insErr } = await db.from('homepage_sections').insert({
       type: sectionType,
@@ -230,14 +325,21 @@ export async function saveShowcaseSideMap(env: Env, updates: Record<string, stri
 }
 
 export function resolveShowcaseSideImage(
-  row: { key?: string; side_image?: string; front_image?: string },
+  row: { key?: string; side_image?: string; back_image?: string; front_image?: string },
   sideMap: Record<string, string>
 ): string {
-  const fromRow = typeof row.side_image === 'string' ? row.side_image.trim() : '';
-  if (fromRow) return fromRow;
   const k = String(row.key || '').trim();
-  if (k && sideMap[k]) return sideMap[k];
-  return String(row.front_image || '');
+  const front = typeof row.front_image === 'string' ? row.front_image.trim() : '';
+  const fromRow = typeof row.side_image === 'string' ? row.side_image.trim() : '';
+  const fromMap = k && typeof sideMap[k] === 'string' ? sideMap[k].trim() : '';
+  const fromBack = typeof row.back_image === 'string' ? row.back_image.trim() : '';
+
+  // Prefer any valid side image that is genuinely distinct from front_image
+  if (fromRow && fromRow !== front) return fromRow;
+  if (fromMap && fromMap !== front) return fromMap;
+  if (fromBack && fromBack !== front) return fromBack;
+
+  return fromRow || fromMap || fromBack || front;
 }
 
 export async function hydrateProducts(env: Env, products: any[]): Promise<any[]> {
@@ -293,14 +395,27 @@ export async function hydrateProducts(env: Env, products: any[]): Promise<any[]>
     varMap.set(v.product_id, arr);
   }
 
-  return products.map((p) => ({
-    ...p,
-    tags: safeJsonParse<string[]>(p.tags, []),
-    colors: safeJsonParse<string[]>(p.colors, []),
-    images: imgMap.get(p.id) || [],
-    options: optMap.get(p.id) || [],
-    variants: varMap.get(p.id) || [],
-  }));
+  return products.map((p) => {
+    const pImages = imgMap.get(p.id) || [];
+    const front = String(p.front_image || pImages[0]?.url || '').trim();
+    const backRaw = String(p.back_image || '').trim();
+    const secondImg = String(pImages[1]?.url || '').trim();
+    const sideImage =
+      backRaw && backRaw !== front
+        ? backRaw
+        : secondImg && secondImg !== front
+          ? secondImg
+          : backRaw || secondImg || '';
+    return {
+      ...p,
+      side_image: sideImage,
+      tags: safeJsonParse<string[]>(p.tags, []),
+      colors: safeJsonParse<string[]>(p.colors, []),
+      images: pImages,
+      options: optMap.get(p.id) || [],
+      variants: varMap.get(p.id) || [],
+    };
+  });
 }
 
 export async function getAllSettings(env: Env): Promise<Record<string, any>> {

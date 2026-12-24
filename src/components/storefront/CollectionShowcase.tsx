@@ -263,7 +263,8 @@ export function CollectionShowcase({
     return rawList.map((d) => {
       const front = resolveAssetUrl(d.frontImage);
       const back = resolveAssetUrl(d.backImage, front);
-      const side = resolveAssetUrl(d.sideImage, front);
+      const rawSide = d.sideImage ? resolveAssetUrl(d.sideImage, front) : '';
+      const side = rawSide && rawSide !== front ? rawSide : back && back !== front ? back : rawSide || front;
       const salePrice =
         d.salePrice !== undefined && d.salePrice !== null && Number(d.salePrice) < Number(d.price)
           ? Number(d.salePrice)
@@ -368,7 +369,7 @@ export function CollectionShowcase({
           data = await res.json();
         }
         if (cancelled) return;
-        const list = Array.isArray(data?.dresses) ? data.dresses.slice(0, 15) : [];
+        const list = Array.isArray(data?.dresses) ? data.dresses.slice(0, 50) : [];
         const cfg = data?.config && typeof data.config === 'object' ? data.config : {};
         const centerIdx = typeof data?.defaultCenterIndex === 'number' ? data.defaultCenterIndex : 0;
         cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx, config: cfg, fetchedAt: Date.now() };
@@ -533,9 +534,13 @@ export function CollectionShowcase({
     const halfSide = cardWidth * (350 / 600) * 0.5 * sideScaleX;
     const sidePad = 14;
     const availForSteps = Math.max(0, W - sidePad * 2 - halfFront * 2 - clearGap * 2 - halfSide * 2);
+    const adaptiveMinStep =
+      total > 1
+        ? Math.min(MIN_STEP_X[viewportTier], Math.max(10, (W - sidePad * 2 - halfSide * 2) / (total - 1)))
+        : MIN_STEP_X[viewportTier];
     const stepX =
       total > 1
-        ? Math.max(MIN_STEP_X[viewportTier], Math.min(MAX_STEP_X[viewportTier], availForSteps / (total - 1)))
+        ? Math.max(adaptiveMinStep, Math.min(MAX_STEP_X[viewportTier], availForSteps / (total - 1)))
         : MAX_STEP_X[viewportTier];
     const partPx = total > 1 ? Math.max(0, Math.ceil(halfFront + clearGap - (stepX - halfSide))) : 0;
     const baseSpan = (Math.max(1, total) - 1) * stepX;
@@ -1073,6 +1078,43 @@ export function CollectionShowcase({
     window.addEventListener('resize', measure, { passive: true });
     return () => window.removeEventListener('resize', measure);
   }, [loading, total]);
+
+  // Keep selectedIndex clamped and reset style caches whenever the lineup or image URLs change
+  const slotSignature = useMemo(
+    () => wheelSlots.map((s) => `${s.slotKey}|${s.dress.sideImage}|${s.dress.frontImage}`).join(';'),
+    [wheelSlots]
+  );
+
+  useEffect(() => {
+    if (total === 0) return;
+    if (selectedIndex >= total) {
+      setSelectedIndex(Math.max(0, total - 1));
+    }
+  }, [total, selectedIndex]);
+
+  useEffect(() => {
+    styleCacheRef.current = {
+      rodLeft: '',
+      rodWidth: '',
+      shLeft: '',
+      shWidth: '',
+      zIndex: {},
+      sideVis: {},
+      frontVis: {},
+    };
+    const activeKeys = new Set(wheelSlots.map((s) => s.slotKey));
+    if (activeHoveredSlotRef.current && !activeKeys.has(activeHoveredSlotRef.current)) {
+      activeHoveredSlotRef.current = null;
+      setHoveredDressIdx(null);
+    }
+    if (touchActiveKeyRef.current && !activeKeys.has(touchActiveKeyRef.current)) {
+      touchActiveKeyRef.current = null;
+      setTouchActiveKey(null);
+    }
+    if (total > 0 && stageWidth > 0) {
+      renderFrame(performance.now());
+    }
+  }, [slotSignature, wheelSlots, total, stageWidth, renderFrame]);
 
   // Repaint cleanly on geometry/state changes
   useEffect(() => {
@@ -2155,7 +2197,7 @@ export function CollectionShowcase({
             <div className="flex flex-wrap items-center justify-center gap-2 max-w-full" data-no-drag="true">
               {dresses.map((d, idx) => (
                 <button
-                  key={d.id}
+                  key={`${d.id}-${idx}`}
                   type="button"
                   aria-label={`View ${d.name}`}
                   onClick={() => goToDressIndex(idx)}

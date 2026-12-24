@@ -63,7 +63,7 @@ const DEFAULT_CONFIG: ShowcaseConfig = {
 
 const DRESS_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const SHOE_SIZES = ['38', '39', '40', '41', '42', '43', '44', '45'];
-const MAX_ACTIVE_SHOWCASE = 15;
+const MAX_ACTIVE_SHOWCASE = 50;
 
 export function AdminShowcaseManager({
   items: serverItems,
@@ -131,23 +131,34 @@ export function AdminShowcaseManager({
     () =>
       items
         .filter((it) => !isShoeItem(it) && Boolean(it.is_active))
-        .map((it) => ({
-          id: it.key || `show-${it.id}`,
-          productId: it.product_id ?? null,
-          name: it.title,
-          sideImage: it.side_image || it.front_image,
-          frontImage: it.front_image,
-          backImage: it.front_image,
-          price: Number(it.price || 0),
-          salePrice:
-            it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) < Number(it.price)
-              ? Number(it.sale_price)
-              : null,
-          fabric: it.fabric || 'Atelier Fabric',
-          sizes: it.sizes?.length ? it.sizes : ['S', 'M', 'L'],
-          description: it.description || '',
-          isDefaultCenter: Boolean(it.is_center),
-        })),
+        .map((it) => {
+          const front = String(it.front_image || '').trim();
+          const sideRaw = String(it.side_image || '').trim();
+          const backRaw = String(it.back_image || '').trim();
+          const resolvedSide =
+            sideRaw && sideRaw !== front
+              ? sideRaw
+              : backRaw && backRaw !== front
+                ? backRaw
+                : sideRaw || backRaw || front;
+          return {
+            id: it.key || `show-${it.id}`,
+            productId: it.product_id ?? null,
+            name: it.title,
+            sideImage: resolvedSide,
+            frontImage: front,
+            backImage: backRaw && backRaw !== front ? backRaw : resolvedSide,
+            price: Number(it.price || 0),
+            salePrice:
+              it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) < Number(it.price)
+                ? Number(it.sale_price)
+                : null,
+            fabric: it.fabric || 'Atelier Fabric',
+            sizes: it.sizes?.length ? it.sizes : ['S', 'M', 'L'],
+            description: it.description || '',
+            isDefaultCenter: Boolean(it.is_center),
+          };
+        }),
     [items]
   );
 
@@ -369,13 +380,26 @@ export function AdminShowcaseManager({
       return;
     }
 
+    const cleanFront = editingLook.front_image.trim();
+    const rawSide = String(editingLook.side_image || '').trim();
+    const rawBack = String(editingLook.back_image || '').trim();
+    const resolvedSide =
+      rawSide && rawSide !== cleanFront
+        ? rawSide
+        : rawBack && rawBack !== cleanFront
+          ? rawBack
+          : rawSide || rawBack || cleanFront;
+
     const cleanLook: AdminShowcaseItem = {
       ...editingLook,
-      back_image: editingLook.front_image,
-      side_image: editingLook.side_image || editingLook.front_image,
+      front_image: cleanFront,
+      side_image: resolvedSide,
+      back_image: resolvedSide,
     };
 
-    const existsIdx = items.findIndex((it) => it.id === cleanLook.id && cleanLook.id > 0);
+    const existsIdx = items.findIndex((it) =>
+      cleanLook.id > 0 ? it.id === cleanLook.id : Boolean(cleanLook.key && it.key === cleanLook.key)
+    );
     let nextList: AdminShowcaseItem[];
     if (existsIdx >= 0) {
       nextList = items.map((it, idx) => (idx === existsIdx ? cleanLook : it));
@@ -668,11 +692,24 @@ export function AdminShowcaseManager({
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E8E8E8] bg-[#F7F7F8] text-xs font-medium text-[#4B5563] tabular-nums">
                       {idx + 1}
                     </span>
-                    <div className="h-14 w-12 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden shrink-0">
-                      {item.side_image || item.front_image ? (
-                        <img src={item.side_image || item.front_image} alt={item.title} className="h-full w-full object-contain" />
-                      ) : (
-                        <span className="text-[10px] text-[#6B7280]">Img</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="relative h-14 w-11 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden" title="Side view (shown first on rail)">
+                        {item.side_image || item.front_image ? (
+                          <img src={item.side_image || item.front_image} alt={`${item.title} side`} className="h-full w-full object-contain" />
+                        ) : (
+                          <span className="text-[9px] text-[#6B7280]">Side</span>
+                        )}
+                        <span className="absolute bottom-0.5 right-0.5 rounded bg-white/90 px-1 text-[8px] font-semibold text-[#374151] leading-tight">S</span>
+                      </div>
+                      {!isShoe && (
+                        <div className="relative h-14 w-11 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden" title="Front view (shown on hover / tap)">
+                          {item.front_image ? (
+                            <img src={item.front_image} alt={`${item.title} front`} className="h-full w-full object-contain" />
+                          ) : (
+                            <span className="text-[9px] text-[#6B7280]">Front</span>
+                          )}
+                          <span className="absolute bottom-0.5 right-0.5 rounded bg-white/90 px-1 text-[8px] font-semibold text-[#374151] leading-tight">F</span>
+                        </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
@@ -680,6 +717,9 @@ export function AdminShowcaseManager({
                         <h4 className="font-semibold text-sm text-[#1F2937] truncate">{item.title}</h4>
                         {!isShoe && isCenter && <AdminBadge tone="dark">Default Center</AdminBadge>}
                         {item.product_id && <AdminBadge tone="neutral">Catalog Linked</AdminBadge>}
+                        {!isShoe && item.front_image && (!item.side_image || item.side_image === item.front_image) && (
+                          <AdminBadge tone="neutral">Add Side Photo</AdminBadge>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] tabular-nums">
                         <span className="font-medium text-[#1F2937]">
@@ -966,6 +1006,14 @@ export function AdminShowcaseManager({
                   <Upload className="h-3.5 w-3.5" />
                   <span>{lookUploading === 'side' ? 'Uploading...' : 'Upload Side'}</span>
                 </AdminButton>
+                <input
+                  type="url"
+                  value={editingLook.side_image || ''}
+                  onChange={(e) => setEditingLook({ ...editingLook, side_image: e.target.value, back_image: e.target.value })}
+                  placeholder="Side image link (https://...)"
+                  aria-label="Side image link"
+                  className="w-full rounded-md border border-[#E8E8E8] bg-white px-2 py-1.5 text-[11px] text-[#374151] font-mono placeholder:font-sans placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
+                />
               </div>
 
               <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5">
@@ -1008,6 +1056,14 @@ export function AdminShowcaseManager({
                   <Upload className="h-3.5 w-3.5" />
                   <span>{lookUploading === 'front' ? 'Uploading...' : 'Upload Front'}</span>
                 </AdminButton>
+                <input
+                  type="url"
+                  value={editingLook.front_image || ''}
+                  onChange={(e) => setEditingLook({ ...editingLook, front_image: e.target.value })}
+                  placeholder="Front image link (https://...)"
+                  aria-label="Front image link"
+                  className="w-full rounded-md border border-[#E8E8E8] bg-white px-2 py-1.5 text-[11px] text-[#374151] font-mono placeholder:font-sans placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
+                />
               </div>
             </div>
 
