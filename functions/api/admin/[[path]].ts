@@ -1446,6 +1446,8 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       shoeEyebrow: body.shoeEyebrow,
       shoeHeading: body.shoeHeading,
       shoeSubtitle: body.shoeSubtitle,
+      showDressShowcase: typeof body.showDressShowcase === 'boolean' ? body.showDressShowcase : undefined,
+      showShoeShowcase: typeof body.showShoeShowcase === 'boolean' ? body.showShoeShowcase : undefined,
     });
     await recordAudit(ctx.env, staff, 'update_showcase_config', 'showcase', 'config');
     return json({ ok: true, config }, 200, {}, ctx.request);
@@ -2765,7 +2767,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         admin: { name: staff.name, email: staff.email, role: staff.role },
         message: configured
           ? 'AI Website Editor is active and ready.'
-          : 'AI Website Editor is waiting for server configuration.',
+          : 'Add MY_GEMINI_KEY in Settings > Secrets (or Cloudflare Worker Variables & Secrets) to enable AI Website Editor.',
       },
       200,
       {},

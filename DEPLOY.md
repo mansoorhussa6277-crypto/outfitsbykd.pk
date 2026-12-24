@@ -25,6 +25,7 @@ Optional (recommended):
 - `SUPABASE_ANON_KEY` — your Supabase public `anon` key
 - `SESSION_SECRET` — random secret string (16–32+ chars) for signing auth tokens
 - `ADMIN_PASSCODE` — optional emergency owner passcode for admin login
+- `MY_GEMINI_KEY` — Gemini API key (**store as Secret**) to enable the Admin AI Website Editor
 - `APP_URL` — your deployed Workers URL
 
 ## 4. Database setup & seed (Supabase)

@@ -21,7 +21,12 @@ function readEnv(env: Env, key: keyof Env): string {
 }
 
 export function resolveGeminiApiKey(env: Env): string {
-  return readEnv(env, 'GEMINI_API_KEY') || readEnv(env, 'MY_GEMINI_KEY');
+  return (
+    readEnv(env, 'MY_GEMINI_KEY') ||
+    readEnv(env, 'GOOGLE_API_KEY') ||
+    readEnv(env, 'GOOGLE_GENAI_API_KEY') ||
+    readEnv(env, 'GEMINI_API_KEY')
+  );
 }
 
 export function isAiConfigured(env: Env): boolean {
@@ -31,7 +36,10 @@ export function isAiConfigured(env: Env): boolean {
 function getAiClient(env: Env): GoogleGenAI {
   const apiKey = resolveGeminiApiKey(env);
   if (!apiKey) {
-    throw new HttpError('AI service is not configured yet on the server.', 503);
+    throw new HttpError(
+      'MY_GEMINI_KEY is not set on this server yet. Add MY_GEMINI_KEY in Settings > Secrets (or Cloudflare Worker Variables & Secrets) and redeploy.',
+      503
+    );
   }
   return new GoogleGenAI({
     apiKey,
@@ -610,18 +618,43 @@ Be concise and friendly.`;
     .filter(Boolean)
     .join('\n\n');
 
-  const interaction = await ai.interactions.create({
-    model: AI_MODEL,
-    system_instruction: systemInstruction,
-    input: prompt,
-    generation_config: { thinking_level: 'low' },
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: DECISION_SCHEMA,
-    },
-    store: false,
-  });
+  let interaction: Awaited<ReturnType<typeof ai.interactions.create>>;
+  try {
+    interaction = await ai.interactions.create({
+      model: AI_MODEL,
+      system_instruction: systemInstruction,
+      input: prompt,
+      generation_config: { thinking_level: 'low' },
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: DECISION_SCHEMA,
+      },
+      store: false,
+    });
+  } catch (err: any) {
+    const status = Number(err?.status || err?.statusCode || 0);
+    const rawMsg = String(err?.message || '');
+    if (status === 401 || status === 403 || /API_KEY_INVALID|UNAUTHENTICATED|PERMISSION_DENIED/i.test(rawMsg)) {
+      throw new HttpError(
+        'Gemini API key is invalid or unauthorized on this server. Please check MY_GEMINI_KEY in Settings > Secrets (or Cloudflare Worker Variables & Secrets).',
+        401
+      );
+    }
+    if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(rawMsg)) {
+      throw new HttpError(
+        'Gemini API quota limit reached. Please wait a moment or check billing/quota for your MY_GEMINI_KEY.',
+        429
+      );
+    }
+    if (status === 404 || /NOT_FOUND/i.test(rawMsg)) {
+      throw new HttpError(
+        `Configured AI model (${AI_MODEL}) was not found for this API key.`,
+        404
+      );
+    }
+    throw new HttpError(`AI request failed: ${rawMsg || 'Unable to reach Gemini service.'}`, 502);
+  }
 
   const rawText = String(interaction.output_text || '{}').trim();
   const parsedRaw = safeJsonParse<Record<string, any>>(rawText, {});

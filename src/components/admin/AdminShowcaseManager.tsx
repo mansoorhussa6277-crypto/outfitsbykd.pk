@@ -60,6 +60,8 @@ const DEFAULT_CONFIG: ShowcaseConfig = {
   shoeEyebrow: 'Outfits By KD · Footwear Studio',
   shoeHeading: 'Footwear Collection',
   shoeSubtitle: 'Drag, swipe or hover to inspect · Click the front pair for details',
+  showDressShowcase: true,
+  showShoeShowcase: true,
 };
 
 const DRESS_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -278,6 +280,32 @@ export function AdminShowcaseManager({
       await onRefresh();
     } catch (err: any) {
       showToast(err?.message || 'Failed to save showcase text', 'error');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleToggleShowcaseVisibility = async (target: 'dress' | 'shoe', nextVisible: boolean) => {
+    const key = target === 'shoe' ? 'showShoeShowcase' : 'showDressShowcase';
+    const label = target === 'shoe' ? 'Shoes Showcase' : 'Collection Showcase';
+    const prevConfig = config;
+    const nextConfig: ShowcaseConfig = { ...config, [key]: nextVisible };
+    setConfig(nextConfig);
+    setSavingConfig(true);
+    try {
+      const res = await apiFetch<{ ok: boolean; config: ShowcaseConfig }>('/api/admin/showcase/config', {
+        method: 'PUT',
+        authScope: 'admin',
+        body: JSON.stringify(nextConfig),
+      });
+      if (res.config) setConfig({ ...DEFAULT_CONFIG, ...res.config });
+      setHasUnsavedConfig(false);
+      window.dispatchEvent(new Event('obkd:showcase-updated'));
+      showToast(`${label} is now ${nextVisible ? 'displayed' : 'hidden'} on storefront`, 'success');
+      await onRefresh();
+    } catch (err: any) {
+      setConfig(prevConfig);
+      showToast(err?.message || 'Failed to update showcase visibility', 'error');
     } finally {
       setSavingConfig(false);
     }
@@ -539,6 +567,7 @@ export function AdminShowcaseManager({
           }`}
         >
           Collection Showcase ({items.filter((i) => !isShoeItem(i)).length})
+          {config.showDressShowcase === false ? ' · Hidden' : ''}
         </button>
         <button
           type="button"
@@ -551,6 +580,7 @@ export function AdminShowcaseManager({
           }`}
         >
           Shoes Showcase ({items.filter((i) => isShoeItem(i)).length})
+          {config.showShoeShowcase === false ? ' · Hidden' : ''}
         </button>
       </div>
 
@@ -571,6 +601,29 @@ export function AdminShowcaseManager({
               <Save className="h-3.5 w-3.5" />
               <span>{savingConfig ? 'Saving...' : 'Save Text'}</span>
             </AdminButton>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5">
+            <div>
+              <p className="text-xs font-semibold text-[#1F2937]">
+                {isShoe ? 'Shoes Showcase Display Status' : 'Collection Showcase Display Status'}
+              </p>
+              <p className="text-[11px] text-[#6B7280]">
+                {(isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false)
+                  ? 'Currently visible on your storefront.'
+                  : 'Currently hidden — customers will not see this showcase.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <AdminSwitch
+                checked={isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false}
+                onChange={(next) => handleToggleShowcaseVisibility(isShoe ? 'shoe' : 'dress', next)}
+                disabled={savingConfig}
+                label={isShoe ? 'Display Shoes Showcase on storefront' : 'Display Collection Showcase on storefront'}
+              />
+              <span className="text-xs font-medium text-[#1F2937] w-14">
+                {(isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false) ? 'Display' : 'Hidden'}
+              </span>
+            </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <AdminInput
@@ -811,9 +864,14 @@ export function AdminShowcaseManager({
       <AdminCard className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E8E8] px-5 py-3.5 bg-[#F7F7F8]">
           <div>
-            <h3 className="text-sm font-semibold text-[#1F2937]">
-              Live {isShoe ? 'Shoes Showcase' : 'Collection Showcase'} Preview
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-[#1F2937]">
+                Live {isShoe ? 'Shoes Showcase' : 'Collection Showcase'} Preview
+              </h3>
+              {(isShoe ? config.showShoeShowcase === false : config.showDressShowcase === false) && (
+                <AdminBadge tone="danger">Hidden on Storefront</AdminBadge>
+              )}
+            </div>
             <p className="text-xs text-[#6B7280]">Includes your live edited heading and subtitle above.</p>
           </div>
           <div className="inline-flex rounded-lg border border-[#E8E8E8] bg-white p-1">

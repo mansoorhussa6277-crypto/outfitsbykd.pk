@@ -1980,6 +1980,18 @@ export function CollectionShowcase({
     );
   }
 
+  if (!previewMode && liveConfig.showDressShowcase === false) {
+    if (embedded) return null;
+    return (
+      <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] py-20 text-center">
+        <h2 className="text-xl font-semibold text-[#1F2937]">Showcase Currently Hidden</h2>
+        <p className="mt-2 text-sm text-[#6B7280]">
+          This collection showcase is currently hidden by the store admin.
+        </p>
+      </section>
+    );
+  }
+
   if (loadError || total === 0) {
     if (previewMode) {
       return (

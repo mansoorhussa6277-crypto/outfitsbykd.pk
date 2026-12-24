@@ -648,6 +648,7 @@ export function ShoeShowcase3D({
   const accentColor = activeShoe?.accentColor || '#FF4F87';
 
   if (!loaded) return null;
+  if (!previewMode && liveConfig.showShoeShowcase === false) return null;
   if (total === 0) {
     if (previewMode) {
       return (

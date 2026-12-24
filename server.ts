@@ -22,7 +22,7 @@ function loadEnvFile(filename: string): void {
     if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1);
     }
-    if (key && process.env[key] === undefined) {
+    if (key && (process.env[key] === undefined || process.env[key] === '')) {
       process.env[key] = val;
     }
   }
@@ -46,6 +46,8 @@ function buildWorkerEnv(): Env {
     APP_URL: process.env.APP_URL,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     MY_GEMINI_KEY: process.env.MY_GEMINI_KEY,
+    GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
+    GOOGLE_GENAI_API_KEY: process.env.GOOGLE_GENAI_API_KEY,
     AI_MONTHLY_BUDGET_USD: process.env.AI_MONTHLY_BUDGET_USD,
   };
 }

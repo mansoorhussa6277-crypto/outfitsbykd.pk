@@ -461,4 +461,6 @@ export interface ShowcaseConfig {
   shoeEyebrow: string;
   shoeHeading: string;
   shoeSubtitle: string;
+  showDressShowcase?: boolean;
+  showShoeShowcase?: boolean;
 }

@@ -12,6 +12,8 @@ export interface ShowcaseConfig {
   shoeEyebrow: string;
   shoeHeading: string;
   shoeSubtitle: string;
+  showDressShowcase: boolean;
+  showShoeShowcase: boolean;
 }
 
 export const DEFAULT_SHOWCASE_CONFIG: ShowcaseConfig = {
@@ -21,6 +23,8 @@ export const DEFAULT_SHOWCASE_CONFIG: ShowcaseConfig = {
   shoeEyebrow: 'Outfits By KD · Footwear Studio',
   shoeHeading: 'Footwear Collection',
   shoeSubtitle: 'Drag, swipe or hover to inspect · Click the front pair for details',
+  showDressShowcase: true,
+  showShoeShowcase: true,
 };
 
 export const STARTER_SHOWCASE_SIDE_BY_KEY: Record<string, string> = {
@@ -239,6 +243,8 @@ export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
       shoeEyebrow: typeof fromDb.shoeEyebrow === 'string' ? fromDb.shoeEyebrow : DEFAULT_SHOWCASE_CONFIG.shoeEyebrow,
       shoeHeading: typeof fromDb.shoeHeading === 'string' ? fromDb.shoeHeading : DEFAULT_SHOWCASE_CONFIG.shoeHeading,
       shoeSubtitle: typeof fromDb.shoeSubtitle === 'string' ? fromDb.shoeSubtitle : DEFAULT_SHOWCASE_CONFIG.shoeSubtitle,
+      showDressShowcase: typeof fromDb.showDressShowcase === 'boolean' ? fromDb.showDressShowcase : DEFAULT_SHOWCASE_CONFIG.showDressShowcase,
+      showShoeShowcase: typeof fromDb.showShoeShowcase === 'boolean' ? fromDb.showShoeShowcase : DEFAULT_SHOWCASE_CONFIG.showShoeShowcase,
     };
   }
   // Legacy fallback if older config.json exists in Storage
@@ -255,6 +261,8 @@ export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
           shoeEyebrow: typeof parsed.shoeEyebrow === 'string' ? parsed.shoeEyebrow : DEFAULT_SHOWCASE_CONFIG.shoeEyebrow,
           shoeHeading: typeof parsed.shoeHeading === 'string' ? parsed.shoeHeading : DEFAULT_SHOWCASE_CONFIG.shoeHeading,
           shoeSubtitle: typeof parsed.shoeSubtitle === 'string' ? parsed.shoeSubtitle : DEFAULT_SHOWCASE_CONFIG.shoeSubtitle,
+          showDressShowcase: typeof parsed.showDressShowcase === 'boolean' ? parsed.showDressShowcase : DEFAULT_SHOWCASE_CONFIG.showDressShowcase,
+          showShoeShowcase: typeof parsed.showShoeShowcase === 'boolean' ? parsed.showShoeShowcase : DEFAULT_SHOWCASE_CONFIG.showShoeShowcase,
         };
       }
     }
@@ -273,6 +281,8 @@ export async function saveShowcaseConfig(env: Env, updates: Partial<ShowcaseConf
     shoeEyebrow: typeof updates.shoeEyebrow === 'string' ? updates.shoeEyebrow.trim() : current.shoeEyebrow,
     shoeHeading: typeof updates.shoeHeading === 'string' ? updates.shoeHeading.trim() : current.shoeHeading,
     shoeSubtitle: typeof updates.shoeSubtitle === 'string' ? updates.shoeSubtitle.trim() : current.shoeSubtitle,
+    showDressShowcase: typeof updates.showDressShowcase === 'boolean' ? updates.showDressShowcase : current.showDressShowcase,
+    showShoeShowcase: typeof updates.showShoeShowcase === 'boolean' ? updates.showShoeShowcase : current.showShoeShowcase,
   };
   if (!isSupabaseConfigured(env)) return next;
   await saveInternalConfigRow(env, 'showcase_config', 'Showcase Config', next, 999);

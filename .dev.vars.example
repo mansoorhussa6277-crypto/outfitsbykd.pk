@@ -8,4 +8,5 @@ SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key_here
 SUPABASE_ANON_KEY=your_supabase_anon_key_here
 SESSION_SECRET=replace_with_a_random_32_char_secret
 ADMIN_PASSCODE=
+MY_GEMINI_KEY=
 APP_URL=https://outfitsbykd-pk.workers.dev
