@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI } from '@google/genai/web';
 import { getSigningSecret } from './auth';
 import { loadShowcaseConfig, saveShowcaseConfig } from './catalog';
 import { HttpError, safeJsonParse, slugify } from './http';
