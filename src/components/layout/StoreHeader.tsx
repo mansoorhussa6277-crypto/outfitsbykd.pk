@@ -12,6 +12,75 @@ interface AnnouncementSlide {
   href?: string;
 }
 
+const RotatingAnnouncementBar = React.memo(function RotatingAnnouncementBar({
+  slides,
+  bgColor,
+  textColor,
+  onNavigate,
+  onDismiss,
+}: {
+  slides: AnnouncementSlide[];
+  bgColor: string;
+  textColor: string;
+  onNavigate: (url: string) => void;
+  onDismiss: () => void;
+}) {
+  const [barPaused, setBarPaused] = useState(false);
+  const [announcementIdx, setAnnouncementIdx] = useState(0);
+
+  useEffect(() => {
+    setAnnouncementIdx((prev) => (prev >= slides.length ? 0 : prev));
+  }, [slides.length]);
+
+  useEffect(() => {
+    if (barPaused || slides.length <= 1) return;
+    const id = window.setInterval(() => {
+      setAnnouncementIdx((prev) => (prev + 1) % slides.length);
+    }, 4200);
+    return () => window.clearInterval(id);
+  }, [barPaused, slides.length]);
+
+  const activeSlide = slides[announcementIdx % slides.length] || slides[0];
+  if (!activeSlide) return null;
+
+  return (
+    <div
+      className="relative flex h-8 items-center justify-center border-b border-[#E8E8E8] px-9 text-[11px] font-medium tracking-[0.06em] overflow-hidden"
+      style={{ backgroundColor: bgColor, color: textColor }}
+      onMouseEnter={() => setBarPaused(true)}
+      onMouseLeave={() => setBarPaused(false)}
+      onFocus={() => setBarPaused(true)}
+      onBlur={() => setBarPaused(false)}
+    >
+      {activeSlide.href ? (
+        <button
+          key={activeSlide.key}
+          type="button"
+          onClick={() => onNavigate(activeSlide.href!)}
+          className="truncate whitespace-nowrap text-center hover:underline underline-offset-2 cursor-pointer transition-opacity duration-300"
+        >
+          {activeSlide.text}
+        </button>
+      ) : (
+        <p
+          key={activeSlide.key}
+          className="truncate whitespace-nowrap text-center transition-opacity duration-300"
+        >
+          {activeSlide.text}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss announcement"
+        className="absolute right-2.5 rounded p-1 text-current opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
+      >
+        <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+      </button>
+    </div>
+  );
+});
+
 export function StoreHeader() {
   const {
     settings,
@@ -28,18 +97,27 @@ export function StoreHeader() {
   } = useStore();
 
   const [barDismissed, setBarDismissed] = useState(false);
-  const [barPaused, setBarPaused] = useState(false);
-  const [announcementIdx, setAnnouncementIdx] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [megaOpenId, setMegaOpenId] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileAccordionId, setMobileAccordionId] = useState<number | null>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    let rafId: number | null = null;
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        const next = window.scrollY > 12;
+        setScrolled((prev) => (prev === next ? prev : next));
+      });
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const announcementSlides = useMemo<AnnouncementSlide[]>(() => {
@@ -112,19 +190,6 @@ export function StoreHeader() {
     return slides;
   }, [settings, shippingZones, saleHighlights]);
 
-  useEffect(() => {
-    setAnnouncementIdx((prev) => (prev >= announcementSlides.length ? 0 : prev));
-  }, [announcementSlides.length]);
-
-  useEffect(() => {
-    if (barDismissed || barPaused || announcementSlides.length <= 1) return;
-    const id = window.setInterval(() => {
-      setAnnouncementIdx((prev) => (prev + 1) % announcementSlides.length);
-    }, 4200);
-    return () => window.clearInterval(id);
-  }, [barDismissed, barPaused, announcementSlides.length]);
-
-  const activeSlide = announcementSlides[announcementIdx % announcementSlides.length] || announcementSlides[0];
   const currentPathname = (routePath.split('?')[0] || '/').replace(/\/+$/, '') || '/';
 
   const isNavActive = (url: string) => {
@@ -215,49 +280,22 @@ export function StoreHeader() {
   );
 
   return (
-    <div className="sticky top-0 z-40 no-print">
+    <div className="sticky top-0 z-40 no-print transform-gpu">
       {/* Rotating Top Announcement Bar (Free Delivery, Return Policy, Big Announcements & Active Sales) */}
-      {announcementEnabled && !barDismissed && activeSlide && (
-        <div
-          className="relative flex h-8 items-center justify-center border-b border-[#E8E8E8] px-9 text-[11px] font-medium tracking-[0.06em] overflow-hidden"
-          style={{ backgroundColor: announcementBg, color: announcementText }}
-          onMouseEnter={() => setBarPaused(true)}
-          onMouseLeave={() => setBarPaused(false)}
-          onFocus={() => setBarPaused(true)}
-          onBlur={() => setBarPaused(false)}
-        >
-          {activeSlide.href ? (
-            <button
-              key={activeSlide.key}
-              type="button"
-              onClick={() => handleLink(activeSlide.href!)}
-              className="truncate whitespace-nowrap text-center hover:underline underline-offset-2 cursor-pointer transition-opacity duration-300"
-            >
-              {activeSlide.text}
-            </button>
-          ) : (
-            <p
-              key={activeSlide.key}
-              className="truncate whitespace-nowrap text-center transition-opacity duration-300"
-            >
-              {activeSlide.text}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={() => setBarDismissed(true)}
-            aria-label="Dismiss announcement"
-            className="absolute right-2.5 rounded p-1 text-current opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" strokeWidth={1.75} />
-          </button>
-        </div>
+      {announcementEnabled && !barDismissed && (
+        <RotatingAnnouncementBar
+          slides={announcementSlides}
+          bgColor={announcementBg}
+          textColor={announcementText}
+          onNavigate={handleLink}
+          onDismiss={() => setBarDismissed(true)}
+        />
       )}
 
       {/* White Boutique Header */}
       <header
-        className={`relative border-b border-[#E8E8E8] transition-all duration-200 ${
-          scrolled ? 'bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(0,0,0,0.03)]' : 'bg-white'
+        className={`relative border-b border-[#E8E8E8] bg-white transition-shadow duration-200 ${
+          scrolled ? 'shadow-[0_2px_12px_rgba(0,0,0,0.05)]' : ''
         }`}
         onMouseLeave={() => setMegaOpenId(null)}
       >
@@ -427,7 +465,7 @@ export function StoreHeader() {
 
       {/* Mobile Slide-In Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden bg-black/30 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-50 flex md:hidden bg-black/35">
           <div className="w-80 max-w-[85vw] bg-white h-full flex flex-col border-r border-[#E8E8E8] shadow-xl">
             <div className="flex items-center justify-between border-b border-[#E8E8E8] px-5 py-4">
               <span className="inline-flex items-center gap-2 text-sm font-semibold tracking-wider text-[#1F2937]">

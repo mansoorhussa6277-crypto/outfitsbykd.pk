@@ -600,6 +600,23 @@ export function CollectionShowcase({
 
   const rodRef = useRef<HTMLDivElement | null>(null);
   const stackShadowRef = useRef<HTMLDivElement | null>(null);
+  const styleCacheRef = useRef<{
+    rodLeft: string;
+    rodWidth: string;
+    shLeft: string;
+    shWidth: string;
+    zIndex: Record<string, string>;
+    sideVis: Record<string, string>;
+    frontVis: Record<string, string>;
+  }>({
+    rodLeft: '',
+    rodWidth: '',
+    shLeft: '',
+    shWidth: '',
+    zIndex: {},
+    sideVis: {},
+    frontVis: {},
+  });
   const renderedCentersRef = useRef<{
     centers: number[];
     minEdge: number;
@@ -830,7 +847,11 @@ export function CollectionShowcase({
         const isBuyingSlot = phase !== 'idle' && (buySlotKey ? key === buySlotKey : slot.dress.id === buyId);
         const isTop = isBuyingSlot || key === activeTurnKey || p > 0.05;
         // Closed stack layers naturally left-to-right just like the reference image
-        slotEl.style.zIndex = isBuyingSlot ? '55' : isTop ? '40' : String(10 + i);
+        const nextZ = isBuyingSlot ? '55' : isTop ? '40' : String(10 + i);
+        if (styleCacheRef.current.zIndex[key] !== nextZ) {
+          styleCacheRef.current.zIndex[key] = nextZ;
+          slotEl.style.zIndex = nextZ;
+        }
       }
 
       const innerEl = innerRefs.current[key];
@@ -839,46 +860,84 @@ export function CollectionShowcase({
       if (isRecoiling && innerEl) {
         innerEl.style.transform = `rotateY(${recoilYawDeg.toFixed(2)}deg)`;
       } else if (innerEl && sideFaceEl && frontFaceEl) {
+        const cache = styleCacheRef.current;
         if (reduced) {
           innerEl.style.transform = 'rotateY(0deg)';
-          sideFaceEl.style.visibility = p < 0.5 ? 'visible' : 'hidden';
+          const sVis = p < 0.5 ? 'visible' : 'hidden';
+          const fVis = p < 0.5 ? 'hidden' : 'visible';
+          if (cache.sideVis[key] !== sVis) {
+            cache.sideVis[key] = sVis;
+            sideFaceEl.style.visibility = sVis;
+          }
           sideFaceEl.style.transform = `scaleX(${sideScaleX.toFixed(3)})`;
-          frontFaceEl.style.visibility = p < 0.5 ? 'hidden' : 'visible';
+          if (cache.frontVis[key] !== fVis) {
+            cache.frontVis[key] = fVis;
+            frontFaceEl.style.visibility = fVis;
+          }
           frontFaceEl.style.transform = 'scaleX(1)';
         } else if (p < 0.5) {
           const halfT = p / 0.5;
           const deg = halfT * 90 + bendYawDeg;
           const sxFace = sideScaleX + (0.86 - sideScaleX) * halfT;
           innerEl.style.transform = `rotateY(${deg.toFixed(2)}deg)`;
-          sideFaceEl.style.visibility = 'visible';
+          if (cache.sideVis[key] !== 'visible') {
+            cache.sideVis[key] = 'visible';
+            sideFaceEl.style.visibility = 'visible';
+          }
           sideFaceEl.style.transform = `scaleX(${sxFace.toFixed(3)})`;
-          frontFaceEl.style.visibility = 'hidden';
+          if (cache.frontVis[key] !== 'hidden') {
+            cache.frontVis[key] = 'hidden';
+            frontFaceEl.style.visibility = 'hidden';
+          }
         } else {
           const halfT = (p - 0.5) / 0.5;
           const deg = -(1 - halfT) * 90 + bendYawDeg;
           const sxFace = 0.88 + 0.12 * halfT;
           innerEl.style.transform = `rotateY(${deg.toFixed(2)}deg)`;
-          sideFaceEl.style.visibility = 'hidden';
-          frontFaceEl.style.visibility = 'visible';
+          if (cache.sideVis[key] !== 'hidden') {
+            cache.sideVis[key] = 'hidden';
+            sideFaceEl.style.visibility = 'hidden';
+          }
+          if (cache.frontVis[key] !== 'visible') {
+            cache.frontVis[key] = 'visible';
+            frontFaceEl.style.visibility = 'visible';
+          }
           frontFaceEl.style.transform = `scaleX(${sxFace.toFixed(3)})`;
         }
       }
     }
 
-    // Update fixed steel rod width to hug the hanging garment group cleanly (with end margins)
+    // Update fixed steel rod width only when geometry changes (avoids 60fps forced reflow on mobile)
+    const cache = styleCacheRef.current;
     if (rodRef.current && count > 0) {
       const rodLeft = Math.max(12, minGarmentEdgeX - 36);
       const rodRight = Math.min(W - 12, maxGarmentEdgeX + 36);
-      rodRef.current.style.left = `${rodLeft.toFixed(1)}px`;
-      rodRef.current.style.width = `${Math.max(120, rodRight - rodLeft).toFixed(1)}px`;
+      const nextRodLeft = `${Math.round(rodLeft)}px`;
+      const nextRodWidth = `${Math.round(Math.max(120, rodRight - rodLeft))}px`;
+      if (cache.rodLeft !== nextRodLeft) {
+        cache.rodLeft = nextRodLeft;
+        rodRef.current.style.left = nextRodLeft;
+      }
+      if (cache.rodWidth !== nextRodWidth) {
+        cache.rodWidth = nextRodWidth;
+        rodRef.current.style.width = nextRodWidth;
+      }
     }
 
-    // Update soft left-cast studio shadow beneath the tightly packed row (matches reference image)
+    // Update soft studio shadow only when geometry changes
     if (stackShadowRef.current && count > 0) {
       const shLeft = Math.max(0, minGarmentEdgeX - 30);
       const shWidth = Math.max(80, maxGarmentEdgeX - minGarmentEdgeX + 46);
-      stackShadowRef.current.style.left = `${shLeft.toFixed(1)}px`;
-      stackShadowRef.current.style.width = `${shWidth.toFixed(1)}px`;
+      const nextShLeft = `${Math.round(shLeft)}px`;
+      const nextShWidth = `${Math.round(shWidth)}px`;
+      if (cache.shLeft !== nextShLeft) {
+        cache.shLeft = nextShLeft;
+        stackShadowRef.current.style.left = nextShLeft;
+      }
+      if (cache.shWidth !== nextShWidth) {
+        cache.shWidth = nextShWidth;
+        stackShadowRef.current.style.width = nextShWidth;
+      }
     }
 
     renderedCentersRef.current = {
@@ -1952,8 +2011,7 @@ export function CollectionShowcase({
           className="pointer-events-none absolute top-[54px] bottom-[34px] rounded-full opacity-90"
           style={{
             background:
-              'radial-gradient(ellipse 65% 50% at 32% 52%, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.06) 52%, transparent 80%)',
-            filter: 'blur(16px)',
+              'radial-gradient(ellipse 65% 50% at 32% 52%, rgba(0, 0, 0, 0.13) 0%, rgba(0, 0, 0, 0.05) 55%, transparent 82%)',
           }}
         />
 

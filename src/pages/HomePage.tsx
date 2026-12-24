@@ -135,7 +135,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           sizes="100vw"
           alt={current.heading || section.title}
           loading="eager"
-          decoding="sync"
+          decoding="async"
           fetchPriority="high"
           referrerPolicy="no-referrer"
           style={current.fit === 'cover' ? { objectPosition: `${current.focalX}% ${current.focalY}%` } : undefined}
@@ -157,7 +157,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           sizes="100vw"
           alt={current.heading || section.title}
           loading="eager"
-          decoding="sync"
+          decoding="async"
           fetchPriority="high"
           referrerPolicy="no-referrer"
           style={current.fit === 'cover' ? { objectPosition: `${current.focalX}% ${current.focalY}%` } : undefined}
@@ -554,7 +554,7 @@ export function HomePage() {
                               key={col.id}
                               type="button"
                               onClick={() => navigate(`/collection/${encodeURIComponent(col.slug)}`)}
-                              className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E4E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#C7CBD1] hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)] transition-all"
+                              className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E4E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#C7CBD1] hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)] transition-[border-color,box-shadow] duration-200"
                             >
                               <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#EFEFF2]">
                                 <ProductImage
@@ -772,7 +772,7 @@ export function HomePage() {
                             key={post.id}
                             type="button"
                             onClick={() => navigate(`/blog/${post.slug}`)}
-                            className="group flex gap-4 rounded-xl border border-[#E8E8E8] bg-white p-3 text-left hover:border-[#D1D5DB] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all w-full cursor-pointer"
+                            className="group flex gap-4 rounded-xl border border-[#E8E8E8] bg-white p-3 text-left hover:border-[#D1D5DB] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,box-shadow] duration-200 w-full cursor-pointer"
                           >
                             <ProductImage src={post.cover_image} alt={post.title} className="h-20 w-24 shrink-0 rounded-lg" />
                             <div className="min-w-0 space-y-1">

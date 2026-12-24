@@ -434,7 +434,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
 
   return (
     <article
-      className="group flex flex-col rounded-xl border border-[#E8E8E8] bg-white p-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-[#D1D5DB] hover:shadow-[0_6px_18px_rgba(0,0,0,0.05)]"
+      className="group flex flex-col rounded-xl border border-[#E8E8E8] bg-white p-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,box-shadow] duration-200 hover:border-[#D1D5DB] hover:shadow-[0_6px_18px_rgba(0,0,0,0.05)]"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >

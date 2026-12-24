@@ -55,9 +55,21 @@ export function GlobalExtras() {
   };
 
   useEffect(() => {
-    const onScroll = () => setShowTop(window.scrollY > 420);
+    let rafId: number | null = null;
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        const next = window.scrollY > 420;
+        setShowTop((prev) => (prev === next ? prev : next));
+      });
+    };
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Returning customer order prompt: shown once per new open or hard/soft refresh,
