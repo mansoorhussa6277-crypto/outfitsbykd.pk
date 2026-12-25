@@ -428,6 +428,7 @@ export interface AdminShowcaseItem {
   id: number;
   key: string;
   product_id?: number | null;
+  product_type?: string;
   title: string;
   front_image: string;
   back_image: string;
@@ -436,6 +437,9 @@ export interface AdminShowcaseItem {
   sale_price: number | null;
   fabric: string;
   sizes: string[];
+  colors?: string[];
+  options?: ProductOption[];
+  variants?: ProductVariant[];
   description: string;
   is_active: number;
   is_center: number;
@@ -445,6 +449,7 @@ export interface AdminShowcaseItem {
 export interface ShowcaseDress {
   id: string;
   productId?: number | null;
+  productType?: string;
   name: string;
   frontImage: string;
   backImage: string;
@@ -454,6 +459,9 @@ export interface ShowcaseDress {
   compareAtPrice?: number | null;
   fabric: string;
   sizes: string[];
+  colors?: string[];
+  options?: ProductOption[];
+  variants?: ProductVariant[];
   description: string;
   isDefaultCenter?: boolean;
 }

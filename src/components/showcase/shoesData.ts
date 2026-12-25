@@ -1,13 +1,28 @@
+import type { ProductOption, ProductVariant } from '../../types/store';
+
 export type ShoeSilhouette = 'runner' | 'court' | 'hightop' | 'knit' | 'trail' | 'classic';
 export type ShoeMaterialFinish = 'leather' | 'suede' | 'knit';
 
 export interface ShoeItem {
   id: string;
+  productId?: number | null;
+  productType?: string;
   name: string;
   tagline: string;
-  /** Price in PKR */
+  /** Regular price in PKR */
   price: number;
-  sizes: number[];
+  /** Optional discounted sale price in PKR */
+  salePrice?: number | null;
+  /** Sizes (supports numeric shoe sizes like 40, 41 and clothing sizes like S, M, L, XL) */
+  sizes: Array<string | number>;
+  /** Optional product colors */
+  colors?: string[];
+  /** Optional fabric/material text */
+  fabric?: string;
+  /** Full dynamic product options (Size, Color, etc.) when linked to a catalog product */
+  options?: ProductOption[];
+  /** Full dynamic product variants when linked to a catalog product */
+  variants?: ProductVariant[];
   /**
    * Optional .glb 3D model URL (e.g. "/models/air-runner.glb" or HTTPS CDN URL).
    * Used when ShoeShowcase3D is rendered with mode="3d".

@@ -7,10 +7,13 @@ import {
 } from '../../_lib/aiEditor';
 import { hashPassword, recordAudit, requireStaff, signToken, verifyPassword, verifySecretEqual } from '../../_lib/auth';
 import {
+  extractProductColors,
+  extractProductSizes,
   generateShowcaseKey,
   getAllSettings,
   hydrateProducts,
   INTERNAL_SECTION_TYPES,
+  loadLinkedShowcaseProducts,
   loadShowcaseConfig,
   loadShowcaseSideMap,
   resolveShowcaseSideImage,
@@ -1049,7 +1052,12 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         ? Number(body.sale_price)
         : null;
     const totalStock = variantsArr.reduce((acc: number, v: any) => acc + Number(v.stock_quantity || 0), 0);
-    const sizeValues = Array.isArray(optionsArr[0]?.values) ? optionsArr[0].values : [];
+    const sizeOptionObj = optionsArr.find((op: any) => /\b(size|sizing|eu|uk|us)\b/i.test(String(op?.name || '')));
+    const sizeValues = Array.isArray(sizeOptionObj?.values)
+      ? sizeOptionObj.values
+      : Array.isArray(optionsArr[0]?.values) && !/\b(colou?r|shade|tone|finish)\b/i.test(String(optionsArr[0]?.name || ''))
+        ? optionsArr[0].values
+        : [];
     const status = ['draft', 'active', 'archived'].includes(String(body.status)) ? String(body.status) : 'active';
 
     const inserted = await must<any[]>(
@@ -1268,8 +1276,13 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
           patch.back_image = String(body.images[1]?.url || body.images[1] || '');
         }
       }
-      if (Array.isArray(body.options) && body.options[0]?.values) {
-        patch.sizes = Array.isArray(body.options[0].values) ? body.options[0].values : [];
+      if (Array.isArray(body.options)) {
+        const sizeOpt = body.options.find((op: any) => /\b(size|sizing|eu|uk|us)\b/i.test(String(op?.name || '')));
+        if (sizeOpt && Array.isArray(sizeOpt.values)) {
+          patch.sizes = sizeOpt.values;
+        } else if (body.options[0]?.values && !/\b(colou?r|shade|tone|finish)\b/i.test(String(body.options[0]?.name || ''))) {
+          patch.sizes = Array.isArray(body.options[0].values) ? body.options[0].values : [];
+        }
       }
       if (Array.isArray(body.variants) && body.variants.length > 0) {
         const v0 = body.variants[0];
@@ -1419,21 +1432,38 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
 
   // --- Showcase Manager ---
+  const formatAdminShowcaseRows = async (rows: any[], sideMap: Record<string, string>) => {
+    const linkedMap = await loadLinkedShowcaseProducts(ctx.env, rows);
+    return rows.map((r) => {
+      const side = resolveShowcaseSideImage(r, sideMap);
+      const linked = r.product_id ? linkedMap.get(Number(r.product_id)) : undefined;
+      const rowSizes = safeJsonParse<string[]>(r.sizes, []);
+      const liveSizes = linked ? extractProductSizes(linked) : [];
+      const sizes = liveSizes.length > 0 ? liveSizes : rowSizes;
+      const colors = linked ? extractProductColors(linked) : [];
+      return {
+        ...r,
+        title: linked?.title ? String(linked.title) : r.title,
+        product_type: linked?.product_type ? String(linked.product_type) : '',
+        fabric: linked?.fabric ? String(linked.fabric) : r.fabric || '',
+        description: linked?.description ? String(linked.description) : r.description || '',
+        sizes,
+        colors,
+        options: Array.isArray(linked?.options) ? linked.options : [],
+        variants: Array.isArray(linked?.variants) ? linked.variants : [],
+        side_image: side,
+        back_image: r.back_image && r.back_image !== r.front_image ? r.back_image : side,
+      };
+    });
+  };
+
   if (sub === 'showcase' && method === 'GET') {
     const [rows, sideMap, config] = await Promise.all([
       selectShowcaseItems(db, { onlyActive: false }),
       loadShowcaseSideMap(ctx.env),
       loadShowcaseConfig(ctx.env),
     ]);
-    const items = rows.map((r) => {
-      const side = resolveShowcaseSideImage(r, sideMap);
-      return {
-        ...r,
-        sizes: safeJsonParse<string[]>(r.sizes, ['S', 'M', 'L']),
-        side_image: side,
-        back_image: r.back_image && r.back_image !== r.front_image ? r.back_image : side,
-      };
-    });
+    const items = await formatAdminShowcaseRows(rows, sideMap);
     return json({ items, config }, 200, { 'Cache-Control': 'no-store' }, ctx.request);
   }
 
@@ -1466,8 +1496,8 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const side = sideCandidate || front;
     const price = Number(hydrated.variants?.[0]?.compare_at_price || hydrated.variants?.[0]?.price || prod.price || 0);
     const salePrice = hydrated.variants?.[0]?.compare_at_price ? Number(hydrated.variants[0].price) : prod.sale_price ?? null;
-    const defaultSizes = section === 'shoe' ? ['39', '40', '41', '42', '43', '44'] : ['S', 'M', 'L'];
-    const sizes = hydrated.options?.[0]?.values?.length ? hydrated.options[0].values : (Array.isArray(prod.sizes) && prod.sizes.length ? prod.sizes : defaultSizes);
+    const extractedSizes = extractProductSizes(hydrated);
+    const sizes = extractedSizes.length > 0 ? extractedSizes : [];
     const existingAll = await selectShowcaseItems(db, { onlyActive: false });
     const existingMatch = existingAll.find((r) => {
       if (Number(r.product_id || 0) !== prod.id) return false;
@@ -1485,7 +1515,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         back_image: side,
         price,
         sale_price: salePrice,
-        fabric: prod.fabric || (section === 'shoe' ? 'Handcrafted Leather' : ''),
+        fabric: prod.fabric || '',
         sizes: JSON.stringify(sizes),
         description: prod.description || '',
         is_active: 1,
@@ -1503,7 +1533,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         back_image: side,
         price,
         sale_price: salePrice,
-        fabric: prod.fabric || (section === 'shoe' ? 'Handcrafted Leather' : ''),
+        fabric: prod.fabric || '',
         sizes: JSON.stringify(sizes),
         description: prod.description || '',
         is_active: 1,
@@ -1522,24 +1552,8 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       loadShowcaseSideMap(ctx.env),
       loadShowcaseConfig(ctx.env),
     ]);
-    return json(
-      {
-        ok: true,
-        items: rows.map((r) => {
-          const resolvedSide = resolveShowcaseSideImage(r, sideMap);
-          return {
-            ...r,
-            sizes: safeJsonParse<string[]>(r.sizes, ['S', 'M', 'L']),
-            side_image: resolvedSide,
-            back_image: r.back_image && r.back_image !== r.front_image ? r.back_image : resolvedSide,
-          };
-        }),
-        config,
-      },
-      201,
-      {},
-      ctx.request
-    );
+    const formattedItems = await formatAdminShowcaseRows(rows, sideMap);
+    return json({ ok: true, items: formattedItems, config }, 201, {}, ctx.request);
   }
 
   if (sub === 'showcase' && method === 'PUT') {
@@ -1613,24 +1627,8 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       selectShowcaseItems(db, { onlyActive: false }),
       loadShowcaseSideMap(ctx.env),
     ]);
-    return json(
-      {
-        ok: true,
-        items: updated.map((r) => {
-          const resolvedSide = resolveShowcaseSideImage(r, sideMap);
-          return {
-            ...r,
-            sizes: safeJsonParse<string[]>(r.sizes, ['S', 'M', 'L']),
-            side_image: resolvedSide,
-            back_image: r.back_image && r.back_image !== r.front_image ? r.back_image : resolvedSide,
-          };
-        }),
-        config,
-      },
-      200,
-      {},
-      ctx.request
-    );
+    const formattedUpdated = await formatAdminShowcaseRows(updated, sideMap);
+    return json({ ok: true, items: formattedUpdated, config }, 200, {}, ctx.request);
   }
 
   if (parts[0] === 'showcase' && parts[1] && method === 'DELETE') {

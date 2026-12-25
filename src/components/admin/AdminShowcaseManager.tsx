@@ -154,17 +154,21 @@ export function AdminShowcaseManager({
           return {
             id: it.key || `show-${it.id}`,
             productId: it.product_id ?? null,
+            productType: it.product_type || '',
             name: it.title,
             sideImage: resolvedSide,
             frontImage: front,
             backImage: backRaw && backRaw !== front ? backRaw : resolvedSide,
             price: Number(it.price || 0),
             salePrice:
-              it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) < Number(it.price)
+              it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) > 0 && Number(it.sale_price) < Number(it.price)
                 ? Number(it.sale_price)
                 : null,
-            fabric: it.fabric || 'Atelier Fabric',
-            sizes: it.sizes?.length ? it.sizes : ['S', 'M', 'L'],
+            fabric: it.fabric || '',
+            sizes: Array.isArray(it.sizes) ? it.sizes : [],
+            colors: Array.isArray(it.colors) ? it.colors : [],
+            options: Array.isArray(it.options) ? it.options : [],
+            variants: Array.isArray(it.variants) ? it.variants : [],
             description: it.description || '',
             isDefaultCenter: Boolean(it.is_center),
           };
@@ -177,13 +181,11 @@ export function AdminShowcaseManager({
       items
         .filter((it) => isShoeItem(it) && Boolean(it.is_active))
         .map((it) => {
-          const sizesNum = (it.sizes?.length ? it.sizes : ['39', '40', '41', '42', '43'])
-            .map((s) => Number(String(s).replace(/[^\d.]/g, '')))
-            .filter((n) => Number.isFinite(n) && n > 0);
-          const price =
-            it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) > 0 && Number(it.sale_price) < Number(it.price)
+          const regularPrice = Number(it.price || 0);
+          const salePrice =
+            it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) > 0 && Number(it.sale_price) < regularPrice
               ? Number(it.sale_price)
-              : Number(it.price || 0);
+              : null;
           const rawFinish = String(it.fabric || '').toLowerCase();
           const materialFinish: ShoeItem['materialFinish'] = rawFinish.includes('suede')
             ? 'suede'
@@ -192,14 +194,21 @@ export function AdminShowcaseManager({
               : 'leather';
           return {
             id: it.key || `kd-shoe-${it.id}`,
+            productId: it.product_id ?? null,
+            productType: it.product_type || '',
             name: it.title,
-            tagline: it.fabric || 'Handcrafted Footwear',
+            tagline: it.fabric || '',
+            fabric: it.fabric || '',
             description: it.description || '',
-            price,
+            price: regularPrice,
+            salePrice,
             modelUrl: '',
             color: '#1F2937',
             image: it.front_image,
-            sizes: sizesNum.length > 0 ? sizesNum : [39, 40, 41, 42, 43],
+            sizes: Array.isArray(it.sizes) ? it.sizes : [],
+            colors: Array.isArray(it.colors) ? it.colors : [],
+            options: Array.isArray(it.options) ? it.options : [],
+            variants: Array.isArray(it.variants) ? it.variants : [],
             accentColor: '#1F2937',
             materialFinish,
           };
@@ -1169,37 +1178,55 @@ export function AdminShowcaseManager({
             </div>
 
             <div className="space-y-1.5">
-              <span className="block text-xs font-medium text-[#374151]">
-                {editingIsShoe ? 'Sizes (EU)' : 'Sizes'}
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(editingIsShoe ? SHOE_SIZES : DRESS_SIZES).map((sz) => {
-                  const selected = editingLook.sizes.includes(sz);
-                  return (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => {
-                        const next = selected
-                          ? editingLook.sizes.filter((s) => s !== sz)
-                          : [...editingLook.sizes, sz];
-                        setEditingLook({ ...editingLook, sizes: next });
-                      }}
-                      className={`min-h-[36px] min-w-[42px] rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                        selected
-                          ? 'border-[#1F2937] bg-[#1F2937] text-white'
-                          : 'border-[#E8E8E8] bg-white text-[#4B5563] hover:border-[#D1D5DB]'
-                      }`}
-                    >
-                      {sz}
-                    </button>
-                  );
-                })}
-                {editingLook.sizes
-                  .filter((sz) => !(editingIsShoe ? SHOE_SIZES : DRESS_SIZES).includes(sz))
-                  .map((sz) => (
-                    <span
-                      key={sz}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="block text-xs font-medium text-[#374151]">
+                  Sizes
+                  {editingLook.product_id ? (
+                    <span className="ml-1.5 text-[10px] font-normal text-[#6B7280]">
+                      (Synced from product details)
+                    </span>
+                  ) : null}
+                </span>
+              </div>
+              {(() => {
+                const hasClothingSizes = editingLook.sizes.some((s) => DRESS_SIZES.includes(String(s).toUpperCase()));
+                const hasShoeSizes = editingLook.sizes.some((s) => SHOE_SIZES.includes(String(s)));
+                const basePresets = hasClothingSizes && !hasShoeSizes
+                  ? DRESS_SIZES
+                  : hasShoeSizes && !hasClothingSizes
+                    ? SHOE_SIZES
+                    : editingIsShoe
+                      ? SHOE_SIZES
+                      : DRESS_SIZES;
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {basePresets.map((sz) => {
+                      const selected = editingLook.sizes.includes(sz);
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => {
+                            const next = selected
+                              ? editingLook.sizes.filter((s) => s !== sz)
+                              : [...editingLook.sizes, sz];
+                            setEditingLook({ ...editingLook, sizes: next });
+                          }}
+                          className={`min-h-[36px] min-w-[42px] rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                            selected
+                              ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                              : 'border-[#E8E8E8] bg-white text-[#4B5563] hover:border-[#D1D5DB]'
+                          }`}
+                        >
+                          {sz}
+                        </button>
+                      );
+                    })}
+                    {editingLook.sizes
+                      .filter((sz) => !basePresets.includes(sz))
+                      .map((sz) => (
+                        <span
+                          key={sz}
                       className="min-h-[36px] pl-2.5 pr-1 rounded-lg border border-[#1F2937] bg-[#1F2937] text-white text-xs font-medium inline-flex items-center gap-1"
                     >
                       <span>{sz}</span>
@@ -1230,6 +1257,21 @@ export function AdminShowcaseManager({
                   <span>Add Size</span>
                 </button>
               </div>
+                );
+              })()}
+              {Array.isArray(editingLook.colors) && editingLook.colors.length > 0 && (
+                <div className="pt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-[#6B7280] mr-1">Synced Colors:</span>
+                  {editingLook.colors.map((c) => (
+                    <span
+                      key={c}
+                      className="rounded-md border border-[#E8E8E8] bg-[#F7F7F8] px-2 py-0.5 text-[11px] text-[#374151]"
+                    >
+                      {c}
+                    </span>
+                  ))}
+                </div>
+              )}
               {showCustomSizeInput && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <input

@@ -10,6 +10,15 @@ import { SEED_SHOWCASE_DRESSES } from '../../data/seedCatalog';
 import { AutoFitGarmentFace } from './AutoFitGarmentHanger';
 import { isBagKeyword, isFootwearKeyword, isKnownTransparentCutoutUrl } from '../ui/DesignSystem';
 import type { Product, ProductVariant, ShowcaseConfig, ShowcaseDress } from '../../types/store';
+import {
+  buildVariantSummary,
+  findMatchingVariant,
+  formatShowcaseSize,
+  isLightSwatch,
+  normalizeStringList,
+  resolveColorSwatch,
+  resolveShowcaseOptions,
+} from '../showcase/showcaseOptions';
 
 interface CollectionShowcaseProps {
   dresses?: ShowcaseDress[];
@@ -226,6 +235,9 @@ interface BuySnapshot {
   slotKey: string;
   dress: ShowcaseDress;
   size: string;
+  color: string;
+  extraSelections: Record<string, string>;
+  variantLabel: string;
   waUrl: string;
   tier: ViewportTier;
   startRect: { left: number; top: number; width: number; height: number };
@@ -275,7 +287,10 @@ export function CollectionShowcase({
         backImage: back,
         sideImage: side,
         salePrice,
-        sizes: Array.isArray(d.sizes) && d.sizes.length > 0 ? d.sizes : ['S', 'M', 'L'],
+        sizes: normalizeStringList(d.sizes),
+        colors: normalizeStringList(d.colors),
+        options: Array.isArray(d.options) ? d.options : [],
+        variants: Array.isArray(d.variants) ? d.variants : [],
       };
     });
   }, [dressesProp, liveDresses]);
@@ -308,6 +323,8 @@ export function CollectionShowcase({
   // Details & Buy-to-bag state
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [selectedSize, setSelectedSize] = useState('');
+  const [selectedColor, setSelectedColor] = useState('');
+  const [extraSelections, setExtraSelections] = useState<Record<string, string>>({});
   const [sizePrompt, setSizePrompt] = useState(false);
   const [buyAnimPhase, setBuyAnimPhase] = useState<BuyAnimPhase>('idle');
   const [buyingDressId, setBuyingDressId] = useState<string | null>(null);
@@ -1497,19 +1514,65 @@ export function CollectionShowcase({
 
     setSelectedIndex(dressIdx);
     setSelectedSize('');
+    setSelectedColor('');
+    setExtraSelections({});
     setSizePrompt(false);
     setDetailsOpen(true);
   };
 
   const activeDress = useMemo(() => dresses[selectedIndex] || dresses[0] || null, [dresses, selectedIndex]);
+  const activeDressOptions = useMemo(
+    () =>
+      activeDress
+        ? resolveShowcaseOptions({
+            sizes: activeDress.sizes,
+            colors: activeDress.colors,
+            options: activeDress.options,
+            productType: activeDress.productType,
+            name: activeDress.name,
+            fabric: activeDress.fabric,
+          })
+        : { sizes: [], colors: [], extraOptions: [], isFootwearSizing: false },
+    [activeDress]
+  );
+
+  // Auto-select first available color & extra options when switching or opening details
+  useEffect(() => {
+    if (!activeDress) return;
+    setSelectedColor((prev) =>
+      activeDressOptions.colors.includes(prev) ? prev : activeDressOptions.colors[0] || ''
+    );
+    setExtraSelections((prev) => {
+      const next: Record<string, string> = {};
+      for (const opt of activeDressOptions.extraOptions) {
+        next[opt.name] = opt.values.includes(prev[opt.name]) ? prev[opt.name] : opt.values[0] || '';
+      }
+      return next;
+    });
+  }, [activeDress, activeDressOptions]);
 
   // WhatsApp & Cart helpers
   const whatsappNumber =
     (settings?.whatsapp_number || '923709317114').replace(/[^0-9]/g, '') || '923709317114';
 
-  const buildWhatsappUrl = (dress: ShowcaseDress, sizeLabel: string) => {
+  const buildWhatsappUrl = (
+    dress: ShowcaseDress,
+    sizeLabel: string,
+    colorLabel = '',
+    extras: Record<string, string> = {}
+  ) => {
     const activePrice = dress.salePrice ?? dress.price;
-    const msg = `Assalam-o-Alaikum Outfits By KD, I would like to order "${dress.name}" (Size: ${sizeLabel}) — ${formatMoney(activePrice, currency)}.`;
+    const opts = resolveShowcaseOptions({
+      sizes: dress.sizes,
+      colors: dress.colors,
+      options: dress.options,
+      productType: dress.productType,
+      name: dress.name,
+      fabric: dress.fabric,
+    });
+    const summary = buildVariantSummary(sizeLabel, colorLabel, extras, opts.isFootwearSizing);
+    const detailPart = summary !== 'Standard' ? ` (${summary})` : '';
+    const msg = `Assalam-o-Alaikum Outfits By KD, I would like to order "${dress.name}"${detailPart} — ${formatMoney(activePrice, currency)}.`;
     return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
   };
 
@@ -1524,10 +1587,21 @@ export function CollectionShowcase({
   };
 
   const commitDressToCart = useCallback(
-    async (dress: ShowcaseDress, sizeLabel: string) => {
+    async (
+      dress: ShowcaseDress,
+      sizeLabel: string,
+      colorLabel = '',
+      extras: Record<string, string> = {}
+    ) => {
       try {
+        // Prefer real linked variant data straight from /api/showcase
+        const directVariant =
+          dress.productId && Array.isArray(dress.variants) && dress.variants.length > 0
+            ? findMatchingVariant(dress.variants, sizeLabel, colorLabel, extras)
+            : undefined;
+
         let storeProducts = catalogCacheRef.current;
-        if (!storeProducts && !previewMode) {
+        if (!directVariant && !storeProducts && !previewMode) {
           const res = await fetch('/api/collections/all?limit=48');
           if (res.ok) {
             const data = await res.json();
@@ -1543,18 +1617,57 @@ export function CollectionShowcase({
           storeProducts?.find((p) => p.title.toLowerCase() === dress.name.toLowerCase()) ||
           null;
 
+        const opts = resolveShowcaseOptions({
+          sizes: dress.sizes,
+          colors: dress.colors,
+          options: dress.options,
+          productType: dress.productType,
+          name: dress.name,
+          fabric: dress.fabric,
+        });
+
+        if (directVariant && dress.productId) {
+          const activePrice = dress.salePrice ?? dress.price;
+          const realProduct: Product = matchedProduct || {
+            id: Number(dress.productId),
+            title: dress.name,
+            slug: dress.id,
+            description: dress.description,
+            vendor: 'Outfits By KD',
+            product_type: dress.productType || 'Showcase',
+            tags: ['showcase'],
+            status: 'active',
+            is_featured: 1,
+            is_new: 0,
+            fabric: dress.fabric || '',
+            colors: opts.colors,
+            back_image: dress.backImage,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            images: [{ id: Number(dress.productId), product_id: Number(dress.productId), url: dress.frontImage, alt_text: dress.name, position: 0 }],
+            options: dress.options || [],
+            variants: dress.variants || [],
+          };
+          const chosenVariant = {
+            ...directVariant,
+            price: Number(directVariant.price || activePrice),
+            option1: sizeLabel || directVariant.option1,
+            option2: colorLabel || directVariant.option2,
+          };
+          await addToCart(realProduct, chosenVariant, 1, false);
+          return;
+        }
+
         if (matchedProduct && matchedProduct.variants.length > 0) {
           const matchedVariant =
-            matchedProduct.variants.find(
-              (v) =>
-                (v.option1 && v.option1.toLowerCase() === sizeLabel.toLowerCase()) ||
-                (v.option2 && v.option2.toLowerCase() === sizeLabel.toLowerCase())
-            ) || matchedProduct.variants[0];
+            findMatchingVariant(matchedProduct.variants, sizeLabel, colorLabel, extras) ||
+            matchedProduct.variants[0];
           await addToCart(matchedProduct, matchedVariant, 1, false);
           return;
         }
 
-        const syntheticId = -hashDressKey(`${dress.id}-${sizeLabel}`);
+        const summary = buildVariantSummary(sizeLabel, colorLabel, extras, opts.isFootwearSizing);
+        const syntheticId = -hashDressKey(`${dress.id}-${summary}`);
         const activePrice = dress.salePrice ?? dress.price;
         const syntheticProduct: Product = {
           id: syntheticId,
@@ -1562,17 +1675,18 @@ export function CollectionShowcase({
           slug: dress.id,
           description: dress.description,
           vendor: 'Outfits By KD',
-          product_type: 'Showcase',
+          product_type: dress.productType || 'Showcase',
           tags: ['showcase'],
           status: 'active',
           is_featured: 1,
           is_new: 0,
           fabric: dress.fabric || '',
+          colors: opts.colors,
           back_image: dress.backImage,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
           images: [{ id: syntheticId, product_id: syntheticId, url: dress.frontImage, alt_text: dress.name, position: 0 }],
-          options: [{ id: syntheticId, product_id: syntheticId, name: 'Size', position: 0, values: dress.sizes }],
+          options: dress.options?.length ? dress.options : [{ id: syntheticId, product_id: syntheticId, name: 'Size', position: 0, values: opts.sizes }],
           variants: [],
         };
         const syntheticVariant: ProductVariant = {
@@ -1582,8 +1696,9 @@ export function CollectionShowcase({
           price: activePrice,
           compare_at_price: dress.salePrice != null && dress.salePrice < dress.price ? dress.price : null,
           stock_quantity: 12,
-          weight: 0.6,
-          option1: sizeLabel,
+          weight: opts.isFootwearSizing ? 0.9 : 0.6,
+          option1: sizeLabel || summary,
+          option2: colorLabel || null,
           allow_backorder: 1,
           track_inventory: 0,
         };
@@ -1710,24 +1825,39 @@ export function CollectionShowcase({
       const commitOnce = () => {
         if (hasCommittedCartRef.current) return;
         hasCommittedCartRef.current = true;
-        commitDressToCartRef.current(buySnapshot.dress, buySnapshot.size);
+        commitDressToCartRef.current(
+          buySnapshot.dress,
+          buySnapshot.size,
+          buySnapshot.color,
+          buySnapshot.extraSelections
+        );
       };
 
       const buildExpressItem = (): ExpressCheckoutItem => {
         const d = buySnapshot.dress;
-        const syntheticId = -hashDressKey(`${d.id}-${buySnapshot.size}`);
+        const matchedVar =
+          d.productId && Array.isArray(d.variants) && d.variants.length > 0
+            ? findMatchingVariant(d.variants, buySnapshot.size, buySnapshot.color, buySnapshot.extraSelections)
+            : undefined;
+        const hasReal = Boolean(d.productId && matchedVar && matchedVar.id > 0);
+        const productId = hasReal ? Number(d.productId) : -hashDressKey(`${d.id}-${buySnapshot.variantLabel}`);
+        const variantId = hasReal ? Number(matchedVar!.id) : productId;
         const effectivePrice =
-          d.salePrice != null && d.salePrice > 0 && d.salePrice < d.price ? Number(d.salePrice) : Number(d.price);
+          matchedVar && Number(matchedVar.price) > 0
+            ? Number(matchedVar.price)
+            : d.salePrice != null && d.salePrice > 0 && d.salePrice < d.price
+              ? Number(d.salePrice)
+              : Number(d.price);
         return {
-          product_id: syntheticId,
-          variant_id: syntheticId,
+          product_id: productId,
+          variant_id: variantId,
           title: d.name,
-          variant_title: `Size: ${buySnapshot.size}`,
-          sku: `KD-${Math.abs(syntheticId)}`,
+          variant_title: buySnapshot.variantLabel,
+          sku: (hasReal && matchedVar?.sku) || `KD-${Math.abs(variantId)}`,
           price: effectivePrice,
           quantity: 1,
           image: d.frontImage,
-          weight: 0.6,
+          weight: matchedVar?.weight || 0.6,
         };
       };
 
@@ -1908,7 +2038,7 @@ export function CollectionShowcase({
 
   const handleBuyNow = () => {
     if (!activeDress || buyAnimPhase !== 'idle' || isAnimatingRef.current) return;
-    if (!selectedSize) {
+    if (activeDressOptions.sizes.length > 0 && !selectedSize) {
       setSizePrompt(true);
       return;
     }
@@ -1931,7 +2061,13 @@ export function CollectionShowcase({
       ? { left: cardRect.left, top: cardRect.top, width: cardRect.width, height: cardRect.height }
       : { left: window.innerWidth / 2 - cardWidth / 2, top: 160, width: cardWidth, height: cardHeight };
 
-    const waUrl = buildWhatsappUrl(activeDress, selectedSize);
+    const variantLabel = buildVariantSummary(
+      selectedSize,
+      selectedColor,
+      extraSelections,
+      activeDressOptions.isFootwearSizing
+    );
+    const waUrl = buildWhatsappUrl(activeDress, selectedSize, selectedColor, extraSelections);
 
     // Immediately close the details dashboard before the hanger/bag animation runs!
     setDetailsOpen(false);
@@ -1946,6 +2082,9 @@ export function CollectionShowcase({
       slotKey,
       dress: activeDress,
       size: selectedSize,
+      color: selectedColor,
+      extraSelections: { ...extraSelections },
+      variantLabel,
       waUrl,
       tier: viewportTier,
       startRect,
@@ -2232,7 +2371,7 @@ export function CollectionShowcase({
           if (buyAnimPhase === 'idle') setDetailsOpen(false);
         }}
         disableClose={buyAnimPhase !== 'idle'}
-        eyebrow="Atelier Piece Details"
+        eyebrow={activeDress?.productType ? `${activeDress.productType} Details` : 'Atelier Piece Details'}
         title={activeDress?.name || ''}
         mobileMaxHeightClass={buyAnimPhase !== 'idle' ? 'max-h-[60dvh] md:max-h-full' : 'max-h-[86dvh] md:max-h-full'}
       >
@@ -2256,8 +2395,8 @@ export function CollectionShowcase({
               containerClassName="h-[260px] sm:h-[300px] max-w-[300px]"
             />
 
-            {/* Price */}
-            <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
+            {/* Price & Fabric */}
+            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#E8E8E8] pb-4">
               <div className="flex items-baseline gap-3 tabular-nums">
                 <span className="text-2xl font-semibold text-[#1F2937]">
                   {formatMoney(activeEffectivePrice, currency)}
@@ -2268,41 +2407,126 @@ export function CollectionShowcase({
                   </span>
                 )}
               </div>
+              {activeDress.fabric && (
+                <span className="text-[11px] uppercase tracking-[0.14em] text-[#6B7280]">
+                  {activeDress.fabric}
+                </span>
+              )}
             </div>
 
-            {/* Sizes */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="uppercase tracking-[0.14em] text-[#6B7280]">
-                  Select Size {selectedSize ? `· ${selectedSize}` : ''}
+            {/* Dynamic Sizes */}
+            {activeDressOptions.sizes.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    {activeDressOptions.isFootwearSizing ? 'Select Size (EU)' : 'Select Size'}
+                    {selectedSize ? ` · ${formatShowcaseSize(selectedSize, activeDressOptions.isFootwearSizing)}` : ''}
+                  </span>
+                  {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {activeDressOptions.sizes.map((size) => {
+                    const active = selectedSize === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSize(size);
+                          setSizePrompt(false);
+                        }}
+                        className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          active
+                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            : sizePrompt
+                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
+                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Dynamic Colors */}
+            {activeDressOptions.colors.length > 0 && (
+              <div className="space-y-2">
+                <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
+                  Select Color{selectedColor ? ` · ${selectedColor}` : ''}
                 </span>
-                {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
+                <div className="flex flex-wrap gap-2">
+                  {activeDressOptions.colors.map((colorName) => {
+                    const active = selectedColor === colorName;
+                    const swatch = resolveColorSwatch(colorName);
+                    const light = isLightSwatch(swatch);
+                    return (
+                      <button
+                        key={colorName}
+                        type="button"
+                        onClick={() => setSelectedColor(colorName)}
+                        className={`min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer ${
+                          active
+                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                        }`}
+                      >
+                        {swatch && (
+                          <span
+                            className={`h-3.5 w-3.5 rounded-full shrink-0 border ${
+                              active ? 'border-white/70' : light ? 'border-[#9CA3AF]' : 'border-black/15'
+                            }`}
+                            style={{ backgroundColor: swatch }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{colorName}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {activeDress.sizes.map((size) => {
-                  const active = selectedSize === size;
-                  return (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSize(size);
-                        setSizePrompt(false);
-                      }}
-                      className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'border-[#1F2937] bg-[#1F2937] text-white'
-                          : sizePrompt
-                          ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                          : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            )}
+
+            {/* Any Extra Product Options */}
+            {activeDressOptions.extraOptions.map((opt) => {
+              const selectedVal = extraSelections[opt.name] || '';
+              return (
+                <div key={opt.name} className="space-y-2">
+                  <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
+                    Select {opt.name}{selectedVal ? ` · ${selectedVal}` : ''}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {opt.values.map((val) => {
+                      const active = selectedVal === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setExtraSelections((prev) => ({ ...prev, [opt.name]: val }))}
+                          className={`min-w-[50px] min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            active
+                              ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                              : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                          }`}
+                        >
+                          {val}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Description */}
+            {activeDress.description && activeDress.description.trim() && (
+              <p className="text-xs leading-relaxed text-[#4B5563]">
+                {activeDress.description}
+              </p>
+            )}
 
             {/* Direct Action Buttons: compact Buy Now + Add to Cart side by side, WhatsApp underneath */}
             <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
@@ -2320,13 +2544,21 @@ export function CollectionShowcase({
                   type="button"
                   disabled={buyAnimPhase !== 'idle'}
                   onClick={async () => {
-                    if (!selectedSize) {
+                    if (activeDressOptions.sizes.length > 0 && !selectedSize) {
                       setSizePrompt(true);
                       return;
                     }
                     const d = activeDress;
                     const chosenSize = selectedSize;
-                    await commitDressToCartRef.current(d, chosenSize);
+                    const chosenColor = selectedColor;
+                    const chosenExtras = { ...extraSelections };
+                    const summary = buildVariantSummary(
+                      chosenSize,
+                      chosenColor,
+                      chosenExtras,
+                      activeDressOptions.isFootwearSizing
+                    );
+                    await commitDressToCartRef.current(d, chosenSize, chosenColor, chosenExtras);
                     const sid = guestSessionId || `guest_${Date.now()}`;
                     const effectivePrice =
                       d.salePrice != null && d.salePrice > 0 && d.salePrice < d.price ? Number(d.salePrice) : Number(d.price);
@@ -2335,10 +2567,10 @@ export function CollectionShowcase({
                       body: JSON.stringify({
                         session_id: sid,
                         subtotal: effectivePrice,
-                        items: [{ title: d.name, variant_title: chosenSize, price: effectivePrice, quantity: 1, image: d.frontImage }],
+                        items: [{ title: d.name, variant_title: summary, price: effectivePrice, quantity: 1, image: d.frontImage }],
                       }),
                     }).catch(() => {});
-                    showToast(`${d.name} (${chosenSize}) added to cart`, 'success');
+                    showToast(`${d.name}${summary !== 'Standard' ? ` (${summary})` : ''} added to cart`, 'success');
                     setDetailsOpen(false);
                   }}
                   className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-1.5 border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
@@ -2351,11 +2583,11 @@ export function CollectionShowcase({
               <button
                 type="button"
                 onClick={() => {
-                  if (!selectedSize) {
+                  if (activeDressOptions.sizes.length > 0 && !selectedSize) {
                     setSizePrompt(true);
                     return;
                   }
-                  openWhatsappTab(buildWhatsappUrl(activeDress, selectedSize));
+                  openWhatsappTab(buildWhatsappUrl(activeDress, selectedSize, selectedColor, extraSelections));
                 }}
                 className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
               >

@@ -1,5 +1,8 @@
 import {
   DEFAULT_SHOWCASE_CONFIG,
+  extractProductColors,
+  extractProductSizes,
+  loadLinkedShowcaseProducts,
   loadShowcaseConfig,
   loadShowcaseSideMap,
   resolveShowcaseSideImage,
@@ -30,6 +33,9 @@ function buildSeedShowcase() {
       backImage: toShowcaseWebp(d.backImage),
       sideImage: toShowcaseWebp(d.sideImage),
       isCenter: Boolean(d.isDefaultCenter),
+      colors: [],
+      options: [],
+      variants: [],
     })),
     shoes: [],
     defaultCenterIndex: centerIdx >= 0 ? centerIdx : Math.min(3, Math.max(0, SEED_SHOWCASE_DRESSES.length - 1)),
@@ -37,24 +43,60 @@ function buildSeedShowcase() {
   };
 }
 
-function mapRow(r: any, sideMap: Record<string, string>) {
+function mapRow(r: any, sideMap: Record<string, string>, linkedProduct?: any) {
   const frontImage = toShowcaseWebp(r.front_image);
   const sideImage = toShowcaseWebp(resolveShowcaseSideImage(r, sideMap)) || frontImage;
   const backRaw = toShowcaseWebp(r.back_image);
+
+  const rowSizes = safeJsonParse<string[]>(r.sizes, []);
+  const liveSizes = linkedProduct ? extractProductSizes(linkedProduct) : [];
+  const sizes = liveSizes.length > 0 ? liveSizes : rowSizes;
+
+  const colors = linkedProduct ? extractProductColors(linkedProduct) : [];
+  const options = Array.isArray(linkedProduct?.options) ? linkedProduct.options : [];
+  const variants = Array.isArray(linkedProduct?.variants) ? linkedProduct.variants : [];
+
+  const firstVariant = variants[0];
+  const livePrice = firstVariant
+    ? Number(firstVariant.compare_at_price || firstVariant.price || 0)
+    : Number(linkedProduct?.price || 0);
+  const liveSale = firstVariant
+    ? firstVariant.compare_at_price && Number(firstVariant.compare_at_price) > Number(firstVariant.price)
+      ? Number(firstVariant.price)
+      : null
+    : linkedProduct?.sale_price !== undefined && linkedProduct?.sale_price !== null
+      ? Number(linkedProduct.sale_price)
+      : null;
+
+  const rowPrice = Number(r.price || 0);
+  const rowSale =
+    r.sale_price !== null && r.sale_price !== undefined && Number(r.sale_price) > 0 && Number(r.sale_price) < rowPrice
+      ? Number(r.sale_price)
+      : null;
+
+  const price = livePrice > 0 ? livePrice : rowPrice;
+  const salePrice =
+    livePrice > 0
+      ? liveSale !== null && liveSale > 0 && liveSale < price
+        ? liveSale
+        : null
+      : rowSale;
+
   return {
     id: r.key || `show-${r.id}`,
-    name: r.title,
+    name: linkedProduct?.title ? String(linkedProduct.title) : r.title,
+    productType: linkedProduct?.product_type ? String(linkedProduct.product_type) : '',
     frontImage,
     backImage: backRaw && backRaw !== frontImage ? backRaw : sideImage,
     sideImage,
-    price: Number(r.price || 0),
-    salePrice:
-      r.sale_price !== null && r.sale_price !== undefined && Number(r.sale_price) < Number(r.price)
-        ? Number(r.sale_price)
-        : null,
-    fabric: r.fabric || 'Atelier Fabric',
-    sizes: safeJsonParse<string[]>(r.sizes, ['S', 'M', 'L']),
-    description: r.description || '',
+    price,
+    salePrice,
+    fabric: linkedProduct?.fabric ? String(linkedProduct.fabric) : r.fabric || '',
+    sizes,
+    colors,
+    options,
+    variants,
+    description: linkedProduct?.description ? String(linkedProduct.description) : r.description || '',
     isCenter: Boolean(r.is_center),
     productId: r.product_id || null,
   };
@@ -81,8 +123,10 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
     const dressRows = validRows.filter((r: any) => !String(r.key || '').startsWith('kd-shoe-')).slice(0, SHOWCASE_MAX_ITEMS);
     const shoeRows = validRows.filter((r: any) => String(r.key || '').startsWith('kd-shoe-')).slice(0, SHOWCASE_MAX_ITEMS);
 
-    const dresses = dressRows.map((r: any) => mapRow(r, sideMap));
-    const shoes = shoeRows.map((r: any) => mapRow(r, sideMap));
+    const linkedProductMap = await loadLinkedShowcaseProducts(ctx.env, [...dressRows, ...shoeRows]);
+
+    const dresses = dressRows.map((r: any) => mapRow(r, sideMap, r.product_id ? linkedProductMap.get(Number(r.product_id)) : undefined));
+    const shoes = shoeRows.map((r: any) => mapRow(r, sideMap, r.product_id ? linkedProductMap.get(Number(r.product_id)) : undefined));
     const centerIdx = dresses.findIndex((d) => d.isCenter);
 
     return json(

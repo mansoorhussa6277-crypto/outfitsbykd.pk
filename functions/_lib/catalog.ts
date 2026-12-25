@@ -421,11 +421,75 @@ export async function hydrateProducts(env: Env, products: any[]): Promise<any[]>
       side_image: sideImage,
       tags: safeJsonParse<string[]>(p.tags, []),
       colors: safeJsonParse<string[]>(p.colors, []),
+      sizes: Array.isArray(p.sizes) ? p.sizes : safeJsonParse<string[]>(p.sizes, []),
       images: pImages,
       options: optMap.get(p.id) || [],
       variants: varMap.get(p.id) || [],
     };
   });
+}
+
+function dedupeStrings(values: unknown[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const val of values) {
+    const s = String(val ?? '').trim();
+    if (!s) continue;
+    const key = s.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  return out;
+}
+
+export function extractProductSizes(hydrated: any): string[] {
+  if (!hydrated) return [];
+  const options = Array.isArray(hydrated.options) ? hydrated.options : [];
+  const sizeOpt = options.find((op: any) => /\b(size|sizing|eu|uk|us)\b/i.test(String(op?.name || '')));
+  if (sizeOpt && Array.isArray(sizeOpt.values) && sizeOpt.values.length > 0) {
+    return dedupeStrings(sizeOpt.values);
+  }
+  const inlineSizes = Array.isArray(hydrated.sizes)
+    ? hydrated.sizes
+    : safeJsonParse<string[]>(hydrated.sizes, []);
+  if (inlineSizes.length > 0) return dedupeStrings(inlineSizes);
+  // Fallback to first option only if it is not a color option
+  const firstOpt = options[0];
+  if (firstOpt && !/\b(colou?r|shade|tone|finish)\b/i.test(String(firstOpt?.name || '')) && Array.isArray(firstOpt.values) && firstOpt.values.length > 0) {
+    return dedupeStrings(firstOpt.values);
+  }
+  return [];
+}
+
+export function extractProductColors(hydrated: any): string[] {
+  if (!hydrated) return [];
+  const inlineColors = Array.isArray(hydrated.colors)
+    ? hydrated.colors
+    : safeJsonParse<string[]>(hydrated.colors, []);
+  const options = Array.isArray(hydrated.options) ? hydrated.options : [];
+  const colorOptValues: unknown[] = [];
+  for (const op of options) {
+    if (/\b(colou?r|shade|tone|finish)\b/i.test(String(op?.name || '')) && Array.isArray(op?.values)) {
+      colorOptValues.push(...op.values);
+    }
+  }
+  return dedupeStrings([...inlineColors, ...colorOptValues]);
+}
+
+export async function loadLinkedShowcaseProducts(env: Env, rows: any[]): Promise<Map<number, any>> {
+  const map = new Map<number, any>();
+  if (!isSupabaseConfigured(env) || !Array.isArray(rows) || rows.length === 0) return map;
+  const linkedIds = [...new Set(rows.map((r) => Number(r?.product_id || 0)).filter((id) => Number.isFinite(id) && id > 0))];
+  if (linkedIds.length === 0) return map;
+  const db = getSupabaseAdmin(env);
+  const { data, error } = await db.from('products').select('*').in('id', linkedIds);
+  if (error || !Array.isArray(data) || data.length === 0) return map;
+  const hydratedList = await hydrateProducts(env, data);
+  for (const hp of hydratedList) {
+    map.set(Number(hp.id), hp);
+  }
+  return map;
 }
 
 export async function getAllSettings(env: Env): Promise<Record<string, any>> {
