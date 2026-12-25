@@ -55,6 +55,12 @@ export default defineConfig(() => {
             ) {
               return 'vendor-react';
             }
+            if (normalized.includes('/node_modules/lucide-react/')) {
+              return 'vendor-icons';
+            }
+            if (normalized.includes('/node_modules/@supabase/')) {
+              return 'vendor-supabase';
+            }
           },
         },
       },
