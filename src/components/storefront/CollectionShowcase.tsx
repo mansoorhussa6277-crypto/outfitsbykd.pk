@@ -70,7 +70,7 @@ const BAG_DIMS = {
 
 const CARD_WIDTH: Record<ViewportTier, number> = { mobile: 158, tablet: 192, desktop: 224 };
 const SIDE_SCALE_X: Record<ViewportTier, number> = { mobile: 0.44, tablet: 0.48, desktop: 0.50 };
-const OPEN_SCALE: Record<ViewportTier, number> = { mobile: 1.0, tablet: 1.06, desktop: 1.10 };
+const OPEN_SCALE: Record<ViewportTier, number> = { mobile: 1.09, tablet: 1.14, desktop: 1.19 };
 const MAX_STEP_X: Record<ViewportTier, number> = { mobile: 36, tablet: 46, desktop: 54 };
 const MIN_STEP_X: Record<ViewportTier, number> = { mobile: 22, tablet: 28, desktop: 34 };
 const CLEAR_GAP_PX: Record<ViewportTier, number> = { mobile: 10, tablet: 14, desktop: 18 };
@@ -539,7 +539,7 @@ export function CollectionShowcase({
   const cardWidth = CARD_WIDTH[viewportTier];
   const cardHeight = Math.round((cardWidth * 4) / 3);
   const hookOffsetY = Math.round(cardHeight * HOOK_TOP_RATIO);
-  const stageHeight = cardHeight + 76;
+  const stageHeight = cardHeight + 100;
 
   // Dynamic tight boutique rack geometry (fixed, zero sliding, guaranteed no clipping or overlap)
   const rackLayout = useMemo(() => {
@@ -630,6 +630,8 @@ export function CollectionShowcase({
     zIndex: Record<string, string>;
     sideVis: Record<string, string>;
     frontVis: Record<string, string>;
+    opacity: Record<string, string>;
+    filter: Record<string, string>;
   }>({
     rodLeft: '',
     rodWidth: '',
@@ -638,6 +640,8 @@ export function CollectionShowcase({
     zIndex: {},
     sideVis: {},
     frontVis: {},
+    opacity: {},
+    filter: {},
   });
   const renderedCentersRef = useRef<{
     centers: number[];
@@ -717,6 +721,7 @@ export function CollectionShowcase({
       cardWidth: cw,
       rackLayout: layout,
       hookOffsetY: hOffY,
+      viewportTier: tier,
       prefersReducedMotion: reduced,
       buyAnimPhase: phase,
       buyingDressId: buyId,
@@ -873,6 +878,24 @@ export function CollectionShowcase({
         if (styleCacheRef.current.zIndex[key] !== nextZ) {
           styleCacheRef.current.zIndex[key] = nextZ;
           slotEl.style.zIndex = nextZ;
+        }
+
+        // Keep the main/active garment razor-sharp while softly stepping back other garments
+        const isMainActive = isBuyingSlot || (activeTurnSlotIdx >= 0 && i === activeTurnSlotIdx);
+        const hasOpenFocus = activeTurnSlotIdx >= 0 && activeTurnBoost > 0.001;
+        const nextOpacity =
+          !hasOpenFocus || isMainActive ? '1' : (1 - 0.42 * activeTurnBoost).toFixed(3);
+        const nextFilter =
+          !hasOpenFocus || isMainActive || tier === 'mobile'
+            ? 'none'
+            : `blur(${(activeTurnBoost * 1.2).toFixed(2)}px) saturate(${(1 - 0.22 * activeTurnBoost).toFixed(2)}) brightness(${(1 - 0.04 * activeTurnBoost).toFixed(2)})`;
+        if (styleCacheRef.current.opacity[key] !== nextOpacity) {
+          styleCacheRef.current.opacity[key] = nextOpacity;
+          slotEl.style.opacity = nextOpacity;
+        }
+        if (styleCacheRef.current.filter[key] !== nextFilter) {
+          styleCacheRef.current.filter[key] = nextFilter;
+          slotEl.style.filter = nextFilter;
         }
       }
 
@@ -1118,6 +1141,8 @@ export function CollectionShowcase({
       zIndex: {},
       sideVis: {},
       frontVis: {},
+      opacity: {},
+      filter: {},
     };
     const activeKeys = new Set(wheelSlots.map((s) => s.slotKey));
     if (activeHoveredSlotRef.current && !activeKeys.has(activeHoveredSlotRef.current)) {
