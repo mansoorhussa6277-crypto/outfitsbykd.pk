@@ -79,6 +79,10 @@ export interface HeroSlide {
   fit: 'cover' | 'contain';
   focalX: number;
   focalY: number;
+  focalXDesktop?: number;
+  focalYDesktop?: number;
+  focalXMobile?: number;
+  focalYMobile?: number;
   overlayColor: string;
   overlayOpacity: number;
   eyebrow: string;

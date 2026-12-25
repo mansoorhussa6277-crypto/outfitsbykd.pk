@@ -101,6 +101,12 @@ export function StoreHeader() {
   const [megaOpenId, setMegaOpenId] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileAccordionId, setMobileAccordionId] = useState<number | null>(null);
+  const [logoImgError, setLogoImgError] = useState(false);
+
+  const logoUrl = String(settings?.logo_url || '').trim();
+  useEffect(() => {
+    setLogoImgError(false);
+  }, [logoUrl]);
 
   useEffect(() => {
     let rafId: number | null = null;
@@ -317,11 +323,14 @@ export function StoreHeader() {
               onClick={() => handleLink('/')}
               className="inline-flex items-center gap-2 md:gap-2.5 min-w-0 text-left cursor-pointer group"
             >
-              {settings?.logo_url ? (
+              {logoUrl && !logoImgError ? (
                 <img
-                  src={settings.logo_url}
-                  alt={settings.logo_text || 'Outfits By KD'}
-                  className="keep-round h-8 w-8 shrink-0 object-cover border border-[#E8E8E8] bg-[#F7F7F8]"
+                  src={logoUrl}
+                  alt={settings?.logo_text || 'Outfits By KD'}
+                  referrerPolicy="no-referrer"
+                  decoding="async"
+                  onError={() => setLogoImgError(true)}
+                  className="h-9 w-auto max-w-[112px] shrink-0 rounded-md object-contain bg-transparent"
                 />
               ) : (
                 <span className="keep-round flex h-8 w-8 shrink-0 items-center justify-center border border-[#E8E8E8] bg-[#1F2937] text-xs font-semibold tracking-wider text-white group-hover:bg-[#374151] transition-colors">
@@ -469,11 +478,14 @@ export function StoreHeader() {
           <div className="w-80 max-w-[85vw] bg-white h-full flex flex-col border-r border-[#E8E8E8] shadow-xl">
             <div className="flex items-center justify-between border-b border-[#E8E8E8] px-5 py-4">
               <span className="inline-flex items-center gap-2 text-sm font-semibold tracking-wider text-[#1F2937]">
-                {settings?.logo_url ? (
+                {logoUrl && !logoImgError ? (
                   <img
-                    src={settings.logo_url}
-                    alt={settings.logo_text || 'Outfits By KD'}
-                    className="keep-round h-7 w-7 object-cover border border-[#E8E8E8]"
+                    src={logoUrl}
+                    alt={settings?.logo_text || 'Outfits By KD'}
+                    referrerPolicy="no-referrer"
+                    decoding="async"
+                    onError={() => setLogoImgError(true)}
+                    className="h-8 w-auto max-w-[100px] rounded-md object-contain"
                   />
                 ) : (
                   <span className="keep-round flex h-7 w-7 items-center justify-center bg-[#1F2937] text-[11px] text-white">

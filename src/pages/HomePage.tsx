@@ -1,14 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, MessageCircle, RotateCcw, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
-import { hexToRgba, normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
+import { getHeroFocalPoint, hexToRgba, normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
 import { getReturnDays } from '../utils/returnPolicy';
 import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isBagKeyword, isFootwearImageUrl, isFootwearKeyword, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
-import { CollectionShowcase } from '../components/storefront/CollectionShowcase';
-import { ShoeShowcase3D } from '../components/showcase/ShoeShowcase3D';
 import type { BlogPost, HeroSlide, HomepageSection, Product, Review } from '../types/store';
+
+const loadCollectionShowcase = () =>
+  import('../components/storefront/CollectionShowcase').then((m) => ({ default: m.CollectionShowcase }));
+const loadShoeShowcase3D = () =>
+  import('../components/showcase/ShoeShowcase3D').then((m) => ({ default: m.ShoeShowcase3D }));
+
+const LazyCollectionShowcase = lazy(loadCollectionShowcase);
+const LazyShoeShowcase3D = lazy(loadShoeShowcase3D);
 
 function RevealSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <div className={className}>{children}</div>;
@@ -57,50 +63,104 @@ const HEADING_SIZE_CLASS: Record<HeroSlide['fontSize'], string> = {
   xl: 'text-[clamp(2.35rem,5.8vw,4.9rem)]',
 };
 
+const HERO_SLIDE_DURATION_MS = 680;
+
 function HeroBannerSlider({ section, navigate }: { section: HomepageSection; navigate: (to: string) => void }) {
   const { slides, slider } = normalizeHeroConfig(section);
   const visibleSlides = slides.filter((s) => s.visible !== false);
   const activeSlides = visibleSlides.length > 0 ? visibleSlides : slides;
-  const [slideIdx, setSlideIdx] = useState(0);
-  const hasInteractedRef = useRef(false);
+  const [slideState, setSlideState] = useState<{
+    currentIdx: number;
+    prevIdx: number | null;
+    direction: 'next' | 'prev';
+    animKey: number;
+  }>({ currentIdx: 0, prevIdx: null, direction: 'next', animKey: 0 });
+  const [preloadOthers, setPreloadOthers] = useState(false);
   const touchStartX = useRef<number | null>(null);
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const slideIdx = slideState.currentIdx >= activeSlides.length ? 0 : slideState.currentIdx;
+
+  const goToSlide = useCallback(
+    (targetIdx: number, direction: 'next' | 'prev') => {
+      if (activeSlides.length <= 1) return;
+      const safeTarget = ((targetIdx % activeSlides.length) + activeSlides.length) % activeSlides.length;
+      setSlideState((prev) => {
+        const cur = prev.currentIdx >= activeSlides.length ? 0 : prev.currentIdx;
+        if (safeTarget === cur) return prev;
+        return {
+          currentIdx: safeTarget,
+          prevIdx: cur,
+          direction,
+          animKey: prev.animKey + 1,
+        };
+      });
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = setTimeout(() => {
+        setSlideState((prev) => (prev.prevIdx === null ? prev : { ...prev, prevIdx: null }));
+      }, HERO_SLIDE_DURATION_MS + 40);
+    },
+    [activeSlides.length]
+  );
 
   useEffect(() => {
-    if (slideIdx >= activeSlides.length) {
-      setSlideIdx(0);
+    return () => {
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    };
+  }, []);
+
+  const slidesSignature = activeSlides
+    .map((s) => `${s.id}|${s.heroBannerDesktop || ''}|${s.heroBannerMobile || ''}`)
+    .join(';;');
+
+  // Preload non-active hero slides shortly after mount so transitions never blink or flash
+  useEffect(() => {
+    if (activeSlides.length <= 1) return;
+    const timer = setTimeout(() => {
+      setPreloadOthers(true);
+      activeSlides.slice(1).forEach((s) => {
+        const { displayDesktop, displayMobile } = resolveHeroBannerSources(s);
+        if (typeof window === 'undefined') return;
+        const src = window.innerWidth >= 768 ? displayDesktop : displayMobile;
+        if (src) {
+          const img = new Image();
+          img.decoding = 'async';
+          img.src = optimizeImageUrl(src, window.innerWidth >= 768 ? 1440 : 768);
+        }
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slidesSignature]);
+
+  useEffect(() => {
+    if (slideState.currentIdx >= activeSlides.length) {
+      setSlideState({ currentIdx: 0, prevIdx: null, direction: 'next', animKey: 0 });
     }
-  }, [activeSlides.length, slideIdx]);
+  }, [activeSlides.length, slideState.currentIdx]);
 
   useEffect(() => {
     if (!slider.autoplay || activeSlides.length <= 1) return;
     const timer = setInterval(() => {
-      hasInteractedRef.current = true;
-      setSlideIdx((prev) => (prev + 1) % activeSlides.length);
+      setSlideState((prev) => {
+        const cur = prev.currentIdx >= activeSlides.length ? 0 : prev.currentIdx;
+        const next = (cur + 1) % activeSlides.length;
+        return {
+          currentIdx: next,
+          prevIdx: cur,
+          direction: 'next',
+          animKey: prev.animKey + 1,
+        };
+      });
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = setTimeout(() => {
+        setSlideState((prev) => (prev.prevIdx === null ? prev : { ...prev, prevIdx: null }));
+      }, HERO_SLIDE_DURATION_MS + 40);
     }, Math.max(2000, slider.speedMs));
     return () => clearInterval(timer);
   }, [slider.autoplay, slider.speedMs, activeSlides.length]);
 
-  const current = activeSlides[slideIdx] || activeSlides[0];
-  if (!current) return null;
-
-  const verticalClass =
-    current.verticalAlign === 'top'
-      ? 'items-start pt-14 sm:pt-20 pb-10'
-      : current.verticalAlign === 'middle'
-      ? 'items-center py-12'
-      : 'items-end pt-12 pb-8 md:pb-[52px]';
-
-  const { displayDesktop, displayMobile } = resolveHeroBannerSources(current);
-  const rawText = (current.textColor || '').trim().toLowerCase();
-  const isDefaultOrWhite =
-    !rawText ||
-    rawText === '#fff' ||
-    rawText === '#ffffff' ||
-    rawText === '#f2efe9' ||
-    rawText === '#faf9f6' ||
-    rawText === '#f7f7f8' ||
-    rawText === '#1f2937';
-  const effectiveTextColor = isDefaultOrWhite ? '#EAE7E1' : current.textColor;
+  if (activeSlides.length === 0) return null;
 
   return (
     <section
@@ -111,7 +171,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           ['--hero-h-desktop' as any]: `${slider.heightDesktopVh}svh`,
         } as React.CSSProperties
       }
-      className={`relative w-full overflow-hidden bg-[#F7F7F8] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] flex ${verticalClass} select-none border-b border-[#E8E8E8]`}
+      className="relative w-full overflow-hidden bg-[#F7F7F8] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[#E8E8E8]"
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0]?.clientX ?? null;
       }}
@@ -121,94 +181,170 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
         const delta = endX - touchStartX.current;
         touchStartX.current = null;
         if (Math.abs(delta) > 40) {
-          hasInteractedRef.current = true;
-          setSlideIdx((prev) => (delta < 0 ? (prev + 1) % activeSlides.length : (prev - 1 + activeSlides.length) % activeSlides.length));
+          if (delta < 0) {
+            goToSlide(slideIdx + 1, 'next');
+          } else {
+            goToSlide(slideIdx - 1, 'prev');
+          }
         }
       }}
     >
-      {/* Desktop / PC hero image ONLY (no fallback to mobile) */}
-      {displayDesktop ? (
-        <img
-          key={`desktop-${current.id}-${displayDesktop}`}
-          src={optimizeImageUrl(displayDesktop, 1440)}
-          srcSet={buildImageSrcSet(displayDesktop, [768, 1024, 1280, 1440, 1920])}
-          sizes="100vw"
-          alt={current.heading || section.title}
-          loading="eager"
-          decoding="async"
-          fetchPriority="high"
-          referrerPolicy="no-referrer"
-          style={current.fit === 'cover' ? { objectPosition: `${current.focalX}% ${current.focalY}%` } : undefined}
-          className={`hidden md:block absolute inset-0 h-full w-full hero-slow-zoom ${current.fit === 'contain' ? 'object-contain bg-[#F7F7F8]' : 'object-cover'}`}
-        />
-      ) : (
-        <div
-          className="hidden md:block absolute inset-0 h-full w-full bg-gradient-to-br from-white via-[#F7F7F8] to-[#EFEFF1]"
-          aria-hidden="true"
-        />
-      )}
+      {activeSlides.map((slide, idx) => {
+        const isCurrent = idx === slideIdx;
+        const isPrev = slideState.prevIdx !== null && idx === slideState.prevIdx;
+        const isAnimating = slideState.prevIdx !== null && (isCurrent || isPrev);
+        const { displayDesktop, displayMobile } = resolveHeroBannerSources(slide);
+        const desktopFocal = getHeroFocalPoint(slide, 'desktop');
+        const mobileFocal = getHeroFocalPoint(slide, 'mobile');
 
-      {/* Mobile hero image ONLY (no fallback to desktop) */}
-      {displayMobile ? (
-        <img
-          key={`mobile-${current.id}-${displayMobile}`}
-          src={optimizeImageUrl(displayMobile, 768)}
-          srcSet={buildImageSrcSet(displayMobile, [400, 640, 768, 960])}
-          sizes="100vw"
-          alt={current.heading || section.title}
-          loading="eager"
-          decoding="async"
-          fetchPriority="high"
-          referrerPolicy="no-referrer"
-          style={current.fit === 'cover' ? { objectPosition: `${current.focalX}% ${current.focalY}%` } : undefined}
-          className={`block md:hidden absolute inset-0 h-full w-full hero-slow-zoom ${current.fit === 'contain' ? 'object-contain bg-[#F7F7F8]' : 'object-cover'}`}
-        />
-      ) : (
-        <div
-          className="block md:hidden absolute inset-0 h-full w-full bg-gradient-to-br from-white via-[#F7F7F8] to-[#EFEFF1]"
-          aria-hidden="true"
-        />
-      )}
+        const verticalClass =
+          slide.verticalAlign === 'top'
+            ? 'items-start pt-14 sm:pt-20 pb-10'
+            : slide.verticalAlign === 'middle'
+            ? 'items-center py-12'
+            : 'items-end pt-12 pb-8 md:pb-[52px]';
 
-      {/* Optional Overlay Tint (only rendered when opacity > 0%) */}
-      {current.overlayOpacity > 0 && (
-        <div
-          className="pointer-events-none absolute inset-0 z-[5]"
-          style={{ backgroundColor: hexToRgba(current.overlayColor || '#000000', current.overlayOpacity) }}
-          aria-hidden="true"
-        />
-      )}
+        const rawText = (slide.textColor || '').trim().toLowerCase();
+        const isDefaultOrWhite =
+          !rawText ||
+          rawText === '#fff' ||
+          rawText === '#ffffff' ||
+          rawText === '#f2efe9' ||
+          rawText === '#faf9f6' ||
+          rawText === '#f7f7f8' ||
+          rawText === '#1f2937';
+        const effectiveTextColor = isDefaultOrWhite ? '#EAE7E1' : slide.textColor;
 
-      {/* Slide Content: ONLY left-aligned main heading (soft dull white) & Shop Now button */}
-      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
-        <div
-          key={current.id}
-          className={`${hasInteractedRef.current ? 'hero-slide-enter ' : ''}flex flex-col items-start text-left gap-4 sm:gap-5 max-w-2xl mr-auto ml-0`}
-          style={{ color: effectiveTextColor }}
-        >
-          <h1
-            className={`${HEADING_SIZE_CLASS[current.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
-            style={{
-              color: effectiveTextColor,
-              textShadow: isDefaultOrWhite ? '0 1px 10px rgba(0, 0, 0, 0.28)' : 'none',
-            }}
+        let slideMotionClass = 'opacity-0 pointer-events-none z-0';
+        if (isCurrent) {
+          slideMotionClass = isAnimating
+            ? slideState.direction === 'next'
+              ? 'z-[2] hero-slide-in-right'
+              : 'z-[2] hero-slide-in-left'
+            : 'z-[2]';
+        } else if (isPrev) {
+          slideMotionClass =
+            slideState.direction === 'next'
+              ? 'z-[1] pointer-events-none hero-slide-out-left'
+              : 'z-[1] pointer-events-none hero-slide-out-right';
+        }
+
+        const shouldLoadEager = idx === 0 || isCurrent || isPrev || preloadOthers;
+
+        return (
+          <div
+            key={`${slide.id}-${isCurrent || isPrev ? slideState.animKey : 'idle'}`}
+            aria-hidden={!isCurrent}
+            className={`absolute inset-0 flex ${verticalClass} overflow-hidden ${slideMotionClass}`}
           >
-            {current.heading}
-          </h1>
-          {current.buttonText && (
-            <div className="flex flex-wrap items-center justify-start pt-1">
-              <button
-                type="button"
-                onClick={() => navigate(current.buttonLink || '/shop')}
-                className="inline-flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#1F2937] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] shadow-sm transition-colors duration-200 cursor-pointer"
+            {/* Desktop / PC hero image ONLY with independent PC focal point */}
+            {displayDesktop ? (
+              <img
+                src={optimizeImageUrl(displayDesktop, 1440)}
+                srcSet={buildImageSrcSet(displayDesktop, [768, 1024, 1280, 1440, 1920])}
+                sizes="100vw"
+                alt={slide.heading || section.title}
+                loading={shouldLoadEager ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={idx === 0 ? 'high' : 'auto'}
+                referrerPolicy="no-referrer"
+                style={
+                  slide.fit === 'cover'
+                    ? { objectPosition: `${desktopFocal.x}% ${desktopFocal.y}%` }
+                    : undefined
+                }
+                className={`hidden md:block absolute inset-0 h-full w-full ${
+                  isCurrent ? 'hero-slow-zoom ' : ''
+                }${slide.fit === 'contain' ? 'object-contain bg-[#F7F7F8]' : 'object-cover'}`}
+              />
+            ) : (
+              <div
+                className="hidden md:block absolute inset-0 h-full w-full bg-gradient-to-br from-white via-[#F7F7F8] to-[#EFEFF1]"
+                aria-hidden="true"
+              />
+            )}
+
+            {/* Mobile hero image ONLY with independent Mobile focal point */}
+            {displayMobile ? (
+              <img
+                src={optimizeImageUrl(displayMobile, 768)}
+                srcSet={buildImageSrcSet(displayMobile, [400, 640, 768, 960])}
+                sizes="100vw"
+                alt={slide.heading || section.title}
+                loading={shouldLoadEager ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={idx === 0 ? 'high' : 'auto'}
+                referrerPolicy="no-referrer"
+                style={
+                  slide.fit === 'cover'
+                    ? { objectPosition: `${mobileFocal.x}% ${mobileFocal.y}%` }
+                    : undefined
+                }
+                className={`block md:hidden absolute inset-0 h-full w-full ${
+                  isCurrent ? 'hero-slow-zoom ' : ''
+                }${slide.fit === 'contain' ? 'object-contain bg-[#F7F7F8]' : 'object-cover'}`}
+              />
+            ) : (
+              <div
+                className="block md:hidden absolute inset-0 h-full w-full bg-gradient-to-br from-white via-[#F7F7F8] to-[#EFEFF1]"
+                aria-hidden="true"
+              />
+            )}
+
+            {/* Optional Overlay Tint */}
+            {slide.overlayOpacity > 0 && (
+              <div
+                className="pointer-events-none absolute inset-0 z-[5]"
+                style={{ backgroundColor: hexToRgba(slide.overlayColor || '#000000', slide.overlayOpacity) }}
+                aria-hidden="true"
+              />
+            )}
+
+            {/* Slide Content */}
+            <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
+              <div
+                className="flex flex-col items-start text-left gap-4 sm:gap-5 max-w-2xl mr-auto ml-0"
+                style={{ color: effectiveTextColor }}
               >
-                <span>{current.buttonText}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+                {idx === 0 ? (
+                  <h1
+                    className={`${HEADING_SIZE_CLASS[slide.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
+                    style={{
+                      color: effectiveTextColor,
+                      textShadow: isDefaultOrWhite ? '0 1px 10px rgba(0, 0, 0, 0.28)' : 'none',
+                    }}
+                  >
+                    {slide.heading}
+                  </h1>
+                ) : (
+                  <h2
+                    className={`${HEADING_SIZE_CLASS[slide.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
+                    style={{
+                      color: effectiveTextColor,
+                      textShadow: isDefaultOrWhite ? '0 1px 10px rgba(0, 0, 0, 0.28)' : 'none',
+                    }}
+                  >
+                    {slide.heading}
+                  </h2>
+                )}
+                {slide.buttonText && (
+                  <div className="flex flex-wrap items-center justify-start pt-1">
+                    <button
+                      type="button"
+                      tabIndex={isCurrent ? 0 : -1}
+                      onClick={() => navigate(slide.buttonLink || '/shop')}
+                      className="inline-flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#1F2937] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] shadow-sm transition-colors duration-200 cursor-pointer"
+                    >
+                      <span>{slide.buttonText}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        );
+      })}
 
       {/* Slider Arrows */}
       {slider.showArrows && activeSlides.length > 1 && (
@@ -216,10 +352,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           <button
             type="button"
             aria-label="Previous banner slide"
-            onClick={() => {
-              hasInteractedRef.current = true;
-              setSlideIdx((prev) => (prev - 1 + activeSlides.length) % activeSlides.length);
-            }}
+            onClick={() => goToSlide(slideIdx - 1, 'prev')}
             className="keep-round hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 h-10 w-10 items-center justify-center border border-[#E8E8E8] bg-white/95 text-[#1F2937] hover:border-[#1F2937] hover:bg-[#F7F7F8] shadow-xs transition-colors cursor-pointer"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -227,10 +360,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           <button
             type="button"
             aria-label="Next banner slide"
-            onClick={() => {
-              hasInteractedRef.current = true;
-              setSlideIdx((prev) => (prev + 1) % activeSlides.length);
-            }}
+            onClick={() => goToSlide(slideIdx + 1, 'next')}
             className="keep-round hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 h-10 w-10 items-center justify-center border border-[#E8E8E8] bg-white/95 text-[#1F2937] hover:border-[#1F2937] hover:bg-[#F7F7F8] shadow-xs transition-colors cursor-pointer"
           >
             <ChevronRight className="h-5 w-5" />
@@ -246,10 +376,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
               key={s.id}
               type="button"
               aria-label={`Go to slide ${idx + 1}`}
-              onClick={() => {
-                hasInteractedRef.current = true;
-                setSlideIdx(idx);
-              }}
+              onClick={() => goToSlide(idx, idx > slideIdx ? 'next' : 'prev')}
               className={`h-1 rounded-full transition-all cursor-pointer ${
                 idx === slideIdx ? 'w-8 bg-[#1F2937]' : 'w-3 bg-[#1F2937]/25 hover:bg-[#1F2937]/60'
               }`}
@@ -399,9 +526,27 @@ export function HomePage() {
       loadHome(false);
     };
     window.addEventListener('obkd:catalog-updated', onCatalogUpdated);
+    // Warm up lazy showcase chunks when the main thread is idle so scrolling down feels instant
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const prefetchShowcases = () => {
+      loadCollectionShowcase().catch(() => {});
+      loadShoeShowcase3D().catch(() => {});
+    };
+    let idleId: number | null = null;
+    let timeoutId: number | null = null;
+    if (typeof w.requestIdleCallback === 'function') {
+      idleId = w.requestIdleCallback(prefetchShowcases, { timeout: 1500 });
+    } else {
+      timeoutId = window.setTimeout(prefetchShowcases, 800);
+    }
     return () => {
       cancelled = true;
       window.removeEventListener('obkd:catalog-updated', onCatalogUpdated);
+      if (idleId !== null) w.cancelIdleCallback?.(idleId);
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
     };
   }, []);
 
@@ -507,9 +652,13 @@ export function HomePage() {
                     </a>
                   </div>
                 </div>
-                <CollectionShowcase embedded />
+                <Suspense fallback={<div className="min-h-[380px] w-full bg-[#FFFFFF]" aria-hidden="true" />}>
+                  <LazyCollectionShowcase embedded />
+                </Suspense>
                 <div className="mt-2 md:mt-4">
-                  <ShoeShowcase3D />
+                  <Suspense fallback={<div className="min-h-[360px] w-full bg-[#FFFFFF]" aria-hidden="true" />}>
+                    <LazyShoeShowcase3D />
+                  </Suspense>
                 </div>
               </div>
             );
@@ -564,7 +713,6 @@ export function HomePage() {
                                   isFootwear={isFootwearCol}
                                   autoContainWide
                                   objectPosition={isContainedCol ? '50% 50%' : '50% 0%'}
-                                  eager
                                   className="h-full w-full"
                                   imgClassName={
                                     isContainedCol

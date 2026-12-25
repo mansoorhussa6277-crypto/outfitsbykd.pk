@@ -53,6 +53,10 @@ export function createDefaultHeroSlide(overrides: Partial<HeroSlide> = {}): Hero
     fit: 'cover',
     focalX: 50,
     focalY: 35,
+    focalXDesktop: overrides.focalXDesktop ?? overrides.focalX ?? 50,
+    focalYDesktop: overrides.focalYDesktop ?? overrides.focalY ?? 35,
+    focalXMobile: overrides.focalXMobile ?? overrides.focalX ?? 50,
+    focalYMobile: overrides.focalYMobile ?? overrides.focalY ?? 35,
     overlayColor: '#FFFFFF',
     overlayOpacity: 0,
     eyebrow: '',
@@ -125,6 +129,10 @@ export function normalizeHeroConfig(section?: Partial<HomepageSection> | null): 
         fit: s.fit === 'contain' ? 'contain' : 'cover',
         focalX: clampNum(s.focalX, 0, 100, 50),
         focalY: clampNum(s.focalY, 0, 100, 35),
+        focalXDesktop: clampNum(s.focalXDesktop ?? s.focalX, 0, 100, 50),
+        focalYDesktop: clampNum(s.focalYDesktop ?? s.focalY, 0, 100, 35),
+        focalXMobile: clampNum(s.focalXMobile ?? s.focalX, 0, 100, 50),
+        focalYMobile: clampNum(s.focalYMobile ?? s.focalY, 0, 100, 35),
         overlayColor: s.overlayColor || '#FFFFFF',
         overlayOpacity: clampNum(s.overlayOpacity, 0, 85, 0),
         eyebrow: '',
@@ -190,6 +198,23 @@ function clampNum(val: unknown, min: number, max: number, fallback: number): num
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
+}
+
+export function getHeroFocalPoint(
+  slide: Partial<HeroSlide> | null | undefined,
+  device: 'desktop' | 'mobile'
+): { x: number; y: number } {
+  if (!slide) return { x: 50, y: 35 };
+  if (device === 'mobile') {
+    return {
+      x: clampNum(slide.focalXMobile ?? slide.focalX, 0, 100, 50),
+      y: clampNum(slide.focalYMobile ?? slide.focalY, 0, 100, 35),
+    };
+  }
+  return {
+    x: clampNum(slide.focalXDesktop ?? slide.focalX, 0, 100, 50),
+    y: clampNum(slide.focalYDesktop ?? slide.focalY, 0, 100, 35),
+  };
 }
 
 export function hexToRgba(hex: string, opacityPct: number): string {

@@ -125,6 +125,62 @@
   animation: heroSlideFadeUp 0.35s ease-out forwards;
 }
 
+@keyframes heroSlideInRight {
+  0% {
+    transform: translate3d(100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes heroSlideOutLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes heroSlideInLeft {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes heroSlideOutRight {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.hero-slide-in-right {
+  animation: heroSlideInRight 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+.hero-slide-out-left {
+  animation: heroSlideOutLeft 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+.hero-slide-in-left {
+  animation: heroSlideInLeft 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+.hero-slide-out-right {
+  animation: heroSlideOutRight 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
 @keyframes showcaseGentleSway {
   0% {
     transform: rotate(-1.6deg);
@@ -316,16 +372,14 @@
 @keyframes adminFadeIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .admin-fade-in {
-  animation: adminFadeIn 180ms ease-out both;
+  animation: adminFadeIn 160ms ease-out;
 }
 
 /* Unified clean white boutique theme for Admin Console & AI Editor */
@@ -336,29 +390,35 @@
   font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-.admin-theme h1,
-.admin-theme h2,
-.admin-theme h3,
-.admin-theme .font-display {
+.admin-theme-modal {
+  color-scheme: light;
+  color: #1F2937;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-.admin-theme input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-.admin-theme select,
-.admin-theme textarea {
+:is(.admin-theme, .admin-theme-modal) h1,
+:is(.admin-theme, .admin-theme-modal) h2,
+:is(.admin-theme, .admin-theme-modal) h3,
+:is(.admin-theme, .admin-theme-modal) .font-display {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:is(.admin-theme, .admin-theme-modal) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+:is(.admin-theme, .admin-theme-modal) select,
+:is(.admin-theme, .admin-theme-modal) textarea {
   background-color: #FFFFFF;
   border-color: #E8E8E8;
   color: #1F2937;
 }
 
-.admin-theme input::placeholder,
-.admin-theme textarea::placeholder {
+:is(.admin-theme, .admin-theme-modal) input::placeholder,
+:is(.admin-theme, .admin-theme-modal) textarea::placeholder {
   color: #9CA3AF;
 }
 
-.admin-theme input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
-.admin-theme select:focus,
-.admin-theme textarea:focus {
+:is(.admin-theme, .admin-theme-modal) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
+:is(.admin-theme, .admin-theme-modal) select:focus,
+:is(.admin-theme, .admin-theme-modal) textarea:focus {
   border-color: #1F2937;
   outline: none;
 }

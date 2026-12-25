@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
@@ -9,6 +9,7 @@ export function StoreFooter() {
   const { settings, menus, navigate, lang, setLang, currency, setCurrency, showToast, t } = useStore();
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [footerLogoError, setFooterLogoError] = useState(false);
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +45,10 @@ export function StoreFooter() {
   const footerLogoUrl = String(settings?.footer_logo_url || '').trim() || String(settings?.logo_url || '').trim();
   const footerLogoText = String(settings?.footer_logo_text || '').trim() || String(settings?.logo_text || '').trim() || 'OUTFITS BY KD';
 
+  useEffect(() => {
+    setFooterLogoError(false);
+  }, [footerLogoUrl]);
+
   const renderFooterLink = (item: { id: number; label: string; url: string }) => {
     const href = String(item.url || '').trim() || '/';
     const isExternal = /^(https?:\/\/|mailto:|tel:)/i.test(href);
@@ -77,11 +82,15 @@ export function StoreFooter() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 border-b border-[#E8E8E8] pb-10">
           <div className="space-y-3 max-w-md">
             <div className="flex items-center gap-3">
-              {footerLogoUrl ? (
+              {footerLogoUrl && !footerLogoError ? (
                 <img
                   src={footerLogoUrl}
                   alt={footerLogoText}
-                  className="keep-round h-9 w-9 shrink-0 object-cover border border-[#E8E8E8] bg-white"
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => setFooterLogoError(true)}
+                  className="h-10 w-auto max-w-[140px] shrink-0 rounded-md object-contain bg-transparent"
                 />
               ) : (
                 <span className="keep-round flex h-9 w-9 shrink-0 items-center justify-center bg-[#1F2937] text-xs font-semibold tracking-wider text-white">

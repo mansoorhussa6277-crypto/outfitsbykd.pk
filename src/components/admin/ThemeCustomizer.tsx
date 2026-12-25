@@ -22,6 +22,7 @@ import {
   compressFileToWebP,
   createDefaultHeroSlide,
   DEFAULT_HERO_SLIDER,
+  getHeroFocalPoint,
   hexToRgba,
   normalizeHeroConfig,
   resolveHeroBannerSources,
@@ -484,8 +485,16 @@ export function ThemeCustomizer({
             )}
 
             <div className="flex items-center justify-between border-b border-[#E8E8E8] bg-white px-4 py-2 text-[10px]">
-              <span className="font-semibold tracking-wider text-[#1F2937]">
-                {settings?.logo_text || 'OUTFITS BY KD'}
+              <span className="inline-flex items-center gap-1.5 font-semibold tracking-wider text-[#1F2937]">
+                {settings?.logo_url ? (
+                  <img
+                    src={settings.logo_url}
+                    alt={settings?.logo_text || 'Outfits By KD'}
+                    referrerPolicy="no-referrer"
+                    className="h-5 w-auto max-w-[64px] object-contain"
+                  />
+                ) : null}
+                <span>{settings?.logo_text || 'OUTFITS BY KD'}</span>
               </span>
               {previewDevice === 'desktop' ? (
                 <div className="flex gap-3 text-[#6B7280]">
@@ -517,20 +526,23 @@ export function ThemeCustomizer({
                       : 'items-center py-6'
                   }`}
                 >
-                  {previewImg ? (
-                    <img
-                      src={previewImg}
-                      alt="Hero preview"
-                      style={
-                        previewSlide.fit === 'cover'
-                          ? { objectPosition: `${previewSlide.focalX}% ${previewSlide.focalY}%` }
-                          : undefined
-                      }
-                      className={`absolute inset-0 h-full w-full ${
-                        previewSlide.fit === 'contain' ? 'object-contain bg-[#F7F7F8]' : 'object-cover'
-                      }`}
-                    />
-                  ) : (
+                  {previewImg ? (() => {
+                    const previewFocal = getHeroFocalPoint(previewSlide, previewDevice);
+                    return (
+                      <img
+                        src={previewImg}
+                        alt="Hero preview"
+                        style={
+                          previewSlide.fit === 'cover'
+                            ? { objectPosition: `${previewFocal.x}% ${previewFocal.y}%` }
+                            : undefined
+                        }
+                        className={`absolute inset-0 h-full w-full ${
+                          previewSlide.fit === 'contain' ? 'object-contain bg-[#F7F7F8]' : 'object-cover'
+                        }`}
+                      />
+                    );
+                  })() : (
                     <div
                       className="absolute inset-0 h-full w-full bg-[radial-gradient(circle_at_top_right,#FFFFFF_0%,#F7F7F8_55%,#EFEFEF_100%)]"
                       aria-hidden="true"
@@ -752,10 +764,15 @@ export function ThemeCustomizer({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Desktop Banner Uploader */}
-                <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-4 space-y-3 flex flex-col">
+                <div
+                  onClick={() => setPreviewDevice('desktop')}
+                  className={`rounded-xl border bg-[#F7F7F8] p-4 space-y-3 flex flex-col cursor-pointer transition-colors ${
+                    previewDevice === 'desktop' ? 'border-[#1F2937] ring-1 ring-[#1F2937]/15' : 'border-[#E8E8E8] hover:border-[#D1D5DB]'
+                  }`}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-xs font-semibold text-[#1F2937]">Desktop Banner</p>
+                      <p className="text-xs font-semibold text-[#1F2937]">Desktop Banner (PC)</p>
                       <p className="text-[11px] text-[#6B7280]">Recommended 1920 × 800 px</p>
                     </div>
                     <AdminBadge
@@ -770,14 +787,17 @@ export function ThemeCustomizer({
                   </div>
 
                   <div className="aspect-[16/9] w-full overflow-hidden rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center">
-                    {currentBannerSources.displayDesktop ? (
-                      <img
-                        src={currentBannerSources.displayDesktop}
-                        alt="Desktop banner preview"
-                        style={{ objectPosition: `${currentSlide.focalX}% ${currentSlide.focalY}%` }}
-                        className={`h-full w-full ${currentSlide.fit === 'contain' ? 'object-contain' : 'object-cover'}`}
-                      />
-                    ) : (
+                    {currentBannerSources.displayDesktop ? (() => {
+                      const df = getHeroFocalPoint(currentSlide, 'desktop');
+                      return (
+                        <img
+                          src={currentBannerSources.displayDesktop}
+                          alt="Desktop banner preview"
+                          style={{ objectPosition: `${df.x}% ${df.y}%` }}
+                          className={`h-full w-full ${currentSlide.fit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                        />
+                      );
+                    })() : (
                       <span className="text-[11px] text-[#6B7280]">No Desktop Banner</span>
                     )}
                   </div>
@@ -800,7 +820,11 @@ export function ThemeCustomizer({
                       variant="outline"
                       className="flex-1"
                       disabled={uploadingTarget !== null}
-                      onClick={() => desktopInputRef.current?.click()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewDevice('desktop');
+                        desktopInputRef.current?.click();
+                      }}
                     >
                       <Upload className="h-3.5 w-3.5" />
                       <span>
@@ -816,7 +840,10 @@ export function ThemeCustomizer({
                       size="sm"
                       variant="danger"
                       disabled={!currentBannerSources.hasDesktopOwn || uploadingTarget !== null}
-                      onClick={() => handleSlideImageDelete('desktop')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSlideImageDelete('desktop');
+                      }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </AdminButton>
@@ -824,7 +851,12 @@ export function ThemeCustomizer({
                 </div>
 
                 {/* Mobile Banner Uploader */}
-                <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-4 space-y-3 flex flex-col">
+                <div
+                  onClick={() => setPreviewDevice('mobile')}
+                  className={`rounded-xl border bg-[#F7F7F8] p-4 space-y-3 flex flex-col cursor-pointer transition-colors ${
+                    previewDevice === 'mobile' ? 'border-[#1F2937] ring-1 ring-[#1F2937]/15' : 'border-[#E8E8E8] hover:border-[#D1D5DB]'
+                  }`}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold text-[#1F2937]">Mobile Banner</p>
@@ -842,14 +874,17 @@ export function ThemeCustomizer({
                   </div>
 
                   <div className="aspect-[4/5] max-h-36 mx-auto w-28 overflow-hidden rounded-lg border border-[#E8E8E8] bg-white flex items-center justify-center">
-                    {currentBannerSources.displayMobile ? (
-                      <img
-                        src={currentBannerSources.displayMobile}
-                        alt="Mobile banner preview"
-                        style={{ objectPosition: `${currentSlide.focalX}% ${currentSlide.focalY}%` }}
-                        className={`h-full w-full ${currentSlide.fit === 'contain' ? 'object-contain' : 'object-cover'}`}
-                      />
-                    ) : (
+                    {currentBannerSources.displayMobile ? (() => {
+                      const mf = getHeroFocalPoint(currentSlide, 'mobile');
+                      return (
+                        <img
+                          src={currentBannerSources.displayMobile}
+                          alt="Mobile banner preview"
+                          style={{ objectPosition: `${mf.x}% ${mf.y}%` }}
+                          className={`h-full w-full ${currentSlide.fit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                        />
+                      );
+                    })() : (
                       <span className="text-[10px] text-[#6B7280]">No Mobile Banner</span>
                     )}
                   </div>
@@ -872,7 +907,11 @@ export function ThemeCustomizer({
                       variant="outline"
                       className="flex-1"
                       disabled={uploadingTarget !== null}
-                      onClick={() => mobileInputRef.current?.click()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewDevice('mobile');
+                        mobileInputRef.current?.click();
+                      }}
                     >
                       <Upload className="h-3.5 w-3.5" />
                       <span>
@@ -888,7 +927,10 @@ export function ThemeCustomizer({
                       size="sm"
                       variant="danger"
                       disabled={!currentBannerSources.hasMobileOwn || uploadingTarget !== null}
-                      onClick={() => handleSlideImageDelete('mobile')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSlideImageDelete('mobile');
+                      }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </AdminButton>
@@ -942,37 +984,77 @@ export function ThemeCustomizer({
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#374151] inline-flex items-center gap-1">
-                      <Crosshair className="h-3.5 w-3.5 text-[#1F2937]" /> Focal Point
-                    </span>
-                    <span className="font-mono text-[11px] text-[#6B7280]">
-                      {currentSlide.focalX}% · {currentSlide.focalY}%
-                    </span>
-                  </div>
-                  <div
-                    onClick={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const fx = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
-                      const fy = Math.max(0, Math.min(100, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
-                      updateSlide({ focalX: fx, focalY: fy });
-                    }}
-                    className="relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] cursor-crosshair"
-                  >
-                    {currentBannerSources.displayDesktop ? (
-                      <img src={currentBannerSources.displayDesktop} alt="Focal target" className="h-full w-full object-contain" />
-                    ) : (
-                      <div className="h-full w-full flex items-center justify-center text-[10px] text-[#6B7280]">
-                        Default Studio Canvas
+                {(() => {
+                  const isMobileTarget = previewDevice === 'mobile';
+                  const activeFocal = getHeroFocalPoint(currentSlide, previewDevice);
+                  const targetImg = isMobileTarget
+                    ? currentBannerSources.displayMobile
+                    : currentBannerSources.displayDesktop;
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-[#374151] inline-flex items-center gap-1">
+                          <Crosshair className="h-3.5 w-3.5 text-[#1F2937]" /> Focal Point
+                        </span>
+                        <div className="inline-flex rounded-md border border-[#E8E8E8] bg-[#F7F7F8] p-0.5 text-[10px]">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDevice('desktop')}
+                            className={`rounded px-2 py-0.5 font-medium cursor-pointer transition-colors ${
+                              !isMobileTarget ? 'bg-[#1F2937] text-white' : 'text-[#6B7280] hover:text-[#1F2937]'
+                            }`}
+                          >
+                            PC
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDevice('mobile')}
+                            className={`rounded px-2 py-0.5 font-medium cursor-pointer transition-colors ${
+                              isMobileTarget ? 'bg-[#1F2937] text-white' : 'text-[#6B7280] hover:text-[#1F2937]'
+                            }`}
+                          >
+                            Mobile
+                          </button>
+                        </div>
+                        <span className="font-mono text-[11px] text-[#6B7280]">
+                          {activeFocal.x}% · {activeFocal.y}%
+                        </span>
                       </div>
-                    )}
-                    <span
-                      className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#1F2937] shadow"
-                      style={{ left: `${currentSlide.focalX}%`, top: `${currentSlide.focalY}%` }}
-                    />
-                  </div>
-                </div>
+                      <div
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const fx = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+                          const fy = Math.max(0, Math.min(100, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
+                          if (isMobileTarget) {
+                            updateSlide({ focalXMobile: fx, focalYMobile: fy });
+                          } else {
+                            updateSlide({ focalXDesktop: fx, focalYDesktop: fy, focalX: fx, focalY: fy });
+                          }
+                        }}
+                        className={`relative w-full overflow-hidden rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] cursor-crosshair ${
+                          isMobileTarget ? 'aspect-[4/5] max-h-48 mx-auto w-auto' : 'aspect-[16/10]'
+                        }`}
+                      >
+                        {targetImg ? (
+                          <img src={targetImg} alt={isMobileTarget ? 'Mobile focal target' : 'PC focal target'} className="h-full w-full object-contain" />
+                        ) : (
+                          <div className="h-full w-full flex items-center justify-center text-[10px] text-[#6B7280] px-2 text-center">
+                            {isMobileTarget ? 'Upload Mobile Banner' : 'Upload Desktop Banner'}
+                          </div>
+                        )}
+                        <span
+                          className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#1F2937] shadow"
+                          style={{ left: `${activeFocal.x}%`, top: `${activeFocal.y}%` }}
+                        />
+                      </div>
+                      <p className="text-[10px] text-[#6B7280]">
+                        {isMobileTarget
+                          ? 'Editing Mobile focal point only — PC focal point stays separate.'
+                          : 'Editing PC focal point only — Mobile focal point stays separate.'}
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
             </AdminCard>
 

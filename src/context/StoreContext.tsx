@@ -520,26 +520,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshBootstrap]);
 
-  // Log one lightweight website visit per browser session for Marketing visibility
+  // Log one lightweight website visit per browser session after initial paint is idle
   useEffect(() => {
     const path = (routePath.split('?')[0] || '/').trim();
     if (path.startsWith('/admin')) return;
-    try {
-      const key = 'obkd_visit_logged_v1';
-      if (window.sessionStorage.getItem(key) === '1') return;
-      window.sessionStorage.setItem(key, '1');
-      fetch('/api/visit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          path,
-          referrer: document.referrer || '',
-          device: window.innerWidth < 768 ? 'Mobile' : 'Desktop',
-        }),
-      }).catch(() => {});
-    } catch {
-      // ignore sessionStorage / network errors
+    const sendVisit = () => {
+      try {
+        const key = 'obkd_visit_logged_v1';
+        if (window.sessionStorage.getItem(key) === '1') return;
+        window.sessionStorage.setItem(key, '1');
+        fetch('/api/visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path,
+            referrer: document.referrer || '',
+            device: window.innerWidth < 768 ? 'Mobile' : 'Desktop',
+          }),
+        }).catch(() => {});
+      } catch {
+        // ignore sessionStorage / network errors
+      }
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(sendVisit, { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
     }
+    const timer = window.setTimeout(sendVisit, 1500);
+    return () => window.clearTimeout(timer);
   }, [routePath]);
 
   // Verify cart prices & stock against server when opening bag or navigating

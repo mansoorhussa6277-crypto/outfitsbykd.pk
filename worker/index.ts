@@ -536,6 +536,8 @@ export default {
         if (ct.includes('text/html')) {
           headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
           headers.set('Pragma', 'no-cache');
+        } else if (assetRes.ok && url.pathname.startsWith('/assets/')) {
+          headers.set('Cache-Control', 'public, max-age=31536000, immutable');
         }
         return new Response(assetRes.body, {
           status: assetRes.status,

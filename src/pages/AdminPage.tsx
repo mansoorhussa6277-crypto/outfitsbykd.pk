@@ -131,6 +131,36 @@ type AdminTab =
   | 'theme'
   | 'ai-editor';
 
+const ADMIN_TAB_SET = new Set<AdminTab>([
+  'dashboard',
+  'products',
+  'showcase',
+  'categories',
+  'orders',
+  'hero',
+  'settings',
+  'payments',
+  'inventory',
+  'collections',
+  'customers',
+  'discounts',
+  'reviews',
+  'marketing',
+  'theme',
+  'ai-editor',
+]);
+
+function parseAdminTabFromPath(rawPath: string): AdminTab {
+  const pathname = (String(rawPath || '').split('?')[0] || '').replace(/\/+$/, '');
+  if (!pathname.startsWith('/admin/')) return 'dashboard';
+  const seg = pathname.slice('/admin/'.length).split('/')[0].toLowerCase() as AdminTab;
+  return ADMIN_TAB_SET.has(seg) ? seg : 'dashboard';
+}
+
+function getAdminTabPath(tab: AdminTab): string {
+  return `/admin/${tab}`;
+}
+
 interface AdminToastItem {
   id: number;
   message: string;
@@ -152,7 +182,7 @@ function PanelSkeleton() {
 }
 
 export function AdminPage() {
-  const { settings, navigate, refreshBootstrap } = useStore();
+  const { settings, routePath, navigate, refreshBootstrap } = useStore();
   const [authLoading, setAuthLoading] = useState(true);
   const [needsClaim, setNeedsClaim] = useState(false);
   const [envPasscodeSet, setEnvPasscodeSet] = useState(false);
@@ -170,12 +200,19 @@ export function AdminPage() {
   const [authError, setAuthError] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  // Navigation & Topbar
-  const [tab, setTab] = useState<AdminTab>('dashboard');
+  // Navigation & Topbar (synced with /admin/<tab> URL so hard refresh keeps the same page)
+  const [tab, setTab] = useState<AdminTab>(() =>
+    typeof window !== 'undefined' ? parseAdminTabFromPath(window.location.pathname) : 'dashboard'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [topbarSearch, setTopbarSearch] = useState('');
   const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('today');
   const mainScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const nextFromUrl = parseAdminTabFromPath(routePath);
+    setTab((curr) => (curr === nextFromUrl ? curr : nextFromUrl));
+  }, [routePath]);
 
   useEffect(() => {
     if (mainScrollRef.current) {
@@ -687,6 +724,10 @@ export function AdminPage() {
   const selectTab = (next: AdminTab) => {
     setTab(next);
     setMobileMenuOpen(false);
+    const targetPath = getAdminTabPath(next);
+    if (window.location.pathname !== targetPath) {
+      navigate(targetPath);
+    }
   };
 
   return (
@@ -725,11 +766,16 @@ export function AdminPage() {
             {primaryNav.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
+              const href = getAdminTabPath(item.id);
               return (
-                <button
+                <a
                   key={item.id}
-                  type="button"
-                  onClick={() => selectTab(item.id)}
+                  href={href}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    selectTab(item.id);
+                  }}
                   className={`relative flex w-full items-center justify-between gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 cursor-pointer ${
                     active
                       ? 'bg-[#F3F4F6] text-[#1F2937]'
@@ -749,7 +795,7 @@ export function AdminPage() {
                   {item.badge ? (
                     <AdminBadge tone="dark">{item.badge}</AdminBadge>
                   ) : null}
-                </button>
+                </a>
               );
             })}
           </div>
@@ -762,11 +808,16 @@ export function AdminPage() {
             {secondaryNav.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
+              const href = getAdminTabPath(item.id);
               return (
-                <button
+                <a
                   key={item.id}
-                  type="button"
-                  onClick={() => selectTab(item.id)}
+                  href={href}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    selectTab(item.id);
+                  }}
                   className={`relative flex w-full items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-150 cursor-pointer ${
                     active
                       ? 'bg-[#F3F4F6] text-[#1F2937]'
@@ -786,7 +837,7 @@ export function AdminPage() {
                   {item.badge ? (
                     <AdminBadge tone="dark">{item.badge}</AdminBadge>
                   ) : null}
-                </button>
+                </a>
               );
             })}
           </div>
@@ -844,11 +895,16 @@ export function AdminPage() {
                 {primaryNav.map((item) => {
                   const Icon = item.icon;
                   const active = tab === item.id;
+                  const href = getAdminTabPath(item.id);
                   return (
-                    <button
+                    <a
                       key={item.id}
-                      type="button"
-                      onClick={() => selectTab(item.id)}
+                      href={href}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                        e.preventDefault();
+                        selectTab(item.id);
+                      }}
                       className={`flex w-full min-h-[44px] items-center justify-between rounded-lg px-3 text-sm font-medium cursor-pointer ${
                         active ? 'bg-[#1F2937] text-white' : 'text-[#4B5563] hover:bg-[#F7F7F8]'
                       }`}
@@ -858,7 +914,7 @@ export function AdminPage() {
                         <span>{item.label}</span>
                       </span>
                       {item.badge ? <AdminBadge tone="dark">{item.badge}</AdminBadge> : null}
-                    </button>
+                    </a>
                   );
                 })}
               </div>
@@ -870,11 +926,16 @@ export function AdminPage() {
                 {secondaryNav.map((item) => {
                   const Icon = item.icon;
                   const active = tab === item.id;
+                  const href = getAdminTabPath(item.id);
                   return (
-                    <button
+                    <a
                       key={item.id}
-                      type="button"
-                      onClick={() => selectTab(item.id)}
+                      href={href}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                        e.preventDefault();
+                        selectTab(item.id);
+                      }}
                       className={`flex w-full min-h-[42px] items-center justify-between rounded-lg px-3 text-sm font-medium cursor-pointer ${
                         active ? 'bg-[#F3F4F6] text-[#1F2937]' : 'text-[#4B5563] hover:bg-[#F7F7F8]'
                       }`}
@@ -884,7 +945,7 @@ export function AdminPage() {
                         <span>{item.label}</span>
                       </span>
                       {item.badge ? <AdminBadge tone="dark">{item.badge}</AdminBadge> : null}
-                    </button>
+                    </a>
                   );
                 })}
               </div>
@@ -936,7 +997,7 @@ export function AdminPage() {
                 if (tab === 'orders') {
                   setOrderSearch(topbarSearch);
                 } else {
-                  setTab('products');
+                  selectTab('products');
                 }
               }}
               className="relative hidden md:block"
@@ -1065,7 +1126,7 @@ export function AdminPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setTab('products')}
+                    onClick={() => selectTab('products')}
                     className="text-xs font-medium text-[#1F2937] hover:underline cursor-pointer"
                   >
                     Manage catalog →
@@ -1082,7 +1143,7 @@ export function AdminPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setTab('orders')}
+                    onClick={() => selectTab('orders')}
                     className="text-xs font-medium text-[#1F2937] hover:underline cursor-pointer"
                   >
                     View all orders →
@@ -1125,7 +1186,7 @@ export function AdminPage() {
                     <h3 className="text-sm font-semibold text-[#1F2937]">Latest 5 Orders</h3>
                     <p className="text-xs text-[#6B7280]">Most recent customer orders placed in your boutique.</p>
                   </div>
-                  <AdminButton size="sm" variant="outline" onClick={() => setTab('orders')}>
+                  <AdminButton size="sm" variant="outline" onClick={() => selectTab('orders')}>
                     Open Orders Desk
                   </AdminButton>
                 </div>
@@ -1196,7 +1257,7 @@ export function AdminPage() {
                                 variant="outline"
                                 onClick={() => {
                                   setDashboardOrderToOpen(o);
-                                  setTab('orders');
+                                  selectTab('orders');
                                 }}
                               >
                                 View
@@ -1425,11 +1486,27 @@ export function AdminPage() {
                             maxBytes: 120 * 1024,
                             category: 'logo',
                           });
-                          setSettingsData({
-                            ...settingsData,
-                            settings: { ...settingsData.settings, logo_url: url },
+                          const res = await apiFetch<{ ok: boolean; settings?: any }>('/api/admin/settings', {
+                            method: 'PUT',
+                            authScope: 'admin',
+                            body: JSON.stringify({ logo_url: url }),
                           });
-                          showToast('Logo uploaded — click Save Store Settings to publish', 'success');
+                          setSettingsData((prev: any) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  settings: res?.settings ? res.settings : { ...prev.settings, logo_url: url },
+                                }
+                              : prev
+                          );
+                          try {
+                            window.localStorage.removeItem('obkd_bootstrap_cache_v1');
+                          } catch {
+                            // ignore storage errors
+                          }
+                          await refreshBootstrap();
+                          window.dispatchEvent(new Event('obkd:catalog-updated'));
+                          showToast('Logo uploaded and published to your store', 'success');
                         } catch (err: any) {
                           showToast(err?.message || 'Logo upload failed', 'error');
                         } finally {
@@ -1453,12 +1530,37 @@ export function AdminPage() {
                           type="button"
                           size="sm"
                           variant="danger"
-                          onClick={() =>
-                            setSettingsData({
-                              ...settingsData,
-                              settings: { ...settingsData.settings, logo_url: '' },
-                            })
-                          }
+                          disabled={uploadingLogo}
+                          onClick={async () => {
+                            setUploadingLogo(true);
+                            try {
+                              const res = await apiFetch<{ ok: boolean; settings?: any }>('/api/admin/settings', {
+                                method: 'PUT',
+                                authScope: 'admin',
+                                body: JSON.stringify({ logo_url: '' }),
+                              });
+                              setSettingsData((prev: any) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      settings: res?.settings ? res.settings : { ...prev.settings, logo_url: '' },
+                                    }
+                                  : prev
+                              );
+                              try {
+                                window.localStorage.removeItem('obkd_bootstrap_cache_v1');
+                              } catch {
+                                // ignore storage errors
+                              }
+                              await refreshBootstrap();
+                              window.dispatchEvent(new Event('obkd:catalog-updated'));
+                              showToast('Logo removed from store', 'success');
+                            } catch (err: any) {
+                              showToast(err?.message || 'Failed to remove logo', 'error');
+                            } finally {
+                              setUploadingLogo(false);
+                            }
+                          }}
                         >
                           Remove
                         </AdminButton>
@@ -1502,11 +1604,27 @@ export function AdminPage() {
                             maxBytes: 120 * 1024,
                             category: 'logo',
                           });
-                          setSettingsData({
-                            ...settingsData,
-                            settings: { ...settingsData.settings, footer_logo_url: url },
+                          const res = await apiFetch<{ ok: boolean; settings?: any }>('/api/admin/settings', {
+                            method: 'PUT',
+                            authScope: 'admin',
+                            body: JSON.stringify({ footer_logo_url: url }),
                           });
-                          showToast('Footer logo uploaded — click Save Store Settings to publish', 'success');
+                          setSettingsData((prev: any) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  settings: res?.settings ? res.settings : { ...prev.settings, footer_logo_url: url },
+                                }
+                              : prev
+                          );
+                          try {
+                            window.localStorage.removeItem('obkd_bootstrap_cache_v1');
+                          } catch {
+                            // ignore storage errors
+                          }
+                          await refreshBootstrap();
+                          window.dispatchEvent(new Event('obkd:catalog-updated'));
+                          showToast('Footer logo uploaded and published to your store', 'success');
                         } catch (err: any) {
                           showToast(err?.message || 'Footer logo upload failed', 'error');
                         } finally {
@@ -1536,12 +1654,37 @@ export function AdminPage() {
                           type="button"
                           size="sm"
                           variant="danger"
-                          onClick={() =>
-                            setSettingsData({
-                              ...settingsData,
-                              settings: { ...settingsData.settings, footer_logo_url: '' },
-                            })
-                          }
+                          disabled={uploadingFooterLogo}
+                          onClick={async () => {
+                            setUploadingFooterLogo(true);
+                            try {
+                              const res = await apiFetch<{ ok: boolean; settings?: any }>('/api/admin/settings', {
+                                method: 'PUT',
+                                authScope: 'admin',
+                                body: JSON.stringify({ footer_logo_url: '' }),
+                              });
+                              setSettingsData((prev: any) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      settings: res?.settings ? res.settings : { ...prev.settings, footer_logo_url: '' },
+                                    }
+                                  : prev
+                              );
+                              try {
+                                window.localStorage.removeItem('obkd_bootstrap_cache_v1');
+                              } catch {
+                                // ignore storage errors
+                              }
+                              await refreshBootstrap();
+                              window.dispatchEvent(new Event('obkd:catalog-updated'));
+                              showToast('Footer logo removed from store', 'success');
+                            } catch (err: any) {
+                              showToast(err?.message || 'Failed to remove footer logo', 'error');
+                            } finally {
+                              setUploadingFooterLogo(false);
+                            }
+                          }}
                         >
                           Remove
                         </AdminButton>
@@ -3142,7 +3285,7 @@ export function AdminPage() {
                   </h3>
                   <button
                     type="button"
-                    onClick={() => setTab('orders')}
+                    onClick={() => selectTab('orders')}
                     className="text-xs font-medium text-[#1F2937] underline cursor-pointer"
                   >
                     Open Orders →
@@ -3344,7 +3487,7 @@ export function AdminPage() {
             <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-[#E8E8E8] bg-white text-[#1F2937] overflow-hidden p-2 sm:p-4">
               <AiWebsiteEditor
                 staffRole={staff.role}
-                onOpenSettings={() => setTab('settings')}
+                onOpenSettings={() => selectTab('settings')}
                 onStoreMutated={refreshBootstrap}
                 showToast={showToast}
               />
@@ -3369,18 +3512,23 @@ export function AdminPage() {
           ].map((m) => {
             const Icon = m.icon;
             const active = tab === m.id;
+            const href = getAdminTabPath(m.id);
             return (
-              <button
+              <a
                 key={m.id}
-                type="button"
-                onClick={() => selectTab(m.id)}
+                href={href}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  selectTab(m.id);
+                }}
                 className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium cursor-pointer ${
                   active ? 'text-[#1F2937] bg-[#F3F4F6]' : 'text-[#6B7280]'
                 }`}
               >
                 <Icon className="h-4 w-4" strokeWidth={active ? 2.2 : 1.75} />
                 <span>{m.label}</span>
-              </button>
+              </a>
             );
           })}
           <button
