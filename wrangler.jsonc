@@ -16,6 +16,12 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/product/*", "/products/*", "/sitemap.xml"]
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/src/assets/*",
+      "!/favicon.ico",
+      "!/favicon.svg"
+    ]
   }
 }

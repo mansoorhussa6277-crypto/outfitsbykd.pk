@@ -499,7 +499,7 @@ export function HomePage() {
           res = await prefetchedPromise;
         }
         if (!res) {
-          const resp = await fetch('/api/home', { cache: 'no-store' });
+          const resp = await fetch(`/api/home?_t=${Date.now()}`, { cache: 'no-store' });
           if (resp.ok) res = await resp.json();
         }
         if (!cancelled && res && typeof res === 'object') {

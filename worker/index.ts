@@ -209,6 +209,16 @@ function applyHttpsSecurityHeaders(headers: Headers, isLocal: boolean): void {
   }
 }
 
+function applyNoStoreHeaders(headers: Headers): void {
+  headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+  headers.set('CDN-Cache-Control', 'no-store');
+  headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
+  headers.set('Pragma', 'no-cache');
+  headers.set('Expires', '0');
+  headers.delete('etag');
+  headers.delete('last-modified');
+}
+
 function resolveSafeOrigin(request: Request, env: Env): string {
   const configured = String(env.APP_URL || '').trim().replace(/\/+$/, '');
   if (configured) {
@@ -517,8 +527,7 @@ export default {
           }
           const headers = new Headers(assetRes.headers);
           headers.set('Content-Type', 'text/html; charset=utf-8');
-          headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-          headers.set('Pragma', 'no-cache');
+          applyNoStoreHeaders(headers);
           headers.delete('content-length');
           applyHttpsSecurityHeaders(headers, isLocal);
           return new Response(method === 'HEAD' ? null : html, {
@@ -529,15 +538,28 @@ export default {
       }
 
       if (env.ASSETS) {
-        const assetRes = await env.ASSETS.fetch(request);
+        const isStaticImmutable = url.pathname.startsWith('/assets/');
+        const isNonHashedAsset = url.pathname.startsWith('/src/assets/') || url.pathname === '/favicon.ico' || url.pathname === '/favicon.svg';
+        let assetRequest = request;
+        if (!isStaticImmutable && !isNonHashedAsset && (method === 'GET' || method === 'HEAD')) {
+          const reqHeaders = new Headers(request.headers);
+          reqHeaders.delete('if-none-match');
+          reqHeaders.delete('if-modified-since');
+          assetRequest = new Request(request.url, {
+            method,
+            headers: reqHeaders,
+          });
+        }
+        const assetRes = await env.ASSETS.fetch(assetRequest);
         const ct = assetRes.headers.get('content-type') || '';
         const headers = new Headers(assetRes.headers);
         applyHttpsSecurityHeaders(headers, isLocal);
-        if (ct.includes('text/html')) {
-          headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-          headers.set('Pragma', 'no-cache');
-        } else if (assetRes.ok && url.pathname.startsWith('/assets/')) {
+        if (ct.includes('text/html') || url.pathname === '/sw.js') {
+          applyNoStoreHeaders(headers);
+        } else if (assetRes.ok && isStaticImmutable) {
           headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (assetRes.ok && url.pathname.startsWith('/src/assets/')) {
+          headers.set('Cache-Control', 'public, max-age=3600, must-revalidate');
         }
         return new Response(assetRes.body, {
           status: assetRes.status,
