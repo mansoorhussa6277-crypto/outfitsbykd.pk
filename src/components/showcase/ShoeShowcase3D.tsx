@@ -18,7 +18,6 @@ import {
   resolveColorSwatch,
   resolveShowcaseOptions,
 } from './showcaseOptions';
-import { useFullSectionReveal } from './useFullSectionReveal';
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
 
@@ -202,6 +201,8 @@ export function ShoeShowcase3D({
   const rafIdRef = useRef<number | null>(null);
   const wakeRafRef = useRef<() => void>(() => {});
   const itemStyleCacheRef = useRef<Array<{ vis: string; z: string; pe: string; filter: string }>>([]);
+  const entranceSettledAtRef = useRef<number | null>(null);
+  const entranceSettledRef = useRef<boolean>(Boolean(previewMode));
   const positionRef = useRef(0);
   const targetRef = useRef(0);
   const velocityRef = useRef(0);
@@ -234,12 +235,132 @@ export function ShoeShowcase3D({
 
   const activeShoe = shoes[activeIndex] || shoes[0];
 
-  const { hasEntered, settled: entranceSettled, forceSettle } = useFullSectionReveal(sectionRef, {
-    immediate: previewMode,
-    disabled: prefersReducedMotion,
-    settleMs: 1150,
-    readyKey: `${loaded}-${total}`,
-  });
+  const [stageWidth, setStageWidth] = useState<number>(() =>
+    typeof window === 'undefined' ? 1280 : window.innerWidth
+  );
+  const [hasEntered, setHasEntered] = useState<boolean>(Boolean(previewMode));
+  const [entranceSettled, setEntranceSettled] = useState<boolean>(Boolean(previewMode));
+  const hasTriggeredOnceRef = useRef<boolean>(Boolean(previewMode));
+
+  const forceSettle = useCallback(() => {
+    hasTriggeredOnceRef.current = true;
+    setHasEntered(true);
+    if (!entranceSettledRef.current) {
+      entranceSettledRef.current = true;
+      entranceSettledAtRef.current = performance.now();
+    }
+    setEntranceSettled(true);
+  }, []);
+
+  useEffect(() => {
+    entranceSettledRef.current = entranceSettled;
+    if (entranceSettled && entranceSettledAtRef.current === null) {
+      entranceSettledAtRef.current = performance.now();
+    }
+  }, [entranceSettled]);
+
+  // One-shot IntersectionObserver: keep images hidden at opacity: 0, translateY(80px) until almost fully visible, then animate once over 1.4s ease-out
+  useEffect(() => {
+    if (previewMode || prefersReducedMotion) {
+      forceSettle();
+      return;
+    }
+    if (hasTriggeredOnceRef.current) return;
+    const el = sectionRef.current;
+    if (!el || typeof window === 'undefined') return;
+
+    let settleTimer: number | undefined;
+    let rafId: number | undefined;
+    let rafId2: number | undefined;
+
+    const triggerOnce = () => {
+      if (hasTriggeredOnceRef.current) return;
+      hasTriggeredOnceRef.current = true;
+      observer?.disconnect();
+      window.removeEventListener('scroll', checkTallSection);
+      window.removeEventListener('resize', checkTallSection);
+      rafId = window.requestAnimationFrame(() => {
+        rafId2 = window.requestAnimationFrame(() => {
+          setHasEntered(true);
+          settleTimer = window.setTimeout(() => {
+            entranceSettledRef.current = true;
+            entranceSettledAtRef.current = performance.now();
+            setEntranceSettled(true);
+            wakeRafRef.current();
+          }, 1450);
+        });
+      });
+    };
+
+    const checkTallSection = () => {
+      if (hasTriggeredOnceRef.current || !sectionRef.current) return;
+      const rect = sectionRef.current.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const header = document.querySelector('header');
+      const stickyEl = (header?.closest('.sticky, .fixed') as HTMLElement | null) || header;
+      const headerBottom = stickyEl ? Math.max(0, Math.round(stickyEl.getBoundingClientRect().bottom)) : 0;
+      const availH = Math.max(200, vh - headerBottom);
+
+      if (rect.height <= availH * 0.96) {
+        const visibleTop = Math.max(rect.top, headerBottom);
+        const visibleBottom = Math.min(rect.bottom, vh);
+        const visibleRatio = Math.max(0, visibleBottom - visibleTop) / rect.height;
+        if (visibleRatio >= 0.88) {
+          triggerOnce();
+        }
+      } else if (rect.top <= headerBottom + 24 && rect.bottom >= vh - 24) {
+        triggerOnce();
+      }
+    };
+
+    const observer =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (entry.isIntersecting && entry.intersectionRatio >= 0.85) {
+                  triggerOnce();
+                  return;
+                }
+              }
+              checkTallSection();
+            },
+            { threshold: [0, 0.5, 0.75, 0.85, 0.92, 1], rootMargin: '0px' }
+          )
+        : null;
+
+    observer?.observe(el);
+    window.addEventListener('scroll', checkTallSection, { passive: true });
+    window.addEventListener('resize', checkTallSection, { passive: true });
+    checkTallSection();
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', checkTallSection);
+      window.removeEventListener('resize', checkTallSection);
+      if (rafId !== undefined) window.cancelAnimationFrame(rafId);
+      if (rafId2 !== undefined) window.cancelAnimationFrame(rafId2);
+      if (settleTimer !== undefined) window.clearTimeout(settleTimer);
+    };
+  }, [previewMode, prefersReducedMotion, loaded, total, forceSettle]);
+
+  // Measure actual stage width so outer images never clip left or right
+  useEffect(() => {
+    const el = stageRef.current;
+    const measure = () => {
+      const nextW = el?.clientWidth || window.innerWidth;
+      if (nextW > 0) setStageWidth(nextW);
+    };
+    measure();
+    if (el && typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure, { passive: true });
+    return () => window.removeEventListener('resize', measure);
+  }, [loaded, total]);
 
   useEffect(() => {
     const onResize = () => setTier(getViewportTier(window.innerWidth));
@@ -334,11 +455,43 @@ export function ShoeShowcase3D({
     };
   }, []);
 
+  // Responsive carousel geometry: mathematically guarantees visible outer images never clip left or right
+  const layout = useMemo(() => {
+    const W = Math.max(300, stageWidth || (typeof window === 'undefined' ? 1280 : window.innerWidth));
+    const base = BASE_SHOE_SIZE[tier];
+    const aspect = base.h / base.w;
+    if (tier === 'mobile') {
+      const w = Math.min(base.w, Math.max(200, W - 40));
+      const h = Math.round(w * aspect);
+      return {
+        shoeW: w,
+        shoeH: h,
+        spacing: Math.max(W + 40, w + 60),
+        maxVisibleSide: 0,
+      };
+    }
+    const maxVisibleSide = W >= 900 ? 2 : 1;
+    const outerScale = maxVisibleSide === 2 ? 0.68 : 0.84;
+    const sidePad = 28;
+    const maxAllowedW = Math.floor((W - sidePad * 2) / (outerScale + (maxVisibleSide === 2 ? 1.5 : 1.0)));
+    const w = Math.min(base.w, Math.max(220, maxAllowedW));
+    const h = Math.round(w * aspect);
+    const outerHalf = (w * outerScale) / 2;
+    const maxSafeSpacing = (W / 2 - sidePad - outerHalf) / maxVisibleSide;
+    const spacing = Math.min(base.spacing, Math.max(100, maxSafeSpacing));
+    return {
+      shoeW: w,
+      shoeH: h,
+      spacing,
+      maxVisibleSide,
+    };
+  }, [stageWidth, tier]);
+
   // Wakeable 60fps rAF loop for carousel arc, sine levitation, contact shadow & glow
   useEffect(() => {
     if (total === 0) return;
     let lastNow = performance.now();
-    const { spacing } = BASE_SHOE_SIZE[tier];
+    const { spacing, maxVisibleSide } = layout;
 
     const renderOnce = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
@@ -368,6 +521,12 @@ export function ShoeShowcase3D({
       }
 
       const tSec = now * 0.001;
+      // Keep items completely steady (zero dip/bounce) until 1.4s entrance finishes, then smoothly ramp idle bob
+      const bobRamp =
+        prefersReducedMotion || !entranceSettledRef.current || entranceSettledAtRef.current === null
+          ? 0
+          : Math.min(1, Math.max(0, (now - entranceSettledAtRef.current) / 900));
+
       for (let i = 0; i < total; i++) {
         const itemEl = itemRefs.current[i];
         if (!itemEl) continue;
@@ -376,19 +535,23 @@ export function ShoeShowcase3D({
         const absRel = Math.abs(rel);
 
         const x = rel * spacing;
-        const arcY = Math.pow(Math.min(absRel, 2.5), 1.38) * (tier === 'mobile' ? 14 : 24);
+        const arcY = Math.pow(Math.min(absRel, 2.5), 1.38) * (tier === 'mobile' ? 14 : 22);
         const scale =
           tier === 'mobile'
             ? Math.max(0.76, 1 - absRel * 0.2)
             : Math.max(0.64, 1 - absRel * 0.16);
         const opacity =
-          tier === 'mobile'
-            ? absRel <= 1
-              ? 1 - absRel * 0.26
-              : Math.max(0, 0.74 * (1 - (absRel - 1) / 0.45))
-            : absRel <= 2
-              ? 1 - absRel * 0.16
-              : Math.max(0, 0.68 * (1 - (absRel - 2) / 0.65));
+          maxVisibleSide === 0
+            ? absRel <= 0.15
+              ? 1
+              : Math.max(0, 1 - (absRel - 0.15) / 0.55)
+            : maxVisibleSide === 1
+              ? absRel <= 1
+                ? 1 - absRel * 0.16
+                : Math.max(0, 0.84 * (1 - (absRel - 1) / 0.4))
+              : absRel <= 2
+                ? 1 - absRel * 0.16
+                : Math.max(0, 0.68 * (1 - (absRel - 2) / 0.38));
         const rotY = Math.max(-28, Math.min(28, -rel * 13));
         const nextVis = opacity <= 0.01 ? 'hidden' : 'visible';
         const nextZ = String(Math.round(50 - absRel * 12));
@@ -400,9 +563,10 @@ export function ShoeShowcase3D({
           ? 'none'
           : `blur(${blurPx.toFixed(2)}px) saturate(${satPct.toFixed(2)})`;
 
-        itemEl.style.transform = isFrontSharp && Math.abs(arcY) < 0.4 && Math.abs(x) < 0.4
-          ? 'none'
-          : `translate3d(${x.toFixed(2)}px, ${arcY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+        itemEl.style.transform =
+          isFrontSharp && Math.abs(arcY) < 0.4 && Math.abs(x) < 0.4
+            ? 'none'
+            : `translate3d(${x.toFixed(2)}px, ${arcY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
         itemEl.style.opacity = opacity.toFixed(3);
         const cached =
           itemStyleCacheRef.current[i] ||
@@ -424,13 +588,14 @@ export function ShoeShowcase3D({
           itemEl.style.filter = nextFilter;
         }
 
-        // Sine-wave floating levitation
-        const bob = prefersReducedMotion
-          ? 0
-          : Math.sin(tSec * 1.9 + i * 1.35) * (absRel < 0.5 ? 6.5 : 4);
+        // Sine-wave floating levitation (ramps in gently AFTER entrance completes)
+        const bob =
+          bobRamp === 0
+            ? 0
+            : Math.sin(tSec * 1.9 + i * 1.35) * (absRel < 0.5 ? 6.5 : 4) * bobRamp;
         const floatEl = floatRefs.current[i];
         if (floatEl) {
-          floatEl.style.transform = `translate3d(0, ${bob.toFixed(2)}px, 0)`;
+          floatEl.style.transform = bob === 0 ? 'none' : `translate3d(0, ${bob.toFixed(2)}px, 0)`;
         }
 
         // Contact shadow reacts smoothly to floating height
@@ -491,7 +656,7 @@ export function ShoeShowcase3D({
         rafIdRef.current = null;
       }
     };
-  }, [total, tier, prefersReducedMotion]);
+  }, [total, tier, layout, prefersReducedMotion]);
 
   const goToIndex = useCallback(
     (idx: number) => {
@@ -554,8 +719,7 @@ export function ShoeShowcase3D({
       }
     }
 
-    const { spacing } = BASE_SHOE_SIZE[tier];
-    const dragDivisor = tier === 'mobile' ? 210 : Math.max(120, spacing);
+    const dragDivisor = tier === 'mobile' ? Math.max(160, Math.round(layout.shoeW * 0.8)) : Math.max(120, layout.spacing);
     const now = performance.now();
     const dt = Math.max(0.004, (now - drag.lastTime) / 1000);
     const stepDelta = -(e.clientX - drag.lastX) / dragDivisor;
@@ -767,8 +931,8 @@ export function ShoeShowcase3D({
     return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
   }, [activeShoe, activeVariantLabel, activeEffectivePrice, currency, whatsappNumber]);
 
-  const { w: shoeW, h: shoeH } = BASE_SHOE_SIZE[tier];
-  const stageHeight = tier === 'mobile' ? 290 : tier === 'tablet' ? 345 : 400;
+  const { shoeW, shoeH } = layout;
+  const stageHeight = tier === 'mobile' ? Math.max(270, shoeH + 74) : tier === 'tablet' ? Math.max(330, shoeH + 92) : Math.max(390, shoeH + 104);
   const accentColor = activeShoe?.accentColor || '#FF4F87';
 
   if (!loaded) return null;
@@ -791,7 +955,7 @@ export function ShoeShowcase3D({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       style={{ background }}
-      className="relative w-full overflow-hidden text-[#1F2937] border-b border-[#E8E8E8] pt-6 md:pt-8 pb-10 md:pb-12 select-none focus:outline-none"
+      className="relative w-full overflow-x-clip text-[#1F2937] border-b border-[#E8E8E8] pt-6 md:pt-8 pb-10 md:pb-12 select-none focus:outline-none"
     >
       {/* Section Heading */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] text-center mb-6 md:mb-8">
@@ -804,7 +968,7 @@ export function ShoeShowcase3D({
         <p className="mt-1.5 text-xs text-[#6B7280]">{resolvedSubtitle}</p>
       </div>
 
-      {/* 2.5D Floating Arc Carousel Stage (emerges bottom-to-top out of white overlay on full screen reveal) */}
+      {/* 2.5D Floating Arc Carousel Stage (emerges once bottom-to-top out of white background, zero clipping) */}
       <div
         ref={stageRef}
         onPointerDown={handlePointerDown}
@@ -816,13 +980,22 @@ export function ShoeShowcase3D({
         className="relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-white"
       >
         <div
-          className={`relative h-full w-full flex items-center justify-center ${
-            !hasEntered
-              ? 'femme-rise-hidden'
-              : !entranceSettled
-                ? 'femme-rise-active'
-                : ''
-          }`}
+          style={
+            entranceSettled
+              ? undefined
+              : hasEntered
+                ? {
+                    opacity: 1,
+                    transform: 'translate3d(0, 0, 0)',
+                    transition: 'opacity 1.4s ease-out, transform 1.4s ease-out',
+                  }
+                : {
+                    opacity: 0,
+                    transform: 'translate3d(0, 80px, 0)',
+                    pointerEvents: 'none',
+                  }
+          }
+          className="relative h-full w-full flex items-center justify-center"
         >
         {shoes.map((shoe, idx) => {
           const isCenter = idx === activeIndex;
@@ -893,7 +1066,7 @@ export function ShoeShowcase3D({
                           ? { filter: SHOE_DROP_SHADOW }
                           : undefined
                       }
-                      className="h-full w-full object-contain mix-blend-multiply select-none pointer-events-none"
+                      className="h-full w-full max-h-full max-w-full object-contain mix-blend-multiply select-none pointer-events-none"
                     />
                   )}
                 </div>
@@ -916,17 +1089,17 @@ export function ShoeShowcase3D({
         })}
         </div>
 
-        {/* Soft bottom white overlay veil that fades as all images rise up out of the white background */}
+        {/* Soft bottom white overlay veil fading smoothly as images emerge from the white background */}
         {!entranceSettled && (
           <div
             aria-hidden="true"
             style={{
               background:
-                'linear-gradient(to top, #FFFFFF 0%, rgba(255, 255, 255, 0.94) 36%, rgba(255, 255, 255, 0.45) 68%, rgba(255, 255, 255, 0) 100%)',
+                'linear-gradient(to top, #FFFFFF 0%, rgba(255, 255, 255, 0.92) 34%, rgba(255, 255, 255, 0.42) 66%, rgba(255, 255, 255, 0) 100%)',
+              opacity: hasEntered ? 0 : 1,
+              transition: hasEntered ? 'opacity 1.4s ease-out' : 'none',
             }}
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-[46%] z-[60] ${
-              !hasEntered ? 'femme-white-veil-hidden' : 'femme-white-veil-active'
-            }`}
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-[60]"
           />
         )}
       </div>
