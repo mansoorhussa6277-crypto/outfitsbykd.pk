@@ -271,15 +271,15 @@ export function ShoeShowcase3D({
   } = useFullSectionReveal(sectionRef, {
     immediate: previewMode,
     disabled: prefersReducedMotion,
-    settleMs: 2400,
+    settleMs: 2500,
     readyKey: `${loaded}-${total}`,
     replay: true,
-    fullRatio: 0.94,
-    fullCoverage: 0.94,
-    useFallback: false,
-    startDelayMs: 360,
+    fullRatio: 0.35,
+    fullCoverage: 0.45,
+    useFallback: true,
+    startDelayMs: 0,
     resetWhenOutOfUnobstructedView: true,
-    resetRatio: 0.08,
+    resetRatio: 0.06,
   });
 
   const forceSettle = useCallback(() => {
@@ -502,30 +502,8 @@ export function ShoeShowcase3D({
       }
 
       const tSec = now * 0.001;
-      const isEntranceRunning =
-        !prefersReducedMotion &&
-        hasEnteredRef.current &&
-        !entranceSettledRef.current;
-      const entranceElapsed =
-        isEntranceRunning && entranceStartAtRef.current !== null
-          ? Math.max(0, now - entranceStartAtRef.current)
-          : entranceSettledRef.current
-            ? 99999
-            : -1;
 
-      const easeSlowFanOut = (t: number) =>
-        t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, 2.75);
-      const easeCrispAlpha = (t: number) => {
-        if (t <= 0) return 0;
-        if (t >= 1) return 1;
-        // Materialize crisply at the gathered point right below center before fanning out
-        const fast = Math.min(1, t / 0.16);
-        return 1 - Math.pow(1 - fast, 2.0);
-      };
-
-      const collectDropY = tier === 'mobile' ? 48 : 66;
-
-      // Keep items completely steady (zero dip/bounce) until the full fan-out finishes, and skip continuous idle bob on mobile
+      // Keep items completely steady (zero dip/bounce) until the rise entrance finishes, and skip continuous idle bob on mobile
       const bobRamp =
         tier === 'mobile' ||
         prefersReducedMotion ||
@@ -540,23 +518,6 @@ export function ShoeShowcase3D({
 
         const rel = wrappedDelta(i, pos, total);
         const absRel = Math.abs(rel);
-
-        // Unified slow fan-out from the center-bottom cluster (tiny depth trail only)
-        const depthRank = Math.min(2.2, absRel);
-        const cardDelay = depthRank * 35;
-        const cardDuration = 2150;
-        const rawProgress =
-          prefersReducedMotion || entranceSettledRef.current
-            ? 1
-            : entranceElapsed < 0
-              ? 0
-              : Math.min(1, Math.max(0, (entranceElapsed - cardDelay) / cardDuration));
-        // Phase 1 (0 -> 0.12): gather crisply at exact center slightly below midline
-        // Phase 2 (0.12 -> 1.0): glide slowly & smoothly outward to each product's exact place
-        const moveLinear =
-          rawProgress >= 1 ? 1 : Math.max(0, (rawProgress - 0.12) / 0.88);
-        const easedMove = easeSlowFanOut(moveLinear);
-        const easedAlpha = easeCrispAlpha(rawProgress);
 
         const targetX = rel * spacing;
         const targetArcY = Math.pow(Math.min(absRel, 2.5), 1.38) * (tier === 'mobile' ? 14 : 22);
@@ -578,19 +539,9 @@ export function ShoeShowcase3D({
                 : Math.max(0, 0.68 * (1 - (absRel - 2) / 0.38));
         const targetRotY = Math.max(-28, Math.min(28, -rel * 13));
 
-        // All products start collected at horizontal center (x = 0) slightly below midline (y = collectDropY)
-        const scaleStart = absRel < 0.25 ? 0.88 : 0.78;
-        const scaleFactor = scaleStart + (1 - scaleStart) * easedMove;
-
-        const x = targetX * easedMove;
-        const arcY = collectDropY + (targetArcY - collectDropY) * easedMove;
-        const scale = targetScale * scaleFactor;
-        const opacity = targetOpacity * easedAlpha;
-        const rotY = targetRotY * easedMove;
-
-        const nextVis = targetOpacity <= 0.01 || opacity <= 0.004 ? 'hidden' : 'visible';
+        const nextVis = targetOpacity <= 0.01 ? 'hidden' : 'visible';
         const nextZ = String(Math.round(50 - absRel * 12));
-        const nextPe = entranceSettledRef.current && targetOpacity > 0.25 ? 'auto' : 'none';
+        const nextPe = targetOpacity > 0.25 ? 'auto' : 'none';
         const isFrontSharp = absRel < 0.08;
         const blurPx = isFrontSharp || tier === 'mobile' ? 0 : Math.min(0.42, absRel * 0.18);
         const satPct = isFrontSharp ? 1 : Math.max(0.93, 1 - absRel * 0.035);
@@ -600,10 +551,10 @@ export function ShoeShowcase3D({
             : `blur(${blurPx.toFixed(2)}px) saturate(${satPct.toFixed(2)})`;
 
         itemEl.style.transform =
-          isFrontSharp && Math.abs(arcY) < 0.35 && Math.abs(x) < 0.35 && Math.abs(scale - 1) < 0.002
+          isFrontSharp && Math.abs(targetArcY) < 0.35 && Math.abs(targetX) < 0.35 && Math.abs(targetScale - 1) < 0.002
             ? 'none'
-            : `translate3d(${x.toFixed(2)}px, ${arcY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-        itemEl.style.opacity = opacity.toFixed(3);
+            : `translate3d(${targetX.toFixed(2)}px, ${targetArcY.toFixed(2)}px, 0) scale(${targetScale.toFixed(4)})`;
+        itemEl.style.opacity = targetOpacity.toFixed(3);
         const cached =
           itemStyleCacheRef.current[i] ||
           (itemStyleCacheRef.current[i] = { vis: '', z: '', pe: '', filter: '' });
@@ -634,14 +585,12 @@ export function ShoeShowcase3D({
           floatEl.style.transform = bob === 0 ? 'none' : `translate3d(0, ${bob.toFixed(2)}px, 0)`;
         }
 
-        // Contact shadow blooms cleanly beneath each look as it fans out to its final spot
+        // Contact shadow follows floating height cleanly (fades/rises inside the slot reveal wrapper)
         const shadowEl = shadowRefs.current[i];
         if (shadowEl) {
-          const shadowProg = Math.min(1, Math.max(0, (moveLinear - 0.08) / 0.92));
-          const shadowEase = easeSlowFanOut(shadowProg);
           const heightFactor = 1 - bob / 28;
-          const sScale = Math.max(0.45, Math.min(1.12, 0.94 * heightFactor * (0.48 + 0.52 * shadowEase)));
-          const sOpacity = Math.max(0, Math.min(0.66, 0.5 * heightFactor * shadowEase));
+          const sScale = Math.max(0.45, Math.min(1.12, 0.94 * heightFactor));
+          const sOpacity = Math.max(0, Math.min(0.66, 0.5 * heightFactor));
           shadowEl.style.transform = `scale(${sScale.toFixed(3)}, 1)`;
           shadowEl.style.opacity = (sOpacity * (absRel > 1.8 ? 0.55 : 1)).toFixed(3);
         }
@@ -651,7 +600,7 @@ export function ShoeShowcase3D({
         if (tiltEl) {
           const isHovered = hoveredIdxRef.current === i && absRel < 0.45 && modeRef.current !== 'drag' && entranceSettledRef.current;
           const rx = isHovered ? hoverTiltRef.current.y * 8 : 0;
-          const ry = rotY + (isHovered ? hoverTiltRef.current.x * 12 : 0);
+          const ry = targetRotY + (isHovered ? hoverTiltRef.current.x * 12 : 0);
           if (isFrontSharp && !isHovered && Math.abs(ry) < 0.35 && Math.abs(rx) < 0.35) {
             tiltEl.style.transform = 'none';
           } else {
@@ -1157,8 +1106,38 @@ export function ShoeShowcase3D({
         <div className="relative h-full w-full flex items-center justify-center">
         {shoes.map((shoe, idx) => {
           const isCenter = idx === activeIndex;
-          const isNearby = Math.abs(wrappedDelta(idx, activeIndex, total)) <= 1.5;
+          const absDelta = Math.abs(wrappedDelta(idx, activeIndex, total));
+          const isNearby = absDelta <= 1.5;
           const failed = failedImages[shoe.id] || !shoe.image;
+
+          const depthRank = Math.min(2, Math.round(absDelta));
+          const riseY = (tier === 'mobile' ? 62 : 76) + depthRank * 16;
+          const riseScale = depthRank === 0 ? 0.96 : depthRank === 1 ? 0.93 : 0.9;
+          const riseDelay = depthRank * 260;
+          const riseDuration = 1450 + depthRank * 150;
+          const isEntranceActive = !prefersReducedMotion && hasEntered && !entranceSettled;
+
+          const revealStyle: React.CSSProperties & Record<string, string | number> =
+            prefersReducedMotion || entranceSettled
+              ? {
+                  opacity: 1,
+                  transform: 'none',
+                  animation: 'none',
+                }
+              : !hasEntered
+                ? {
+                    opacity: 0,
+                    transform: `translate3d(0px, ${riseY}px, 0px) scale(${riseScale})`,
+                    animation: 'none',
+                    '--femme-rise-y': `${riseY}px`,
+                    '--femme-rise-s': riseScale,
+                  }
+                : {
+                    animation: `femmeSlotRise ${riseDuration}ms cubic-bezier(0.22, 1, 0.36, 1) ${riseDelay}ms both`,
+                    willChange: 'transform, opacity',
+                    '--femme-rise-y': `${riseY}px`,
+                    '--femme-rise-s': riseScale,
+                  };
 
           return (
             <div
@@ -1189,61 +1168,66 @@ export function ShoeShowcase3D({
               }}
             >
               <div
-                ref={(el) => {
-                  floatRefs.current[idx] = el;
-                }}
-                style={{ width: `${shoeW}px`, height: `${shoeH}px` }}
-                className="flex items-center justify-center"
+                style={revealStyle}
+                className={`flex h-full w-full flex-col items-center justify-end ${isEntranceActive ? 'femme-slot-rise' : ''}`}
               >
                 <div
                   ref={(el) => {
-                    tiltRefs.current[idx] = el;
+                    floatRefs.current[idx] = el;
                   }}
-                  className="h-full w-full flex items-center justify-center"
+                  style={{ width: `${shoeW}px`, height: `${shoeH}px` }}
+                  className="flex items-center justify-center"
                 >
-                  {failed ? (
-                    <div className="flex h-full w-full items-center justify-center rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] text-xs text-[#6B7280]">
-                      {shoe.name}
-                    </div>
-                  ) : (
-                    <img
-                      src={shoe.image}
-                      srcSet={buildImageSrcSet(shoe.image)}
-                      sizes="(max-width: 639px) 292px, (max-width: 1023px) 344px, 400px"
-                      alt={shoe.name}
-                      width={shoeW}
-                      height={shoeH}
-                      draggable={false}
-                      loading={isCenter || isNearby ? 'eager' : 'lazy'}
-                      decoding="async"
-                      fetchPriority={isCenter ? 'high' : 'auto'}
-                      referrerPolicy="no-referrer"
-                      onError={() =>
-                        setFailedImages((prev) => ({ ...prev, [shoe.id]: true }))
-                      }
-                      style={
-                        isKnownTransparentCutoutUrl(shoe.image)
-                          ? { filter: tier === 'mobile' ? SHOE_DROP_SHADOW_MOBILE : SHOE_DROP_SHADOW }
-                          : undefined
-                      }
-                      className="h-full w-full max-h-full max-w-full object-contain mix-blend-multiply select-none pointer-events-none"
-                    />
-                  )}
+                  <div
+                    ref={(el) => {
+                      tiltRefs.current[idx] = el;
+                    }}
+                    className="h-full w-full flex items-center justify-center"
+                  >
+                    {failed ? (
+                      <div className="flex h-full w-full items-center justify-center rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] text-xs text-[#6B7280]">
+                        {shoe.name}
+                      </div>
+                    ) : (
+                      <img
+                        src={shoe.image}
+                        srcSet={buildImageSrcSet(shoe.image)}
+                        sizes="(max-width: 639px) 292px, (max-width: 1023px) 344px, 400px"
+                        alt={shoe.name}
+                        width={shoeW}
+                        height={shoeH}
+                        draggable={false}
+                        loading={isCenter || isNearby ? 'eager' : 'lazy'}
+                        decoding="async"
+                        fetchPriority={isCenter ? 'high' : 'auto'}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedImages((prev) => ({ ...prev, [shoe.id]: true }))
+                        }
+                        style={
+                          isKnownTransparentCutoutUrl(shoe.image)
+                            ? { filter: tier === 'mobile' ? SHOE_DROP_SHADOW_MOBILE : SHOE_DROP_SHADOW }
+                            : undefined
+                        }
+                        className="h-full w-full max-h-full max-w-full object-contain mix-blend-multiply select-none pointer-events-none"
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              {/* Realistic dull black studio floor shadow reacting to floating height */}
-              <div
-                ref={(el) => {
-                  shadowRefs.current[idx] = el;
-                }}
-                aria-hidden="true"
-                className="mt-2 h-4 w-[70%] rounded-full"
-                style={{
-                  background:
-                    'radial-gradient(ellipse at center, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.09) 42%, rgba(0, 0, 0, 0.02) 68%, transparent 80%)',
-                }}
-              />
+                {/* Realistic dull black studio floor shadow reacting to floating height */}
+                <div
+                  ref={(el) => {
+                    shadowRefs.current[idx] = el;
+                  }}
+                  aria-hidden="true"
+                  className="mt-2 h-4 w-[70%] rounded-full"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse at center, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.09) 42%, rgba(0, 0, 0, 0.02) 68%, transparent 80%)',
+                  }}
+                />
+              </div>
             </div>
           );
         })}

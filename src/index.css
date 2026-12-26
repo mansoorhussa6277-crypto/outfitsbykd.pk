@@ -464,6 +464,29 @@
   }
 }
 
+/* Femme Collection (3D arc carousel): smooth bottom-to-top rise into each item's exact place */
+@keyframes femmeSlotRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, var(--femme-rise-y, 82px), 0px) scale(var(--femme-rise-s, 0.94));
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .femme-slot-rise {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 /* Femme Collection (3D arc carousel): smooth bottom-to-top rise out of white overlay */
 @keyframes femmeRiseFromWhite {
   0% {
