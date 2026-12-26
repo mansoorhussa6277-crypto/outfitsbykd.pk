@@ -19,6 +19,12 @@ import {
   resolveColorSwatch,
   resolveShowcaseOptions,
 } from './showcaseOptions';
+import { useFullSectionReveal } from './useFullSectionReveal';
+import {
+  fetchShowcasePayload,
+  getCachedShowcasePayload,
+  invalidateShowcaseCache,
+} from '../../utils/showcaseData';
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
 
@@ -134,9 +140,14 @@ export function ShoeShowcase3D({
   onViewDetails,
 }: ShoeShowcase3DProps) {
   const { addToCart, currency, settings, showToast, guestSessionId } = useStore();
-  const [liveShoes, setLiveShoes] = useState<ShoeItem[]>([]);
-  const [liveConfig, setLiveConfig] = useState<Partial<ShowcaseConfig>>({});
-  const [loaded, setLoaded] = useState<boolean>(shoesProp !== undefined);
+  const initialShared = shoesProp === undefined ? getCachedShowcasePayload() : null;
+  const [liveShoes, setLiveShoes] = useState<ShoeItem[]>(() =>
+    initialShared ? initialShared.shoes.map(mapApiShoeToItem) : []
+  );
+  const [liveConfig, setLiveConfig] = useState<Partial<ShowcaseConfig>>(
+    () => initialShared?.config ?? {}
+  );
+  const [loaded, setLoaded] = useState<boolean>(shoesProp !== undefined || initialShared !== null);
 
   useEffect(() => {
     if (shoesProp !== undefined) {
@@ -144,29 +155,31 @@ export function ShoeShowcase3D({
       return;
     }
     let cancelled = false;
-    const loadShoes = async () => {
+    const loadShoes = async (forceFresh: boolean) => {
       try {
-        const res = await fetch(`/api/showcase?_t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error('Failed to load shoes showcase');
-        const data = await res.json();
+        const data = await fetchShowcasePayload({ forceFresh, usePrefetch: !forceFresh });
         if (cancelled) return;
-        const rows = Array.isArray(data?.shoes) ? data.shoes : [];
-        setLiveShoes(rows.map(mapApiShoeToItem));
-        if (data?.config && typeof data.config === 'object') {
-          setLiveConfig(data.config);
+        if (data) {
+          setLiveShoes(data.shoes.map(mapApiShoeToItem));
+          setLiveConfig(data.config || {});
         }
       } catch {
-        if (!cancelled) setLiveShoes([]);
+        if (!cancelled && !getCachedShowcasePayload()) setLiveShoes([]);
       } finally {
         if (!cancelled) setLoaded(true);
       }
     };
-    loadShoes();
-    const onUpdated = () => loadShoes();
+    loadShoes(false);
+    const onUpdated = () => {
+      invalidateShowcaseCache();
+      loadShoes(true);
+    };
     window.addEventListener('obkd:showcase-updated', onUpdated);
+    window.addEventListener('obkd:catalog-updated', onUpdated);
     return () => {
       cancelled = true;
       window.removeEventListener('obkd:showcase-updated', onUpdated);
+      window.removeEventListener('obkd:catalog-updated', onUpdated);
     };
   }, [shoesProp]);
 
@@ -240,103 +253,39 @@ export function ShoeShowcase3D({
   const [stageWidth, setStageWidth] = useState<number>(() =>
     typeof window === 'undefined' ? 1280 : window.innerWidth
   );
-  const [hasEntered, setHasEntered] = useState<boolean>(Boolean(previewMode));
-  const [entranceSettled, setEntranceSettled] = useState<boolean>(Boolean(previewMode));
-  const hasTriggeredOnceRef = useRef<boolean>(Boolean(previewMode));
+  const {
+    hasEntered,
+    settled: entranceSettled,
+    enterCycle,
+    forceSettle: forceRevealSettle,
+  } = useFullSectionReveal(sectionRef, {
+    immediate: previewMode,
+    disabled: prefersReducedMotion,
+    settleMs: 1450,
+    readyKey: `${loaded}-${total}`,
+    replay: true,
+  });
 
   const forceSettle = useCallback(() => {
-    hasTriggeredOnceRef.current = true;
-    setHasEntered(true);
+    forceRevealSettle();
     if (!entranceSettledRef.current) {
       entranceSettledRef.current = true;
       entranceSettledAtRef.current = performance.now();
     }
-    setEntranceSettled(true);
-  }, []);
+    wakeRafRef.current();
+  }, [forceRevealSettle]);
 
   useEffect(() => {
     entranceSettledRef.current = entranceSettled;
-    if (entranceSettled && entranceSettledAtRef.current === null) {
-      entranceSettledAtRef.current = performance.now();
+    if (entranceSettled) {
+      if (entranceSettledAtRef.current === null) {
+        entranceSettledAtRef.current = performance.now();
+      }
+      wakeRafRef.current();
+    } else {
+      entranceSettledAtRef.current = null;
     }
   }, [entranceSettled]);
-
-  // One-shot IntersectionObserver: keep images hidden at opacity: 0, translateY(80px) until almost fully visible, then animate once over 1.4s ease-out
-  useEffect(() => {
-    if (previewMode || prefersReducedMotion) {
-      forceSettle();
-      return;
-    }
-    if (hasTriggeredOnceRef.current) return;
-    const el = sectionRef.current;
-    if (!el || typeof window === 'undefined') return;
-
-    let settleTimer: number | undefined;
-    let rafId: number | undefined;
-    let rafId2: number | undefined;
-
-    const triggerOnce = () => {
-      if (hasTriggeredOnceRef.current) return;
-      hasTriggeredOnceRef.current = true;
-      observer?.disconnect();
-      rafId = window.requestAnimationFrame(() => {
-        rafId2 = window.requestAnimationFrame(() => {
-          setHasEntered(true);
-          settleTimer = window.setTimeout(() => {
-            entranceSettledRef.current = true;
-            entranceSettledAtRef.current = performance.now();
-            setEntranceSettled(true);
-            wakeRafRef.current();
-          }, 1450);
-        });
-      });
-    };
-
-    const getHeaderBottom = () => {
-      const header = document.querySelector('header');
-      const stickyEl = (header?.closest('.sticky, .fixed') as HTMLElement | null) || header;
-      if (!stickyEl) return 0;
-      const b = Math.round(stickyEl.getBoundingClientRect().bottom);
-      return b > 0 && b < (window.innerHeight || 800) * 0.45 ? b : 0;
-    };
-
-    const headerBottom = getHeaderBottom();
-    const observer =
-      typeof IntersectionObserver !== 'undefined'
-        ? new IntersectionObserver(
-            (entries) => {
-              const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-              const topInset = getHeaderBottom();
-              const availH = Math.max(200, vh - topInset);
-              for (const entry of entries) {
-                const rect = entry.boundingClientRect;
-                if (rect.height <= 0) continue;
-                if (entry.isIntersecting && entry.intersectionRatio >= 0.85) {
-                  triggerOnce();
-                  return;
-                }
-                if (rect.height > availH * 0.96 && rect.top <= topInset + 24 && rect.bottom >= vh - 24) {
-                  triggerOnce();
-                  return;
-                }
-              }
-            },
-            {
-              threshold: [0, 0.25, 0.5, 0.75, 0.85, 0.92, 1],
-              rootMargin: `${-headerBottom}px 0px 0px 0px`,
-            }
-          )
-        : null;
-
-    observer?.observe(el);
-
-    return () => {
-      observer?.disconnect();
-      if (rafId !== undefined) window.cancelAnimationFrame(rafId);
-      if (rafId2 !== undefined) window.cancelAnimationFrame(rafId2);
-      if (settleTimer !== undefined) window.clearTimeout(settleTimer);
-    };
-  }, [previewMode, prefersReducedMotion, loaded, total, forceSettle]);
 
   // Measure actual stage width so outer images never clip left or right
   useEffect(() => {
@@ -950,6 +899,7 @@ export function ShoeShowcase3D({
     <section
       ref={sectionRef}
       aria-label={resolvedHeading}
+      data-reveal-cycle={enterCycle}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       style={{ background }}

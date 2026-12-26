@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 interface UseFullSectionRevealOptions {
   /** Skip entrance delay (e.g. admin preview mode). */
@@ -9,7 +9,7 @@ interface UseFullSectionRevealOptions {
   settleMs?: number;
   /** Re-bind observer when content mounts asynchronously (e.g. after loading completes). */
   readyKey?: string | number | boolean;
-  /** If true, resets and replays when scrolled completely off-screen and back. */
+  /** If true, resets and replays every time the section is scrolled completely off-screen and back. */
   replay?: boolean;
 }
 
@@ -25,10 +25,16 @@ function getStickyTopInset(): number {
   return rect.bottom > 0 && rect.bottom < window.innerHeight * 0.45 ? Math.round(rect.bottom) : 0;
 }
 
+const OBSERVER_THRESHOLDS = [0, 0.05, 0.15, 0.25, 0.35, 0.5, 0.65, 0.72, 0.8, 0.9, 1];
+
 /**
- * Triggers showcase opening animations via IntersectionObserver ONLY when the
- * whole showcase section has fully opened inside the visible viewport.
- * Zero scroll event listeners.
+ * Shared reveal & replay hook used by all three storefront showcases.
+ *
+ * - Uses IntersectionObserver + an initial rect check (zero scroll event listeners).
+ * - Computes live sticky-header inset dynamically so mobile chrome or dynamic
+ *   headers never trap a showcase in its hidden pre-animation state.
+ * - Starts automatically once the showcase fills the viewport (no tap/swipe needed).
+ * - Replays cleanly from frame 0 every time the user scrolls completely away and returns.
  */
 export function useFullSectionReveal(
   ref: RefObject<HTMLElement | null>,
@@ -40,16 +46,25 @@ export function useFullSectionReveal(
     replay = true,
   }: UseFullSectionRevealOptions = {}
 ) {
-  const [hasEntered, setHasEntered] = useState<boolean>(Boolean(immediate || disabled));
-  const [settled, setSettled] = useState<boolean>(Boolean(immediate || disabled));
+  const skipAnimation = Boolean(immediate || disabled);
+  const [hasEntered, setHasEntered] = useState<boolean>(skipAnimation);
+  const [settled, setSettled] = useState<boolean>(skipAnimation);
+  const [enterCycle, setEnterCycle] = useState<number>(0);
+
+  const enteredRef = useRef<boolean>(skipAnimation);
+  const clearTimersRef = useRef<() => void>(() => {});
 
   const forceSettle = useCallback(() => {
+    clearTimersRef.current();
+    enteredRef.current = true;
     setHasEntered(true);
     setSettled(true);
   }, []);
 
   useEffect(() => {
-    if (immediate || disabled) {
+    if (skipAnimation) {
+      clearTimersRef.current();
+      enteredRef.current = true;
       setHasEntered(true);
       setSettled(true);
       return;
@@ -57,6 +72,7 @@ export function useFullSectionReveal(
 
     const el = ref.current;
     if (!el || typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+      enteredRef.current = true;
       setHasEntered(true);
       setSettled(true);
       return;
@@ -64,90 +80,140 @@ export function useFullSectionReveal(
 
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (prefersReduced) {
+      enteredRef.current = true;
       setHasEntered(true);
       setSettled(true);
       return;
     }
 
     let settleTimer: number | undefined;
-    let rafId: number | undefined;
-    let entered = false;
+    let fallbackTimer: number | undefined;
+    let raf1: number | undefined;
+    let raf2: number | undefined;
 
     const clearTimers = () => {
       if (settleTimer !== undefined) {
         window.clearTimeout(settleTimer);
         settleTimer = undefined;
       }
-      if (rafId !== undefined) {
-        window.cancelAnimationFrame(rafId);
-        rafId = undefined;
+      if (fallbackTimer !== undefined) {
+        window.clearTimeout(fallbackTimer);
+        fallbackTimer = undefined;
+      }
+      if (raf1 !== undefined) {
+        window.cancelAnimationFrame(raf1);
+        raf1 = undefined;
+      }
+      if (raf2 !== undefined) {
+        window.cancelAnimationFrame(raf2);
+        raf2 = undefined;
       }
     };
+    clearTimersRef.current = clearTimers;
 
     const triggerEnter = () => {
-      if (entered) return;
-      entered = true;
+      if (enteredRef.current) return;
+      enteredRef.current = true;
       clearTimers();
-      rafId = window.requestAnimationFrame(() => {
-        setHasEntered(true);
-        setSettled(false);
-        settleTimer = window.setTimeout(() => {
-          setSettled(true);
-        }, Math.max(100, settleMs));
+      // Double rAF guarantees the browser paints the hidden/start state before animating
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setEnterCycle((c) => c + 1);
+          setHasEntered(true);
+          setSettled(false);
+          settleTimer = window.setTimeout(() => {
+            setSettled(true);
+          }, Math.max(120, settleMs));
+        });
       });
     };
 
     const triggerReset = () => {
-      if (!replay || !entered) return;
-      entered = false;
+      if (!replay) return;
       clearTimers();
+      if (!enteredRef.current) return;
+      enteredRef.current = false;
       setHasEntered(false);
       setSettled(false);
     };
 
-    const evaluateEntry = (entry: IntersectionObserverEntry) => {
-      const rect = entry.boundingClientRect;
+    const evaluateRect = (rect: DOMRectReadOnly, isIntersecting: boolean) => {
       if (rect.height <= 0) return;
       const vh = window.innerHeight || document.documentElement.clientHeight || 800;
       const topInset = getStickyTopInset();
-      const availH = Math.max(200, vh - topInset);
+      const availH = Math.max(180, vh - topInset);
 
-      if (!entry.isIntersecting) {
+      const completelyOffScreen = !isIntersecting || rect.bottom <= topInset - 8 || rect.top >= vh + 8;
+      if (completelyOffScreen) {
         triggerReset();
         return;
       }
 
-      if (entered) return;
+      if (enteredRef.current) return;
 
-      if (rect.height <= availH * 0.98) {
-        if (entry.intersectionRatio >= 0.94 || (rect.top >= topInset - 14 && rect.bottom <= vh + 14)) {
-          triggerEnter();
-        }
-      } else if (rect.top <= topInset + 20 && rect.bottom >= vh - 20) {
+      const visibleTop = Math.max(rect.top, topInset);
+      const visibleBottom = Math.min(rect.bottom, vh);
+      const visibleH = Math.max(0, visibleBottom - visibleTop);
+      const visibleRatio = visibleH / rect.height;
+      const viewportCoverage = visibleH / availH;
+
+      const isFullyVisible =
+        visibleRatio >= 0.75 ||
+        viewportCoverage >= 0.82 ||
+        (rect.top <= topInset + 24 && rect.bottom >= vh - 24);
+
+      if (isFullyVisible) {
         triggerEnter();
+        return;
+      }
+
+      // Safety fallback for unusually short viewports where ratio stays between 0.50 and 0.75
+      if (visibleRatio >= 0.5 || viewportCoverage >= 0.58) {
+        if (fallbackTimer === undefined) {
+          fallbackTimer = window.setTimeout(() => {
+            fallbackTimer = undefined;
+            const current = el.getBoundingClientRect();
+            const curVh = window.innerHeight || document.documentElement.clientHeight || 800;
+            const curTop = getStickyTopInset();
+            const curVisH = Math.max(0, Math.min(current.bottom, curVh) - Math.max(current.top, curTop));
+            if (current.height > 0 && curVisH / current.height >= 0.45) {
+              triggerEnter();
+            }
+          }, 650);
+        }
+      } else if (fallbackTimer !== undefined) {
+        window.clearTimeout(fallbackTimer);
+        fallbackTimer = undefined;
       }
     };
 
-    const topInset = getStickyTopInset();
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          evaluateEntry(entry);
+          evaluateRect(entry.boundingClientRect, entry.isIntersecting);
         }
       },
       {
-        threshold: [0, 0.15, 0.35, 0.55, 0.75, 0.88, 0.94, 0.98, 1],
-        rootMargin: `${-topInset}px 0px 0px 0px`,
+        threshold: OBSERVER_THRESHOLDS,
       }
     );
 
     observer.observe(el);
 
+    // Immediate initial check in case the showcase is already visible when mounted/loaded
+    const initRaf = window.requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const intersecting = rect.height > 0 && rect.bottom > 0 && rect.top < vh;
+      evaluateRect(rect, intersecting);
+    });
+
     return () => {
       observer.disconnect();
+      window.cancelAnimationFrame(initRaf);
       clearTimers();
     };
-  }, [ref, immediate, disabled, settleMs, readyKey, replay]);
+  }, [ref, skipAnimation, settleMs, readyKey, replay]);
 
-  return { hasEntered, settled, forceSettle };
+  return { hasEntered, settled, enterCycle, forceSettle };
 }

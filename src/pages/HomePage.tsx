@@ -8,14 +8,13 @@ import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isBagKeyword, isFootwearImageUrl, isFootwearKeyword, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
 import type { BlogPost, HeroSlide, HomepageSection, Product, Review } from '../types/store';
 
-const loadCollectionShowcase = () =>
-  import('../components/storefront/CollectionShowcase').then((m) => ({ default: m.CollectionShowcase }));
+import { CollectionShowcase } from '../components/storefront/CollectionShowcase';
+
 const loadShoeShowcase3D = () =>
   import('../components/showcase/ShoeShowcase3D').then((m) => ({ default: m.ShoeShowcase3D }));
 const loadRotateCardsShowcase = () =>
   import('../components/showcase/RotateCardsShowcase').then((m) => ({ default: m.RotateCardsShowcase }));
 
-const LazyCollectionShowcase = lazy(loadCollectionShowcase);
 const LazyShoeShowcase3D = lazy(loadShoeShowcase3D);
 const LazyRotateCardsShowcase = lazy(loadRotateCardsShowcase);
 
@@ -566,28 +565,12 @@ export function HomePage() {
       loadHome(false);
     };
     window.addEventListener('obkd:catalog-updated', onCatalogUpdated);
-    // Warm up lazy showcase chunks when the main thread is idle so scrolling down feels instant
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    const prefetchShowcases = () => {
-      loadCollectionShowcase().catch(() => {});
-      loadShoeShowcase3D().catch(() => {});
-      loadRotateCardsShowcase().catch(() => {});
-    };
-    let idleId: number | null = null;
-    let timeoutId: number | null = null;
-    if (typeof w.requestIdleCallback === 'function') {
-      idleId = w.requestIdleCallback(prefetchShowcases, { timeout: 1500 });
-    } else {
-      timeoutId = window.setTimeout(prefetchShowcases, 800);
-    }
+    // Preload the remaining showcase chunks right away so scrolling never stalls on blank space
+    loadShoeShowcase3D().catch(() => {});
+    loadRotateCardsShowcase().catch(() => {});
     return () => {
       cancelled = true;
       window.removeEventListener('obkd:catalog-updated', onCatalogUpdated);
-      if (idleId !== null) w.cancelIdleCallback?.(idleId);
-      if (timeoutId !== null) window.clearTimeout(timeoutId);
     };
   }, []);
 
@@ -693,9 +676,7 @@ export function HomePage() {
                     </a>
                   </div>
                 </div>
-                <Suspense fallback={<div className="min-h-[380px] w-full bg-[#FFFFFF]" aria-hidden="true" />}>
-                  <LazyCollectionShowcase embedded />
-                </Suspense>
+                <CollectionShowcase embedded />
                 <div className="mt-2 md:mt-4">
                   <Suspense fallback={<div className="min-h-[360px] w-full bg-[#FFFFFF]" aria-hidden="true" />}>
                     <LazyShoeShowcase3D />

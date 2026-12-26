@@ -16,6 +16,11 @@ import {
   resolveShowcaseOptions,
 } from './showcaseOptions';
 import { useFullSectionReveal } from './useFullSectionReveal';
+import {
+  fetchShowcasePayload,
+  getCachedShowcasePayload,
+  invalidateShowcaseCache,
+} from '../../utils/showcaseData';
 
 import fallbackCharcoalImg from '../../assets/images/garment_charcoal_tunic_1796932376341.webp';
 import fallbackChampagneImg from '../../assets/images/garment_champagne_silk_1796932375685.webp';
@@ -233,9 +238,17 @@ export function RotateCardsShowcase({
   previewMode = false,
 }: RotateCardsShowcaseProps) {
   const { addToCart, currency, settings, showToast, guestSessionId } = useStore();
+  const initialShared = itemsProp === undefined ? getCachedShowcasePayload() : null;
 
-  const [liveItems, setLiveItems] = useState<RotateCardItem[]>([]);
-  const [liveConfig, setLiveConfig] = useState<Partial<ShowcaseConfig>>({});
+  const [liveItems, setLiveItems] = useState<RotateCardItem[]>(() =>
+    initialShared && initialShared.rotateCards.length > 0
+      ? initialShared.rotateCards.map(mapApiRowToRotateCard)
+      : []
+  );
+  const [liveConfig, setLiveConfig] = useState<Partial<ShowcaseConfig>>(
+    () => initialShared?.config ?? {}
+  );
+  const [loaded, setLoaded] = useState<boolean>(itemsProp !== undefined || initialShared !== null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
@@ -267,27 +280,34 @@ export function RotateCardsShowcase({
   });
 
   useEffect(() => {
+    if (itemsProp !== undefined) {
+      setLoaded(true);
+      return;
+    }
     let cancelled = false;
-    const loadData = async () => {
+    const loadData = async (forceFresh: boolean) => {
       try {
-        const res = await fetch(`/api/showcase?_t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await fetchShowcasePayload({ forceFresh, usePrefetch: !forceFresh });
         if (cancelled) return;
-        if (Array.isArray(data?.rotateCards) && data.rotateCards.length > 0) {
-          setLiveItems(data.rotateCards.map(mapApiRowToRotateCard));
-        } else {
-          setLiveItems([]);
-        }
-        if (data?.config && typeof data.config === 'object') {
-          setLiveConfig(data.config);
+        if (data) {
+          if (Array.isArray(data.rotateCards) && data.rotateCards.length > 0) {
+            setLiveItems(data.rotateCards.map(mapApiRowToRotateCard));
+          } else {
+            setLiveItems([]);
+          }
+          setLiveConfig(data.config || {});
         }
       } catch {
         // Keep starter showcase items seamlessly on network issues
+      } finally {
+        if (!cancelled) setLoaded(true);
       }
     };
-    loadData();
-    const onUpdated = () => loadData();
+    loadData(false);
+    const onUpdated = () => {
+      invalidateShowcaseCache();
+      loadData(true);
+    };
     window.addEventListener('obkd:showcase-updated', onUpdated);
     window.addEventListener('obkd:catalog-updated', onUpdated);
     return () => {
@@ -295,7 +315,7 @@ export function RotateCardsShowcase({
       window.removeEventListener('obkd:showcase-updated', onUpdated);
       window.removeEventListener('obkd:catalog-updated', onUpdated);
     };
-  }, []);
+  }, [itemsProp]);
 
   useEffect(() => {
     const onResize = () => setTier(getViewportTier(window.innerWidth));
@@ -326,11 +346,17 @@ export function RotateCardsShowcase({
         : true;
   const useEffects = effectsEnabled;
 
-  const { hasEntered, settled: entranceSettled, forceSettle } = useFullSectionReveal(sectionRef, {
+  const {
+    hasEntered,
+    settled: entranceSettled,
+    enterCycle,
+    forceSettle,
+  } = useFullSectionReveal(sectionRef, {
     immediate: previewMode,
     disabled: !useEffects,
     settleMs: 1650,
-    readyKey: total,
+    readyKey: `${loaded}-${total}`,
+    replay: true,
   });
 
   const activeCard = cards[activeIndex] || cards[0];
@@ -597,6 +623,7 @@ export function RotateCardsShowcase({
     <section
       ref={sectionRef}
       aria-label={resolvedHeading}
+      data-reveal-cycle={enterCycle}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       className="relative w-full overflow-hidden bg-transparent text-[#1F2937] pt-8 md:pt-12 pb-12 md:pb-16 select-none focus:outline-none"
@@ -772,7 +799,7 @@ export function RotateCardsShowcase({
                       width={cardDims.w}
                       height={cardDims.h}
                       draggable={false}
-                      loading="lazy"
+                      loading={isVisibleSlot ? 'eager' : 'lazy'}
                       decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => setFailedImages((prev) => ({ ...prev, [card.id]: true }))}

@@ -20,6 +20,11 @@ import {
   resolveShowcaseOptions,
 } from '../showcase/showcaseOptions';
 import { useFullSectionReveal } from '../showcase/useFullSectionReveal';
+import {
+  fetchShowcasePayload,
+  getCachedShowcasePayload,
+  invalidateShowcaseCache,
+} from '../../utils/showcaseData';
 
 interface CollectionShowcaseProps {
   dresses?: ShowcaseDress[];
@@ -246,8 +251,6 @@ interface BuySnapshot {
   reducedMotion: boolean;
 }
 
-let cachedShowcasePayload: { dresses: ShowcaseDress[]; defaultCenterIndex?: number; config?: Partial<ShowcaseConfig>; fetchedAt: number } | null = null;
-
 const DEFAULT_DRESS_EYEBROW = 'Outfits By KD · Atelier Lineup';
 const DEFAULT_DRESS_HEADING = 'Collection Showcase';
 const DEFAULT_DRESS_SUBTITLE = 'Hover any piece to open · Drag to shake · Click for details';
@@ -262,14 +265,17 @@ export function CollectionShowcase({
   subtitle,
 }: CollectionShowcaseProps) {
   const { settings, currency, addToCart, showToast, guestSessionId } = useStore();
+  const initialShared = dressesProp === undefined ? getCachedShowcasePayload() : null;
 
   const [liveDresses, setLiveDresses] = useState<ShowcaseDress[]>(
-    () => dressesProp ?? cachedShowcasePayload?.dresses ?? []
+    () => dressesProp ?? initialShared?.dresses ?? []
   );
   const [liveConfig, setLiveConfig] = useState<Partial<ShowcaseConfig>>(
-    () => cachedShowcasePayload?.config ?? {}
+    () => initialShared?.config ?? {}
   );
-  const [loading, setLoading] = useState<boolean>(() => dressesProp === undefined && cachedShowcasePayload === null);
+  const [loading, setLoading] = useState<boolean>(
+    () => dressesProp === undefined && initialShared === null
+  );
   const [loadError, setLoadError] = useState(false);
 
   const dresses = useMemo<ShowcaseDress[]>(() => {
@@ -365,7 +371,7 @@ export function CollectionShowcase({
     };
   }, []);
 
-  // Load live dresses and headings from API when uncontrolled
+  // Load live dresses and headings from shared showcase cache/prefetch when uncontrolled
   useEffect(() => {
     if (dressesProp !== undefined) {
       setLoading(false);
@@ -373,37 +379,24 @@ export function CollectionShowcase({
       return;
     }
     let cancelled = false;
-    const loadShowcase = async (usePrefetch: boolean) => {
+    const loadShowcase = async (forceFresh: boolean) => {
       try {
-        let data: any = null;
-        const win = window as any;
-        if (usePrefetch && win.__OBKD_PREFETCH__?.showcase) {
-          const p = win.__OBKD_PREFETCH__.showcase;
-          win.__OBKD_PREFETCH__.showcase = null;
-          data = await p;
-        }
-        if (!data) {
-          const res = await fetch(`/api/showcase?_t=${Date.now()}`, { cache: 'no-store' });
-          if (!res.ok) throw new Error('Failed to load showcase');
-          data = await res.json();
-        }
+        const data = await fetchShowcasePayload({ forceFresh, usePrefetch: !forceFresh });
         if (cancelled) return;
-        if (data?.degraded && cachedShowcasePayload && cachedShowcasePayload.dresses.length > 0) {
+        if (data) {
+          const list = Array.isArray(data.dresses) ? data.dresses.slice(0, 50) : [];
+          setLiveConfig(data.config || {});
+          setLiveDresses(list);
+          setSelectedIndex(
+            list.length > 0 ? Math.max(0, Math.min(data.defaultCenterIndex || 0, list.length - 1)) : 0
+          );
           setLoadError(false);
-          return;
+        } else if (!getCachedShowcasePayload()) {
+          setLiveDresses(SEED_SHOWCASE_DRESSES.slice(0, 7));
+          setLoadError(false);
         }
-        const list = Array.isArray(data?.dresses) ? data.dresses.slice(0, 50) : [];
-        const cfg = data?.config && typeof data.config === 'object' ? data.config : {};
-        const centerIdx = typeof data?.defaultCenterIndex === 'number' ? data.defaultCenterIndex : 0;
-        if (!data?.degraded) {
-          cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx, config: cfg, fetchedAt: Date.now() };
-        }
-        setLiveConfig(cfg);
-        setLiveDresses(list);
-        setSelectedIndex(list.length > 0 ? Math.max(0, Math.min(centerIdx, list.length - 1)) : 0);
-        setLoadError(false);
       } catch {
-        if (!cancelled && !cachedShowcasePayload) {
+        if (!cancelled && !getCachedShowcasePayload()) {
           setLiveDresses(SEED_SHOWCASE_DRESSES.slice(0, 7));
           setLoadError(false);
         }
@@ -412,15 +405,17 @@ export function CollectionShowcase({
       }
     };
 
-    loadShowcase(true);
+    loadShowcase(false);
     const onUpdated = () => {
-      cachedShowcasePayload = null;
-      loadShowcase(false);
+      invalidateShowcaseCache();
+      loadShowcase(true);
     };
     window.addEventListener('obkd:showcase-updated', onUpdated);
+    window.addEventListener('obkd:catalog-updated', onUpdated);
     return () => {
       cancelled = true;
       window.removeEventListener('obkd:showcase-updated', onUpdated);
+      window.removeEventListener('obkd:catalog-updated', onUpdated);
     };
   }, [dressesProp]);
 
@@ -593,12 +588,14 @@ export function CollectionShowcase({
   const {
     hasEntered: rackHasEntered,
     settled: rackEntranceSettled,
+    enterCycle: rackEnterCycle,
     forceSettle: forceRackSettle,
   } = useFullSectionReveal(showcaseRootRef, {
     immediate: previewMode,
     disabled: prefersReducedMotion,
     settleMs: hangerSettleMs,
     readyKey: `${loading}-${total}`,
+    replay: true,
   });
   const inViewRef = useRef(true);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -2249,6 +2246,7 @@ export function CollectionShowcase({
     <section
       ref={showcaseRootRef}
       aria-label="Collection Showcase"
+      data-reveal-cycle={rackEnterCycle}
       className={outerSectionClass}
       style={{
         backgroundColor: '#FFFFFF',

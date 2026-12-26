@@ -49,7 +49,7 @@ import {
   SEED_SHOWCASE_DRESSES,
 } from '../../_lib/seed';
 
-const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 500 * 1024;
 const ALLOWED_MIME = new Map<string, string>([
   ['image/jpeg', 'jpg'],
   ['image/jpg', 'jpg'],
@@ -765,7 +765,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       const folder = folderRaw.replace(/[^a-z0-9/_-]/g, '') || 'uploads';
 
       if (!(file instanceof File)) return errorJson('No file provided in form data.', 400, ctx.request);
-      if (file.size > MAX_UPLOAD_BYTES) return errorJson('File exceeds 6MB limit.', 400, ctx.request);
+      if (file.size > MAX_UPLOAD_BYTES) return errorJson('Image exceeds 500KB limit. Please compress or upload a smaller file.', 400, ctx.request);
 
       const ext = ALLOWED_MIME.get(file.type.toLowerCase());
       if (!ext) return errorJson('Only JPG, PNG, WebP, or AVIF images are allowed.', 400, ctx.request);
@@ -785,7 +785,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     }
     const decoded = decodeDataUrl(body.dataUrl);
     if (!decoded) {
-      return errorJson('Invalid image data or file exceeds 6MB (allowed: JPG, PNG, WebP, AVIF).', 400, ctx.request);
+      return errorJson('Invalid image data or file exceeds 500KB limit (allowed: JPG, PNG, WebP, AVIF).', 400, ctx.request);
     }
     const folderRaw = String(body.folder || body.category || 'uploads').trim().toLowerCase();
     const folder = folderRaw.replace(/[^a-z0-9/_-]/g, '') || 'uploads';
@@ -806,7 +806,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       const body = await readJsonBody<{ dataUrl?: string; slideId?: string; slideIndex?: number }>(ctx.request);
       if (!body.dataUrl) return errorJson('No banner image data provided.', 400, ctx.request);
       const decoded = decodeDataUrl(body.dataUrl);
-      if (!decoded) return errorJson('Invalid banner image or exceeds 6MB.', 400, ctx.request);
+      if (!decoded) return errorJson('Invalid banner image or exceeds 500KB limit.', 400, ctx.request);
 
       const slideIdx = Math.max(0, Number(body.slideIndex || 0));
       const objectPath = `hero/${slot}-${slideIdx}-${Date.now()}.${decoded.ext}`;
