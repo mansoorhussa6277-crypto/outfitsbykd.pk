@@ -18,6 +18,7 @@ import {
   resolveColorSwatch,
   resolveShowcaseOptions,
 } from './showcaseOptions';
+import { useFullSectionReveal } from './useFullSectionReveal';
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
 
@@ -45,9 +46,9 @@ export interface ShoeShowcase3DProps {
 const DEFAULT_STUDIO_BG = '#FFFFFF';
 
 const BASE_SHOE_SIZE: Record<ViewportTier, { w: number; h: number; spacing: number }> = {
-  mobile: { w: 256, h: 186, spacing: 360 },
-  tablet: { w: 280, h: 204, spacing: 270 },
-  desktop: { w: 320, h: 232, spacing: 315 },
+  mobile: { w: 292, h: 218, spacing: 265 },
+  tablet: { w: 344, h: 256, spacing: 280 },
+  desktop: { w: 400, h: 298, spacing: 325 },
 };
 
 function getViewportTier(width: number): ViewportTier {
@@ -200,7 +201,7 @@ export function ShoeShowcase3D({
   const inViewRef = useRef(false);
   const rafIdRef = useRef<number | null>(null);
   const wakeRafRef = useRef<() => void>(() => {});
-  const itemStyleCacheRef = useRef<Array<{ vis: string; z: string; pe: string }>>([]);
+  const itemStyleCacheRef = useRef<Array<{ vis: string; z: string; pe: string; filter: string }>>([]);
   const positionRef = useRef(0);
   const targetRef = useRef(0);
   const velocityRef = useRef(0);
@@ -232,6 +233,13 @@ export function ShoeShowcase3D({
   });
 
   const activeShoe = shoes[activeIndex] || shoes[0];
+
+  const { hasEntered, settled: entranceSettled, forceSettle } = useFullSectionReveal(sectionRef, {
+    immediate: previewMode,
+    disabled: prefersReducedMotion,
+    settleMs: 1150,
+    readyKey: `${loaded}-${total}`,
+  });
 
   useEffect(() => {
     const onResize = () => setTier(getViewportTier(window.innerWidth));
@@ -368,27 +376,37 @@ export function ShoeShowcase3D({
         const absRel = Math.abs(rel);
 
         const x = rel * spacing;
-        const arcY = Math.pow(Math.min(absRel, 2.5), 1.45) * (tier === 'mobile' ? 14 : 28);
+        const arcY = Math.pow(Math.min(absRel, 2.5), 1.38) * (tier === 'mobile' ? 14 : 24);
         const scale =
           tier === 'mobile'
-            ? Math.max(0.84, 1 - absRel * 0.14)
-            : Math.max(0.56, 1 - absRel * 0.22);
+            ? Math.max(0.76, 1 - absRel * 0.2)
+            : Math.max(0.64, 1 - absRel * 0.16);
         const opacity =
           tier === 'mobile'
-            ? absRel >= 0.72
-              ? 0
-              : Math.max(0, 1 - absRel * 1.45)
-            : absRel > 2.15
-              ? 0
-              : Math.max(0, 1 - absRel * 0.34);
-        const rotY = Math.max(-34, Math.min(34, -rel * 16));
+            ? absRel <= 1
+              ? 1 - absRel * 0.26
+              : Math.max(0, 0.74 * (1 - (absRel - 1) / 0.45))
+            : absRel <= 2
+              ? 1 - absRel * 0.16
+              : Math.max(0, 0.68 * (1 - (absRel - 2) / 0.65));
+        const rotY = Math.max(-28, Math.min(28, -rel * 13));
         const nextVis = opacity <= 0.01 ? 'hidden' : 'visible';
         const nextZ = String(Math.round(50 - absRel * 12));
         const nextPe = opacity > 0.25 ? 'auto' : 'none';
+        const isFrontSharp = absRel < 0.08;
+        const blurPx = isFrontSharp ? 0 : Math.min(0.85, absRel * 0.36);
+        const satPct = isFrontSharp ? 1 : Math.max(0.86, 1 - absRel * 0.07);
+        const nextFilter = isFrontSharp
+          ? 'none'
+          : `blur(${blurPx.toFixed(2)}px) saturate(${satPct.toFixed(2)})`;
 
-        itemEl.style.transform = `translate3d(${x.toFixed(2)}px, ${arcY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+        itemEl.style.transform = isFrontSharp && Math.abs(arcY) < 0.4 && Math.abs(x) < 0.4
+          ? 'none'
+          : `translate3d(${x.toFixed(2)}px, ${arcY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
         itemEl.style.opacity = opacity.toFixed(3);
-        const cached = itemStyleCacheRef.current[i] || (itemStyleCacheRef.current[i] = { vis: '', z: '', pe: '' });
+        const cached =
+          itemStyleCacheRef.current[i] ||
+          (itemStyleCacheRef.current[i] = { vis: '', z: '', pe: '', filter: '' });
         if (cached.vis !== nextVis) {
           cached.vis = nextVis;
           itemEl.style.visibility = nextVis;
@@ -401,11 +419,15 @@ export function ShoeShowcase3D({
           cached.pe = nextPe;
           itemEl.style.pointerEvents = nextPe;
         }
+        if (cached.filter !== nextFilter) {
+          cached.filter = nextFilter;
+          itemEl.style.filter = nextFilter;
+        }
 
         // Sine-wave floating levitation
         const bob = prefersReducedMotion
           ? 0
-          : Math.sin(tSec * 1.9 + i * 1.35) * (absRel < 0.5 ? 7.5 : 4.5);
+          : Math.sin(tSec * 1.9 + i * 1.35) * (absRel < 0.5 ? 6.5 : 4);
         const floatEl = floatRefs.current[i];
         if (floatEl) {
           floatEl.style.transform = `translate3d(0, ${bob.toFixed(2)}px, 0)`;
@@ -415,19 +437,23 @@ export function ShoeShowcase3D({
         const shadowEl = shadowRefs.current[i];
         if (shadowEl) {
           const heightFactor = 1 - bob / 28;
-          const sScale = Math.max(0.66, Math.min(1.12, 0.92 * heightFactor));
-          const sOpacity = Math.max(0.24, Math.min(0.68, 0.52 * heightFactor));
+          const sScale = Math.max(0.68, Math.min(1.12, 0.94 * heightFactor));
+          const sOpacity = Math.max(0.24, Math.min(0.66, 0.5 * heightFactor));
           shadowEl.style.transform = `scale(${sScale.toFixed(3)}, 1)`;
-          shadowEl.style.opacity = (sOpacity * (absRel > 1.8 ? 0.35 : 1)).toFixed(3);
+          shadowEl.style.opacity = (sOpacity * (absRel > 1.8 ? 0.55 : 1)).toFixed(3);
         }
 
-        // Interactive 2.5D tilt on hovered center shoe
+        // Keep center front image razor-sharp (no unnecessary perspective layer when unhovered)
         const tiltEl = tiltRefs.current[i];
         if (tiltEl) {
           const isHovered = hoveredIdxRef.current === i && absRel < 0.45 && modeRef.current !== 'drag';
           const rx = isHovered ? hoverTiltRef.current.y * 8 : 0;
           const ry = rotY + (isHovered ? hoverTiltRef.current.x * 12 : 0);
-          tiltEl.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+          if (isFrontSharp && !isHovered && Math.abs(ry) < 0.35 && Math.abs(rx) < 0.35) {
+            tiltEl.style.transform = 'none';
+          } else {
+            tiltEl.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+          }
         }
       }
     };
@@ -470,6 +496,7 @@ export function ShoeShowcase3D({
   const goToIndex = useCallback(
     (idx: number) => {
       if (total === 0) return;
+      forceSettle();
       const cur = positionRef.current;
       const delta = wrappedDelta(idx, cur, total);
       targetRef.current = cur + delta;
@@ -479,7 +506,7 @@ export function ShoeShowcase3D({
       setActiveIndex(activeIdxRef.current);
       wakeRafRef.current();
     },
-    [total]
+    [total, forceSettle]
   );
 
   // Pointer drag handlers with setPointerCapture
@@ -488,6 +515,7 @@ export function ShoeShowcase3D({
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('[data-no-drag="true"]')) return;
+    forceSettle();
 
     dragRef.current = {
       active: true,
@@ -740,7 +768,7 @@ export function ShoeShowcase3D({
   }, [activeShoe, activeVariantLabel, activeEffectivePrice, currency, whatsappNumber]);
 
   const { w: shoeW, h: shoeH } = BASE_SHOE_SIZE[tier];
-  const stageHeight = tier === 'mobile' ? 245 : tier === 'tablet' ? 290 : 325;
+  const stageHeight = tier === 'mobile' ? 290 : tier === 'tablet' ? 345 : 400;
   const accentColor = activeShoe?.accentColor || '#FF4F87';
 
   if (!loaded) return null;
@@ -776,7 +804,7 @@ export function ShoeShowcase3D({
         <p className="mt-1.5 text-xs text-[#6B7280]">{resolvedSubtitle}</p>
       </div>
 
-      {/* 2.5D Floating Arc Carousel Stage (NO left/right arrow buttons) */}
+      {/* 2.5D Floating Arc Carousel Stage (emerges bottom-to-top out of white overlay on full screen reveal) */}
       <div
         ref={stageRef}
         onPointerDown={handlePointerDown}
@@ -785,9 +813,17 @@ export function ShoeShowcase3D({
         onPointerCancel={(e) => finishDrag(e, true)}
         onWheel={handleWheel}
         style={{ height: `${stageHeight}px`, touchAction: 'pan-y' }}
-        className="relative z-10 w-full flex items-center justify-center cursor-grab active:cursor-grabbing overflow-hidden"
+        className="relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-white"
       >
-
+        <div
+          className={`relative h-full w-full flex items-center justify-center ${
+            !hasEntered
+              ? 'femme-rise-hidden'
+              : !entranceSettled
+                ? 'femme-rise-active'
+                : ''
+          }`}
+        >
         {shoes.map((shoe, idx) => {
           const isCenter = idx === activeIndex;
           const isNearby = Math.abs(wrappedDelta(idx, activeIndex, total)) <= 1.5;
@@ -802,7 +838,6 @@ export function ShoeShowcase3D({
               style={{
                 width: `${shoeW}px`,
                 height: `${shoeH + 34}px`,
-                willChange: 'transform, opacity',
               }}
               className="absolute flex flex-col items-center justify-end cursor-pointer"
               onClick={() => handleShoeCardClick(idx)}
@@ -826,14 +861,13 @@ export function ShoeShowcase3D({
                 ref={(el) => {
                   floatRefs.current[idx] = el;
                 }}
-                style={{ width: `${shoeW}px`, height: `${shoeH}px`, willChange: 'transform' }}
+                style={{ width: `${shoeW}px`, height: `${shoeH}px` }}
                 className="flex items-center justify-center"
               >
                 <div
                   ref={(el) => {
                     tiltRefs.current[idx] = el;
                   }}
-                  style={{ willChange: 'transform' }}
                   className="h-full w-full flex items-center justify-center"
                 >
                   {failed ? (
@@ -880,6 +914,21 @@ export function ShoeShowcase3D({
             </div>
           );
         })}
+        </div>
+
+        {/* Soft bottom white overlay veil that fades as all images rise up out of the white background */}
+        {!entranceSettled && (
+          <div
+            aria-hidden="true"
+            style={{
+              background:
+                'linear-gradient(to top, #FFFFFF 0%, rgba(255, 255, 255, 0.94) 36%, rgba(255, 255, 255, 0.45) 68%, rgba(255, 255, 255, 0) 100%)',
+            }}
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-[46%] z-[60] ${
+              !hasEntered ? 'femme-white-veil-hidden' : 'femme-white-veil-active'
+            }`}
+          />
+        )}
       </div>
 
       {/* Price Below Carousel + Dots */}

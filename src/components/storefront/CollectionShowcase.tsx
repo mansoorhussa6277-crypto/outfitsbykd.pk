@@ -19,6 +19,7 @@ import {
   resolveColorSwatch,
   resolveShowcaseOptions,
 } from '../showcase/showcaseOptions';
+import { useFullSectionReveal } from '../showcase/useFullSectionReveal';
 
 interface CollectionShowcaseProps {
   dresses?: ShowcaseDress[];
@@ -580,6 +581,18 @@ export function CollectionShowcase({
 
   // Refs for direct 180-FPS DOM transforms (no React state per pointer move / frame)
   const showcaseRootRef = useRef<HTMLElement | null>(null);
+  const hangerStaggerMs = total <= 7 ? 185 : Math.max(95, Math.round(1350 / Math.max(1, total)));
+  const hangerSettleMs = Math.max(1100, (Math.max(1, total) - 1) * hangerStaggerMs + 1020);
+  const {
+    hasEntered: rackHasEntered,
+    settled: rackEntranceSettled,
+    forceSettle: forceRackSettle,
+  } = useFullSectionReveal(showcaseRootRef, {
+    immediate: previewMode,
+    disabled: prefersReducedMotion,
+    settleMs: hangerSettleMs,
+    readyKey: `${loading}-${total}`,
+  });
   const inViewRef = useRef(true);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const slotRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -1172,6 +1185,7 @@ export function CollectionShowcase({
       const targetSlot = wheelSlots[clampedIdx];
       if (!targetSlot) return;
 
+      forceRackSettle();
       setHasInteracted(true);
       setSelectedIndex(clampedIdx);
       centerIdxRef.current = clampedIdx;
@@ -1190,7 +1204,7 @@ export function CollectionShowcase({
       }
       wakeRaf();
     },
-    [buyAnimPhase, total, wheelSlots, supportsHover, setItemTurnTarget, wakeRaf]
+    [buyAnimPhase, total, wheelSlots, supportsHover, setItemTurnTarget, wakeRaf, forceRackSettle]
   );
 
   const goToDressIndex = useCallback(
@@ -2226,8 +2240,9 @@ export function CollectionShowcase({
         <div
           ref={stackShadowRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-[54px] bottom-[34px] rounded-full opacity-90"
+          className="pointer-events-none absolute top-[54px] bottom-[34px] rounded-full transition-opacity duration-700"
           style={{
+            opacity: rackHasEntered ? 0.9 : 0,
             background:
               'radial-gradient(ellipse 65% 50% at 32% 52%, rgba(0, 0, 0, 0.13) 0%, rgba(0, 0, 0, 0.05) 55%, transparent 82%)',
           }}
@@ -2284,7 +2299,21 @@ export function CollectionShowcase({
                   }
                 }}
                 aria-label={`${dress.name} — view outfit details`}
-                className="showcase-outer-3d pointer-events-none relative h-full w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F2937]/70"
+                style={
+                  !rackEntranceSettled
+                    ? {
+                        transformOrigin: `50% ${hookOffsetY}px`,
+                        animationDelay: rackHasEntered ? `${dressIdx * hangerStaggerMs}ms` : undefined,
+                      }
+                    : undefined
+                }
+                className={`showcase-outer-3d pointer-events-none relative h-full w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F2937]/70 ${
+                  !rackHasEntered
+                    ? 'clothes-drop-hidden'
+                    : !rackEntranceSettled
+                      ? 'clothes-drop-active'
+                      : ''
+                }`}
               >
                 <div
                   ref={(el) => {

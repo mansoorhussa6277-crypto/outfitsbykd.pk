@@ -14,6 +14,7 @@ import {
   resolveColorSwatch,
   resolveShowcaseOptions,
 } from './showcaseOptions';
+import { useFullSectionReveal } from './useFullSectionReveal';
 
 import fallbackCharcoalImg from '../../assets/images/garment_charcoal_tunic_1796932376341.webp';
 import fallbackChampagneImg from '../../assets/images/garment_champagne_silk_1796932375685.webp';
@@ -244,11 +245,7 @@ export function RotateCardsShowcase({
   const [tier, setTier] = useState<ViewportTier>(() =>
     typeof window === 'undefined' ? 'desktop' : getViewportTier(window.innerWidth)
   );
-  const [hasEntered, setHasEntered] = useState<boolean>(previewMode);
-  const [entranceSettled, setEntranceSettled] = useState<boolean>(previewMode);
   const [dragOffset, setDragOffset] = useState<number>(0);
-  const [shakeSeq, setShakeSeq] = useState(0);
-  const [shakeDir, setShakeDir] = useState<1 | -1>(1);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -328,67 +325,12 @@ export function RotateCardsShowcase({
         : true;
   const useEffects = effectsEnabled;
 
-  useEffect(() => {
-    if (previewMode || !useEffects) {
-      setHasEntered(true);
-      setEntranceSettled(true);
-      return;
-    }
-    const el = stageRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setHasEntered(true);
-      setEntranceSettled(true);
-      return;
-    }
-
-    let settleTimer: number | undefined;
-    let rafId: number | undefined;
-    let isCurrentlyVisible = false;
-
-    const clearTimers = () => {
-      if (settleTimer) {
-        window.clearTimeout(settleTimer);
-        settleTimer = undefined;
-      }
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = undefined;
-      }
-    };
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.28) {
-            if (!isCurrentlyVisible) {
-              isCurrentlyVisible = true;
-              clearTimers();
-              rafId = window.requestAnimationFrame(() => {
-                setHasEntered(true);
-                settleTimer = window.setTimeout(() => {
-                  setEntranceSettled(true);
-                }, 760);
-              });
-            }
-          } else if (!entry.isIntersecting || entry.intersectionRatio <= 0.04) {
-            if (isCurrentlyVisible || entry.boundingClientRect.top > window.innerHeight * 0.9 || entry.boundingClientRect.bottom < 0) {
-              isCurrentlyVisible = false;
-              clearTimers();
-              setHasEntered(false);
-              setEntranceSettled(false);
-            }
-          }
-        }
-      },
-      { threshold: [0, 0.04, 0.28, 0.55], rootMargin: '0px' }
-    );
-
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      clearTimers();
-    };
-  }, [previewMode, useEffects]);
+  const { hasEntered, settled: entranceSettled, forceSettle } = useFullSectionReveal(sectionRef, {
+    immediate: previewMode,
+    disabled: !useEffects,
+    settleMs: 1650,
+    readyKey: total,
+  });
 
   const activeCard = cards[activeIndex] || cards[0];
 
@@ -456,24 +398,13 @@ export function RotateCardsShowcase({
     return null;
   }, [matchedVariant, activeCard, activeEffectivePrice]);
 
-  const triggerShake = useCallback(
-    (dir: 1 | -1) => {
-      if (!useEffects) return;
-      setShakeDir(dir);
-      setShakeSeq((n) => n + 1);
-    },
-    [useEffects]
-  );
-
   const rotateBy = useCallback(
     (step: number) => {
       if (total <= 1) return;
-      setHasEntered(true);
-      setEntranceSettled(true);
-      triggerShake(step >= 0 ? 1 : -1);
+      forceSettle();
       setActiveIndex((prev) => (prev + step + total) % total);
     },
-    [total, triggerShake]
+    [total, forceSettle]
   );
 
   const rotateTo = useCallback(
@@ -481,13 +412,10 @@ export function RotateCardsShowcase({
       if (total <= 0) return;
       const next = ((targetIdx % total) + total) % total;
       if (next === activeIndex) return;
-      const delta = wrappedDelta(next, activeIndex, total);
-      setHasEntered(true);
-      setEntranceSettled(true);
-      triggerShake(delta >= 0 ? 1 : -1);
+      forceSettle();
       setActiveIndex(next);
     },
-    [total, activeIndex, triggerShake]
+    [total, activeIndex, forceSettle]
   );
 
   const handleCardClick = (idx: number, isFront: boolean) => {
@@ -683,17 +611,7 @@ export function RotateCardsShowcase({
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-[1320px] px-2 sm:px-6">
-        <div
-          style={
-            useEffects && shakeSeq > 0
-              ? ({
-                  '--rc-turn-dir': shakeDir,
-                  animation: `${shakeSeq % 2 === 0 ? 'rotateStageShakeA' : 'rotateStageShakeB'} 460ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both`,
-                  willChange: 'transform',
-                } as React.CSSProperties)
-              : undefined
-          }
-        >
+        <div>
           <div
             ref={stageRef}
             onPointerDown={handlePointerDown}
@@ -782,16 +700,16 @@ export function RotateCardsShowcase({
 
               const entranceAnim = isEntrancePhase
                 ? isFront
-                  ? 'rotateCardCenterPop 460ms cubic-bezier(0.22, 1, 0.36, 1) both'
-                  : `rotateCardFanOut ${absDelta === 2 ? 600 : 540}ms cubic-bezier(0.22, 1, 0.36, 1) ${absDelta === 2 ? 65 : 0}ms both`
+                  ? 'rotateCardCenterPop 950ms cubic-bezier(0.22, 1, 0.36, 1) both'
+                  : `rotateCardFanOut ${absDelta === 2 ? 1350 : 1150}ms cubic-bezier(0.22, 1, 0.36, 1) ${absDelta === 2 ? 180 : 80}ms both`
                 : 'none';
 
               const transitionValue =
                 dragOffset !== 0 || isEntrancePhase
                   ? 'none'
                   : useEffects
-                    ? 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1), opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 360ms ease'
-                    : 'transform 220ms ease-out, opacity 200ms ease-out';
+                    ? 'transform 640ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms ease'
+                    : 'transform 260ms ease-out, opacity 220ms ease-out';
 
               const imgFailed = failedImages[card.id] || !card.image;
 
