@@ -271,13 +271,13 @@ export function ShoeShowcase3D({
   } = useFullSectionReveal(sectionRef, {
     immediate: previewMode,
     disabled: prefersReducedMotion,
-    settleMs: 2250,
+    settleMs: 2400,
     readyKey: `${loaded}-${total}`,
     replay: true,
-    fullRatio: 0.92,
-    fullCoverage: 0.92,
+    fullRatio: 0.94,
+    fullCoverage: 0.94,
     useFallback: false,
-    startDelayMs: 260,
+    startDelayMs: 360,
     resetWhenOutOfUnobstructedView: true,
     resetRatio: 0.08,
   });
@@ -513,16 +513,19 @@ export function ShoeShowcase3D({
             ? 99999
             : -1;
 
-      const easeOutEditorial = (t: number) =>
-        t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, 2.45);
+      const easeSlowFanOut = (t: number) =>
+        t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, 2.75);
       const easeCrispAlpha = (t: number) => {
         if (t <= 0) return 0;
         if (t >= 1) return 1;
-        const fast = Math.min(1, t * 1.85);
-        return 1 - Math.pow(1 - fast, 2.1);
+        // Materialize crisply at the gathered point right below center before fanning out
+        const fast = Math.min(1, t / 0.16);
+        return 1 - Math.pow(1 - fast, 2.0);
       };
 
-      // Keep items completely steady (zero dip/bounce) until the editorial entrance finishes, and skip continuous idle bob on mobile
+      const collectDropY = tier === 'mobile' ? 48 : 66;
+
+      // Keep items completely steady (zero dip/bounce) until the full fan-out finishes, and skip continuous idle bob on mobile
       const bobRamp =
         tier === 'mobile' ||
         prefersReducedMotion ||
@@ -538,17 +541,21 @@ export function ShoeShowcase3D({
         const rel = wrappedDelta(i, pos, total);
         const absRel = Math.abs(rel);
 
-        // Stagger center-out at a poised, clearly visible pace so each outfit unfolds crisply
+        // Unified slow fan-out from the center-bottom cluster (tiny depth trail only)
         const depthRank = Math.min(2.2, absRel);
-        const cardDelay = depthRank * 220;
-        const cardDuration = 1350 + depthRank * 110;
+        const cardDelay = depthRank * 35;
+        const cardDuration = 2150;
         const rawProgress =
           prefersReducedMotion || entranceSettledRef.current
             ? 1
             : entranceElapsed < 0
               ? 0
               : Math.min(1, Math.max(0, (entranceElapsed - cardDelay) / cardDuration));
-        const easedMove = easeOutEditorial(rawProgress);
+        // Phase 1 (0 -> 0.12): gather crisply at exact center slightly below midline
+        // Phase 2 (0.12 -> 1.0): glide slowly & smoothly outward to each product's exact place
+        const moveLinear =
+          rawProgress >= 1 ? 1 : Math.max(0, (rawProgress - 0.12) / 0.88);
+        const easedMove = easeSlowFanOut(moveLinear);
         const easedAlpha = easeCrispAlpha(rawProgress);
 
         const targetX = rel * spacing;
@@ -571,14 +578,12 @@ export function ShoeShowcase3D({
                 : Math.max(0, 0.68 * (1 - (absRel - 2) / 0.38));
         const targetRotY = Math.max(-28, Math.min(28, -rel * 13));
 
-        // Crisp runway choreography: wings unfold outward from closer to center while rising cleanly from the white floor
-        const spreadFactor = 1 - (absRel < 0.25 ? 0 : Math.min(0.46, 0.28 + absRel * 0.09)) * (1 - easedMove);
-        const riseOffset = (94 + depthRank * 24) * (1 - easedMove);
-        const scaleStart = absRel < 0.25 ? 0.88 : 0.81;
+        // All products start collected at horizontal center (x = 0) slightly below midline (y = collectDropY)
+        const scaleStart = absRel < 0.25 ? 0.88 : 0.78;
         const scaleFactor = scaleStart + (1 - scaleStart) * easedMove;
 
-        const x = targetX * spreadFactor;
-        const arcY = targetArcY + riseOffset;
+        const x = targetX * easedMove;
+        const arcY = collectDropY + (targetArcY - collectDropY) * easedMove;
         const scale = targetScale * scaleFactor;
         const opacity = targetOpacity * easedAlpha;
         const rotY = targetRotY * easedMove;
@@ -629,11 +634,11 @@ export function ShoeShowcase3D({
           floatEl.style.transform = bob === 0 ? 'none' : `translate3d(0, ${bob.toFixed(2)}px, 0)`;
         }
 
-        // Contact shadow blooms crisply beneath each look as it arrives near the studio floor
+        // Contact shadow blooms cleanly beneath each look as it fans out to its final spot
         const shadowEl = shadowRefs.current[i];
         if (shadowEl) {
-          const shadowProg = Math.min(1, Math.max(0, (rawProgress - 0.12) / 0.88));
-          const shadowEase = easeCrispAlpha(shadowProg);
+          const shadowProg = Math.min(1, Math.max(0, (moveLinear - 0.08) / 0.92));
+          const shadowEase = easeSlowFanOut(shadowProg);
           const heightFactor = 1 - bob / 28;
           const sScale = Math.max(0.45, Math.min(1.12, 0.94 * heightFactor * (0.48 + 0.52 * shadowEase)));
           const sOpacity = Math.max(0, Math.min(0.66, 0.5 * heightFactor * shadowEase));
