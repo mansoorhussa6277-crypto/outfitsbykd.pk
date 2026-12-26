@@ -21,6 +21,12 @@ import {
 } from '../components/ui/DesignSystem';
 import { ZoomableFrontImage } from '../components/showcase/ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from '../components/showcase/ShopifyCheckoutModal';
+import {
+  BagDropAnimationOverlay,
+  getBagDropTier,
+  prefersReducedMotionNow,
+  type BagDropSnapshot,
+} from '../components/showcase/BagDropAnimationOverlay';
 import type { Product, Review } from '../types/store';
 
 const COLOR_MAP: Record<string, string> = {
@@ -72,6 +78,8 @@ export function ProductPage({ slug }: { slug: string }) {
   const [selectedOpt2, setSelectedOpt2] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
+  const [bagSnapshot, setBagSnapshot] = useState<BagDropSnapshot | null>(null);
+  const viewerRef = React.useRef<HTMLDivElement | null>(null);
 
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [sizeUnit, setSizeUnit] = useState<'in' | 'cm'>('in');
@@ -379,7 +387,7 @@ export function ProductPage({ slug }: { slug: string }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Left: Zoomable Studio Viewer (PC hover-follow zoom, Mobile tap zoom + drag pan) */}
         <div className="lg:col-span-7 lg:sticky lg:top-24 space-y-4">
-          <div className="relative">
+          <div ref={viewerRef} className="relative">
             {(() => {
               const activeImgSrc = resolveCleanProductImageUrl(product.images[activeImageIdx]?.url);
               const isShoeProd =
@@ -566,36 +574,17 @@ export function ProductPage({ slug }: { slug: string }) {
             )}
           </div>
 
-          {/* Stock Urgency & Fit Note */}
-          <div className="space-y-2">
-            <div className="text-xs font-medium">
-              {!inStock ? (
-                <span className="text-[#DC2626]">Sold out in this combination</span>
-              ) : stockCount <= 5 ? (
-                <span className="text-[#1F2937]">Only {stockCount} left in stock — ready to dispatch</span>
-              ) : (
-                <span className="text-[#15803D] inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5" />
-                  In stock &amp; ready for delivery all over Pakistan
-                </span>
-              )}
-            </div>
-            {product.fit_note && (
-              <p className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5 text-xs text-[#6B7280] leading-relaxed">
-                <strong className="text-[#1F2937]">Fit Note:</strong> {product.fit_note}
-              </p>
-            )}
-          </div>
-
-          {/* Showcase-Matching Action Order: Shop Now (in-page checkout) + Add to Cart, WhatsApp underneath */}
+          {/* Action Buttons right after Size & Color selection: Shop Now + Add to Cart, WhatsApp underneath */}
           {inStock ? (
             <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  disabled={Boolean(bagSnapshot)}
                   onClick={() => {
-                    if (!activeVariant) return;
-                    setCheckoutItem({
+                    if (!activeVariant || bagSnapshot) return;
+                    const activeImg = resolveCleanProductImageUrl(product.images[activeImageIdx]?.url || product.images[0]?.url);
+                    const expressItem: ExpressCheckoutItem = {
                       product_id: product.id,
                       variant_id: activeVariant.id,
                       title: product.title,
@@ -603,17 +592,57 @@ export function ProductPage({ slug }: { slug: string }) {
                       sku: activeVariant.sku || `KD-${product.id}`,
                       price,
                       quantity,
-                      image: resolveCleanProductImageUrl(product.images[activeImageIdx]?.url || product.images[0]?.url),
+                      image: activeImg,
                       weight: activeVariant.weight || 0.6,
+                    };
+                    const isCutoutImg = isKnownTransparentCutoutUrl(activeImg);
+                    const isShoeImg =
+                      isFootwearKeyword(product.product_type) ||
+                      isFootwearKeyword(product.title) ||
+                      isFootwearImageUrl(activeImg);
+                    const isBagImg = isBagKeyword(product.product_type) || isBagKeyword(product.title);
+                    const useMultiply =
+                      isShoeImg ||
+                      isBagImg ||
+                      product.image_fit === 'contain' ||
+                      isWhiteStudioGarmentImageUrl(activeImg) ||
+                      isCutoutImg;
+                    const rect = viewerRef.current?.getBoundingClientRect();
+                    const startRect = rect && rect.width > 0 && rect.height > 0
+                      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+                      : { left: window.innerWidth / 2 - 140, top: 140, width: 280, height: 340 };
+                    const pSnap = product;
+                    const vSnap = activeVariant;
+                    const qSnap = quantity;
+                    setBagSnapshot({
+                      runId: Date.now(),
+                      imageUrl: activeImg,
+                      startRect,
+                      tier: getBagDropTier(),
+                      reducedMotion: prefersReducedMotionNow(),
+                      dropShadow: isCutoutImg
+                        ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+                        : undefined,
+                      imgFitClass: useMultiply ? 'object-contain' : 'object-cover object-top',
+                      imgExtraClass: useMultiply ? 'mix-blend-multiply' : 'rounded-xl',
+                      cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl border border-white bg-[#EFEFF2] shadow-[0_14px_28px_rgba(0,0,0,0.16)]',
+                      onCommit: () => {
+                        Promise.resolve(addToCart(pSnap, vSnap, qSnap, false)).catch(() => {});
+                      },
+                      onComplete: () => {
+                        setBagSnapshot(null);
+                        setCheckoutItem(expressItem);
+                      },
                     });
                   }}
-                  className="w-full min-h-[48px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] transition-colors cursor-pointer"
+                  className="w-full min-h-[48px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
-                  Shop Now
+                  {bagSnapshot ? 'Packing...' : 'Shop Now'}
                 </button>
 
                 <button
                   type="button"
+                  disabled={Boolean(bagSnapshot)}
                   onClick={async () => {
                     if (!activeVariant) return;
                     await addToCart(product, activeVariant, quantity, false);
@@ -635,7 +664,7 @@ export function ProductPage({ slug }: { slug: string }) {
                     }).catch(() => {});
                     showToast(`${product.title} added to cart`, 'success');
                   }}
-                  className="w-full min-h-[48px] rounded-lg inline-flex items-center justify-center gap-1.5 border border-[#1F2937] bg-white px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] transition-colors cursor-pointer"
+                  className="w-full min-h-[48px] rounded-lg inline-flex items-center justify-center gap-1.5 border border-[#1F2937] bg-white px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                   <span>Add to Cart</span>
@@ -677,6 +706,27 @@ export function ProductPage({ slug }: { slug: string }) {
               )}
             </div>
           )}
+
+          {/* Stock Urgency & Fit Note (below action buttons) */}
+          <div className="space-y-2">
+            <div className="text-xs font-medium">
+              {!inStock ? (
+                <span className="text-[#DC2626]">Sold out in this combination</span>
+              ) : stockCount <= 5 ? (
+                <span className="text-[#1F2937]">Only {stockCount} left in stock — ready to dispatch</span>
+              ) : (
+                <span className="text-[#15803D] inline-flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5" />
+                  In stock &amp; ready for delivery all over Pakistan
+                </span>
+              )}
+            </div>
+            {product.fit_note && (
+              <p className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5 text-xs text-[#6B7280] leading-relaxed">
+                <strong className="text-[#1F2937]">Fit Note:</strong> {product.fit_note}
+              </p>
+            )}
+          </div>
 
           {/* Secondary Actions: Wishlist, Share */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -985,10 +1035,11 @@ export function ProductPage({ slug }: { slug: string }) {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            disabled={!inStock || !activeVariant}
+            disabled={!inStock || !activeVariant || Boolean(bagSnapshot)}
             onClick={() => {
-              if (!activeVariant) return;
-              setCheckoutItem({
+              if (!activeVariant || bagSnapshot) return;
+              const activeImg = resolveCleanProductImageUrl(product.images[activeImageIdx]?.url || product.images[0]?.url);
+              const expressItem: ExpressCheckoutItem = {
                 product_id: product.id,
                 variant_id: activeVariant.id,
                 title: product.title,
@@ -996,13 +1047,52 @@ export function ProductPage({ slug }: { slug: string }) {
                 sku: activeVariant.sku || `KD-${product.id}`,
                 price,
                 quantity,
-                image: resolveCleanProductImageUrl(product.images[activeImageIdx]?.url || product.images[0]?.url),
+                image: activeImg,
                 weight: activeVariant.weight || 0.6,
+              };
+              const isCutoutImg = isKnownTransparentCutoutUrl(activeImg);
+              const isShoeImg =
+                isFootwearKeyword(product.product_type) ||
+                isFootwearKeyword(product.title) ||
+                isFootwearImageUrl(activeImg);
+              const isBagImg = isBagKeyword(product.product_type) || isBagKeyword(product.title);
+              const useMultiply =
+                isShoeImg ||
+                isBagImg ||
+                product.image_fit === 'contain' ||
+                isWhiteStudioGarmentImageUrl(activeImg) ||
+                isCutoutImg;
+              const rect = viewerRef.current?.getBoundingClientRect();
+              const startRect = rect && rect.width > 0 && rect.height > 0
+                ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+                : { left: window.innerWidth / 2 - 120, top: 120, width: 240, height: 300 };
+              const pSnap = product;
+              const vSnap = activeVariant;
+              const qSnap = quantity;
+              setBagSnapshot({
+                runId: Date.now(),
+                imageUrl: activeImg,
+                startRect,
+                tier: getBagDropTier(),
+                reducedMotion: prefersReducedMotionNow(),
+                dropShadow: isCutoutImg
+                  ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
+                  : undefined,
+                imgFitClass: useMultiply ? 'object-contain' : 'object-cover object-top',
+                imgExtraClass: useMultiply ? 'mix-blend-multiply' : 'rounded-xl',
+                cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl border border-white bg-[#EFEFF2] shadow-[0_14px_28px_rgba(0,0,0,0.16)]',
+                onCommit: () => {
+                  Promise.resolve(addToCart(pSnap, vSnap, qSnap, false)).catch(() => {});
+                },
+                onComplete: () => {
+                  setBagSnapshot(null);
+                  setCheckoutItem(expressItem);
+                },
               });
             }}
             className="rounded-lg border border-[#1F2937] bg-[#1F2937] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-white disabled:opacity-50 cursor-pointer"
           >
-            {inStock ? 'Shop Now' : 'Sold Out'}
+            {!inStock ? 'Sold Out' : bagSnapshot ? 'Packing...' : 'Shop Now'}
           </button>
           <button
             type="button"
@@ -1183,7 +1273,9 @@ export function ProductPage({ slug }: { slug: string }) {
         )}
       </Modal>
 
-      {/* In-Page Shopify-Style Checkout (no shopping bag animation) */}
+      <BagDropAnimationOverlay snapshot={bagSnapshot} />
+
+      {/* In-Page Shopify-Style Checkout */}
       <ShopifyCheckoutModal
         open={Boolean(checkoutItem)}
         item={checkoutItem}

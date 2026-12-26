@@ -2627,13 +2627,6 @@ export function CollectionShowcase({
               );
             })}
 
-            {/* Description */}
-            {activeDress.description && activeDress.description.trim() && (
-              <p className="text-xs leading-relaxed text-[#4B5563]">
-                {activeDress.description}
-              </p>
-            )}
-
             {/* Direct Action Buttons: compact Buy Now + Add to Cart side by side, WhatsApp underneath */}
             <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
@@ -2701,6 +2694,13 @@ export function CollectionShowcase({
                 <span>Order on WhatsApp</span>
               </button>
             </div>
+
+            {/* Description (below action buttons) */}
+            {activeDress.description && activeDress.description.trim() && (
+              <p className="border-t border-[#E8E8E8] pt-4 text-xs leading-relaxed text-[#4B5563]">
+                {activeDress.description}
+              </p>
+            )}
           </>
         )}
       </DetailDrawerShell>

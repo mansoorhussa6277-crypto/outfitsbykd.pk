@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, Minus, Plus, Search, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
@@ -17,6 +17,12 @@ import {
 import { DetailDrawerShell } from '../showcase/DetailDrawerShell';
 import { ZoomableFrontImage } from '../showcase/ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from '../showcase/ShopifyCheckoutModal';
+import {
+  BagDropAnimationOverlay,
+  getBagDropTier,
+  prefersReducedMotionNow,
+  type BagDropSnapshot,
+} from '../showcase/BagDropAnimationOverlay';
 import type { Product } from '../../types/store';
 
 export function PredictiveSearchOverlay() {
@@ -473,6 +479,8 @@ export function QuickViewModal() {
   const [selectedOpt1, setSelectedOpt1] = useState<string>('');
   const [selectedOpt2, setSelectedOpt2] = useState<string>('');
   const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
+  const [bagSnapshot, setBagSnapshot] = useState<BagDropSnapshot | null>(null);
+  const viewerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!quickViewProduct) return;
@@ -526,7 +534,7 @@ export function QuickViewModal() {
     : '#';
 
   const handleShopNow = () => {
-    if (!quickViewProduct || !activeVariant || !inStock) return;
+    if (!quickViewProduct || !activeVariant || !inStock || bagSnapshot) return;
     const nextItem: ExpressCheckoutItem = {
       product_id: quickViewProduct.id,
       variant_id: activeVariant.id,
@@ -538,8 +546,38 @@ export function QuickViewModal() {
       image: cleanImageUrl,
       weight: Number(activeVariant.weight || 0.6),
     };
+    const isCutout = isKnownTransparentCutoutUrl(cleanImageUrl);
+    const useMultiply =
+      isFootwearItem ||
+      isBagItem ||
+      quickViewProduct.image_fit === 'contain' ||
+      isWhiteStudioGarmentImageUrl(cleanImageUrl) ||
+      isCutout;
+    const rect = viewerRef.current?.getBoundingClientRect();
+    const startRect = rect && rect.width > 0 && rect.height > 0
+      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      : { left: window.innerWidth / 2 - 130, top: 160, width: 260, height: 300 };
+    const pSnap = quickViewProduct;
+    const vSnap = activeVariant;
     setQuickViewProduct(null);
-    setCheckoutItem(nextItem);
+    setBagSnapshot({
+      runId: Date.now(),
+      imageUrl: cleanImageUrl,
+      startRect,
+      tier: getBagDropTier(),
+      reducedMotion: prefersReducedMotionNow(),
+      dropShadow: isCutout ? QUICKVIEW_ITEM_SHADOW : undefined,
+      imgFitClass: useMultiply ? 'object-contain' : 'object-cover object-top',
+      imgExtraClass: useMultiply ? 'mix-blend-multiply' : 'rounded-xl',
+      cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl border border-white bg-[#EFEFF2] shadow-[0_14px_28px_rgba(0,0,0,0.16)]',
+      onCommit: () => {
+        Promise.resolve(addToCart(pSnap, vSnap, 1, false)).catch(() => {});
+      },
+      onComplete: () => {
+        setBagSnapshot(null);
+        setCheckoutItem(nextItem);
+      },
+    });
   };
 
   const handleAddToCartOnly = async () => {
@@ -580,23 +618,25 @@ export function QuickViewModal() {
         {quickViewProduct && (
           <>
             {/* Front-only zoomable studio view blended seamlessly without white box */}
-            <ZoomableFrontImage
-              src={cleanImageUrl}
-              alt={quickViewProduct.title}
-              shadowFilter={isKnownTransparentCutoutUrl(cleanImageUrl) ? QUICKVIEW_ITEM_SHADOW : 'none'}
-              surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
-              paddingClassName={isFootwearItem || isBagItem ? 'p-6 sm:p-8' : 'px-4 py-4'}
-              imgClassName={
-                isFootwearItem ||
-                isBagItem ||
-                quickViewProduct.image_fit === 'contain' ||
-                isWhiteStudioGarmentImageUrl(cleanImageUrl) ||
-                isKnownTransparentCutoutUrl(cleanImageUrl)
-                  ? 'mix-blend-multiply'
-                  : ''
-              }
-              containerClassName="h-[260px] sm:h-[300px] max-w-[320px]"
-            />
+            <div ref={viewerRef}>
+              <ZoomableFrontImage
+                src={cleanImageUrl}
+                alt={quickViewProduct.title}
+                shadowFilter={isKnownTransparentCutoutUrl(cleanImageUrl) ? QUICKVIEW_ITEM_SHADOW : 'none'}
+                surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+                paddingClassName={isFootwearItem || isBagItem ? 'p-6 sm:p-8' : 'px-4 py-4'}
+                imgClassName={
+                  isFootwearItem ||
+                  isBagItem ||
+                  quickViewProduct.image_fit === 'contain' ||
+                  isWhiteStudioGarmentImageUrl(cleanImageUrl) ||
+                  isKnownTransparentCutoutUrl(cleanImageUrl)
+                    ? 'mix-blend-multiply'
+                    : ''
+                }
+                containerClassName="h-[260px] sm:h-[300px] max-w-[320px]"
+              />
+            </div>
 
             {/* Price */}
             <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
@@ -686,11 +726,11 @@ export function QuickViewModal() {
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  disabled={!activeVariant || !inStock}
+                  disabled={!activeVariant || !inStock || Boolean(bagSnapshot)}
                   onClick={handleShopNow}
                   className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
-                  {inStock ? 'Shop Now' : 'Sold Out'}
+                  {!inStock ? 'Sold Out' : bagSnapshot ? 'Packing...' : 'Shop Now'}
                 </button>
 
                 <button
@@ -730,7 +770,9 @@ export function QuickViewModal() {
         )}
       </DetailDrawerShell>
 
-      {/* In-Page Shopify-Style Checkout (no shopping bag animation) */}
+      <BagDropAnimationOverlay snapshot={bagSnapshot} />
+
+      {/* In-Page Shopify-Style Checkout */}
       <ShopifyCheckoutModal
         open={Boolean(checkoutItem)}
         item={checkoutItem}

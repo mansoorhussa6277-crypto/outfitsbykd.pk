@@ -9,6 +9,12 @@ import { ZoomableFrontImage } from './ZoomableFrontImage';
 import { buildImageSrcSet } from '../../utils/imageOptimize';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from './ShopifyCheckoutModal';
 import {
+  BagDropAnimationOverlay,
+  getBagDropTier,
+  prefersReducedMotionNow,
+  type BagDropSnapshot,
+} from './BagDropAnimationOverlay';
+import {
   buildVariantSummary,
   findMatchingVariant,
   isLightSwatch,
@@ -255,6 +261,7 @@ export function RotateCardsShowcase({
   const [extraSelections, setExtraSelections] = useState<Record<string, string>>({});
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
+  const [bagSnapshot, setBagSnapshot] = useState<BagDropSnapshot | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [tier, setTier] = useState<ViewportTier>(() =>
     typeof window === 'undefined' ? 'desktop' : getViewportTier(window.innerWidth)
@@ -263,6 +270,7 @@ export function RotateCardsShowcase({
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const dragRef = useRef<{
     active: boolean;
     pointerId: number | null;
@@ -521,12 +529,11 @@ export function RotateCardsShowcase({
   };
 
   const handleBuyNow = () => {
-    if (!activeCard) return;
+    if (!activeCard || bagSnapshot) return;
     const summary = buildActiveSummary();
     const realProdId = activeCard.productId ? Number(activeCard.productId) : -hashRotateCardId(`${activeCard.id}-${summary}`);
     const realVariantId = matchedVariant?.id ?? -hashRotateCardId(`${activeCard.id}-${summary}`);
-    setDetailsOpen(false);
-    setCheckoutItem({
+    const expressItem: ExpressCheckoutItem = {
       product_id: realProdId,
       variant_id: realVariantId,
       title: activeCard.name,
@@ -536,6 +543,77 @@ export function RotateCardsShowcase({
       quantity: 1,
       image: activeCard.image,
       weight: matchedVariant?.weight || 0.7,
+    };
+
+    const cardEl = cardRefs.current[activeCard.id];
+    const rect = cardEl?.getBoundingClientRect();
+    const fallbackDims = CARD_DIMENSIONS_BY_TIER[tier];
+    const startRect = rect && rect.width > 0 && rect.height > 0
+      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      : { left: window.innerWidth / 2 - fallbackDims.w / 2, top: 180, width: fallbackDims.w, height: fallbackDims.h };
+
+    const cardSnap = activeCard;
+    const effPrice = activeEffectivePrice;
+    const cmpPrice = activeComparePrice;
+    const sz = selectedSize;
+    const col = selectedColor;
+    const optSizes = activeOptionSet.sizes;
+    const mVar = matchedVariant;
+
+    setDetailsOpen(false);
+    setBagSnapshot({
+      runId: Date.now(),
+      imageUrl: cardSnap.image,
+      startRect,
+      tier: getBagDropTier(),
+      reducedMotion: prefersReducedMotionNow(),
+      imgFitClass: 'object-cover object-top',
+      imgExtraClass: 'rounded-[20px]',
+      cardFrameClass: 'overflow-hidden rounded-[22px] border-2 border-white bg-[#F6F6F4] shadow-[0_14px_28px_rgba(0,0,0,0.18)]',
+      onCommit: () => {
+        const syntheticProduct: Product = {
+          id: realProdId,
+          title: cardSnap.name,
+          slug: cardSnap.id,
+          description: cardSnap.description || 'Heavyweight brushed fleece hoodie.',
+          vendor: 'Outfits By KD',
+          product_type: cardSnap.productType || 'Apparel',
+          tags: ['hoodie', 'showcase'],
+          status: 'active',
+          is_featured: 1,
+          is_new: 1,
+          fabric: 'Heavyweight Fleece',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          images: cardSnap.image
+            ? [{ id: realProdId, product_id: realProdId, url: cardSnap.image, alt_text: cardSnap.name, position: 0 }]
+            : [],
+          options: cardSnap.options?.length
+            ? cardSnap.options
+            : optSizes.length
+              ? [{ id: realProdId, product_id: realProdId, name: 'Size', position: 0, values: optSizes }]
+              : [],
+          variants: cardSnap.variants || [],
+        };
+        const syntheticVariant: ProductVariant = mVar || {
+          id: realVariantId,
+          product_id: realProdId,
+          sku: `KD-RC-${Math.abs(realVariantId)}`,
+          price: effPrice,
+          compare_at_price: cmpPrice,
+          stock_quantity: 12,
+          weight: 0.7,
+          option1: sz || col || 'Standard',
+          option2: sz && col ? col : null,
+          allow_backorder: 1,
+          track_inventory: 0,
+        };
+        Promise.resolve(addToCart(syntheticProduct, syntheticVariant, 1, false)).catch(() => {});
+      },
+      onComplete: () => {
+        setBagSnapshot(null);
+        setCheckoutItem(expressItem);
+      },
     });
   };
 
@@ -775,6 +853,9 @@ export function RotateCardsShowcase({
               return (
                 <button
                   key={card.id}
+                  ref={(el) => {
+                    cardRefs.current[card.id] = el;
+                  }}
                   type="button"
                   aria-label={isFront ? `Open details for ${card.name}` : `Rotate ${card.name} to front`}
                   aria-pressed={isFront}
@@ -879,10 +960,6 @@ export function RotateCardsShowcase({
               </div>
             </div>
 
-            {activeCard.description && (
-              <p className="text-xs leading-relaxed text-[#6B7280]">{activeCard.description}</p>
-            )}
-
             {activeOptionSet.colors.length > 0 && (
               <div className="space-y-2">
                 <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
@@ -978,16 +1055,18 @@ export function RotateCardsShowcase({
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  disabled={Boolean(bagSnapshot)}
                   onClick={handleBuyNow}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
-                  Buy Now
+                  {bagSnapshot ? 'Packing...' : 'Buy Now'}
                 </button>
 
                 <button
                   type="button"
+                  disabled={Boolean(bagSnapshot)}
                   onClick={handleAddToCart}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                   <span>Add to Cart</span>
@@ -1004,9 +1083,17 @@ export function RotateCardsShowcase({
                 <span>Order on WhatsApp</span>
               </a>
             </div>
+
+            {activeCard.description && (
+              <p className="border-t border-[#E8E8E8] pt-4 text-xs leading-relaxed text-[#6B7280]">
+                {activeCard.description}
+              </p>
+            )}
           </>
         )}
       </DetailDrawerShell>
+
+      <BagDropAnimationOverlay snapshot={bagSnapshot} />
 
       <ShopifyCheckoutModal
         open={Boolean(checkoutItem)}

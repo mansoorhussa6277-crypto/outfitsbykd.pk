@@ -7,6 +7,12 @@ import type { Product, ProductVariant, ShowcaseConfig } from '../../types/store'
 import { DetailDrawerShell } from './DetailDrawerShell';
 import { ZoomableFrontImage } from './ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from './ShopifyCheckoutModal';
+import {
+  BagDropAnimationOverlay,
+  getBagDropTier,
+  prefersReducedMotionNow,
+  type BagDropSnapshot,
+} from './BagDropAnimationOverlay';
 import { isKnownTransparentCutoutUrl } from '../ui/DesignSystem';
 import { buildImageSrcSet } from '../../utils/imageOptimize';
 import type { ShoeItem } from './shoesData';
@@ -198,6 +204,7 @@ export function ShoeShowcase3D({
   const [extraSelections, setExtraSelections] = useState<Record<string, string>>({});
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
+  const [bagSnapshot, setBagSnapshot] = useState<BagDropSnapshot | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window === 'undefined' ? false : window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -926,12 +933,11 @@ export function ShoeShowcase3D({
   };
 
   const handleBuyNow = () => {
-    if (!activeShoe) return;
+    if (!activeShoe || bagSnapshot) return;
     const hasRealVariant = Boolean(activeShoe.productId && matchedVariant && matchedVariant.id > 0);
     const productId = hasRealVariant ? Number(activeShoe.productId) : -hashShoeId(`${activeShoe.id}-${activeVariantLabel}`);
     const variantId = hasRealVariant ? Number(matchedVariant!.id) : productId;
-    setDetailsOpen(false);
-    setCheckoutItem({
+    const expressItem: ExpressCheckoutItem = {
       product_id: productId,
       variant_id: variantId,
       title: activeShoe.name,
@@ -941,6 +947,91 @@ export function ShoeShowcase3D({
       quantity: 1,
       image: activeShoe.image,
       weight: matchedVariant?.weight || (activeOptions.isFootwearSizing ? 0.9 : 0.6),
+    };
+
+    const centerEl = floatRefs.current[activeIndex] || itemRefs.current[activeIndex];
+    const rect = centerEl?.getBoundingClientRect();
+    const startRect = rect && rect.width > 0 && rect.height > 0
+      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      : { left: window.innerWidth / 2 - layout.shoeW / 2, top: 180, width: layout.shoeW, height: layout.shoeH };
+
+    const shoeSnap = activeShoe;
+    const sz = selectedSize;
+    const col = selectedColor;
+    const varLabel = activeVariantLabel;
+    const effPrice = activeEffectivePrice;
+    const regPrice = activeRegularPrice;
+    const hasSaleSnap = activeHasSale;
+    const isFoot = activeOptions.isFootwearSizing;
+    const sizesList = activeOptions.sizes;
+    const colorsList = activeOptions.colors;
+    const extrasList = activeOptions.extraOptions;
+
+    setDetailsOpen(false);
+    setBagSnapshot({
+      runId: Date.now(),
+      imageUrl: shoeSnap.image,
+      startRect,
+      tier: getBagDropTier(),
+      reducedMotion: prefersReducedMotion || prefersReducedMotionNow(),
+      dropShadow: isKnownTransparentCutoutUrl(shoeSnap.image)
+        ? tier === 'mobile'
+          ? SHOE_DROP_SHADOW_MOBILE
+          : SHOE_DROP_SHADOW
+        : undefined,
+      imgFitClass: 'object-contain',
+      imgExtraClass: 'mix-blend-multiply',
+      onCommit: () => {
+        if (onAddToCart) onAddToCart(shoeSnap, sz, col || undefined);
+        const syntheticProduct: Product = {
+          id: productId,
+          title: shoeSnap.name,
+          slug: shoeSnap.id,
+          description: shoeSnap.description || shoeSnap.tagline,
+          vendor: 'Outfits By KD',
+          product_type: shoeSnap.productType || 'Showcase',
+          tags: ['showcase'],
+          status: 'active',
+          is_featured: 1,
+          is_new: 1,
+          fabric: shoeSnap.fabric || shoeSnap.tagline || '',
+          colors: colorsList,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          images: shoeSnap.image
+            ? [{ id: productId, product_id: productId, url: shoeSnap.image, alt_text: shoeSnap.name, position: 0 }]
+            : [],
+          options: shoeSnap.options?.length
+            ? shoeSnap.options
+            : [
+                ...(sizesList.length > 0 ? [{ id: productId, product_id: productId, name: 'Size', position: 0, values: sizesList }] : []),
+                ...(colorsList.length > 0 ? [{ id: productId - 1, product_id: productId, name: 'Color', position: 1, values: colorsList }] : []),
+                ...extrasList.map((op, i) => ({ id: productId - 2 - i, product_id: productId, name: op.name, position: 2 + i, values: op.values })),
+              ],
+          variants: shoeSnap.variants || [],
+        };
+        const resolvedVariant: ProductVariant =
+          hasRealVariant && matchedVariant
+            ? matchedVariant
+            : {
+                id: variantId,
+                product_id: productId,
+                sku: `KD-SC-${Math.abs(variantId)}`,
+                price: effPrice,
+                compare_at_price: hasSaleSnap ? regPrice : null,
+                stock_quantity: 12,
+                weight: isFoot ? 0.9 : 0.6,
+                option1: sz || varLabel,
+                option2: col || null,
+                allow_backorder: 1,
+                track_inventory: 0,
+              };
+        Promise.resolve(addToCart(syntheticProduct, resolvedVariant, 1, false)).catch(() => {});
+      },
+      onComplete: () => {
+        setBagSnapshot(null);
+        setCheckoutItem(expressItem);
+      },
     });
   };
 
@@ -1334,28 +1425,23 @@ export function ShoeShowcase3D({
               );
             })}
 
-            {/* Description */}
-            {activeShoe.description && activeShoe.description.trim() && (
-              <p className="text-xs leading-relaxed text-[#4B5563]">
-                {activeShoe.description}
-              </p>
-            )}
-
             {/* Action Buttons: compact Buy Now + Add to Cart side by side, WhatsApp underneath */}
             <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  disabled={Boolean(bagSnapshot)}
                   onClick={handleBuyNow}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
-                  Buy Now
+                  {bagSnapshot ? 'Packing...' : 'Buy Now'}
                 </button>
 
                 <button
                   type="button"
+                  disabled={Boolean(bagSnapshot)}
                   onClick={handleAddToCart}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                   <span>Add to Cart</span>
@@ -1372,9 +1458,18 @@ export function ShoeShowcase3D({
                 <span>Order on WhatsApp</span>
               </a>
             </div>
+
+            {/* Description (below action buttons) */}
+            {activeShoe.description && activeShoe.description.trim() && (
+              <p className="border-t border-[#E8E8E8] pt-4 text-xs leading-relaxed text-[#4B5563]">
+                {activeShoe.description}
+              </p>
+            )}
           </>
         )}
       </DetailDrawerShell>
+
+      <BagDropAnimationOverlay snapshot={bagSnapshot} />
 
       {/* In-Page Shopify-Style Checkout & Billing Dashboard */}
       <ShopifyCheckoutModal
