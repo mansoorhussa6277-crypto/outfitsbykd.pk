@@ -1210,7 +1210,7 @@ export function AiWebsiteEditor({
       {/* Mobile Drawer for Session Change History & AI Usage */}
       {mobileSideOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[1px] flex justify-end lg:hidden"
+          className="fixed inset-0 z-50 bg-black/30 flex justify-end lg:hidden"
           onClick={() => setMobileSideOpen(false)}
         >
           <div

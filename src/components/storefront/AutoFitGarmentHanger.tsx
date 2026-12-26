@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Hanger } from './Hanger';
+import { buildImageSrcSet } from '../../utils/imageOptimize';
 import {
   computeHangerFit,
   measureGarmentAlpha,
@@ -154,6 +155,8 @@ export const AutoFitGarmentFace = React.memo(function AutoFitGarmentFace({
       {shouldLoad && (
         <img
           src={src}
+          srcSet={buildImageSrcSet(src)}
+          sizes={`${cardWidth}px`}
           alt={`${name} ${view} view`}
           width={cardWidth}
           height={cardHeight}

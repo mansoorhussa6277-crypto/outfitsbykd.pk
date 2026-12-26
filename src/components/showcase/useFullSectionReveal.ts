@@ -26,9 +26,9 @@ function getStickyTopInset(): number {
 }
 
 /**
- * Triggers showcase opening animations ONLY when the whole showcase section
- * has fully opened inside the visible viewport (below any sticky header).
- * Handles tall sections on small screens gracefully so they never stall hidden.
+ * Triggers showcase opening animations via IntersectionObserver ONLY when the
+ * whole showcase section has fully opened inside the visible viewport.
+ * Zero scroll event listeners.
  */
 export function useFullSectionReveal(
   ref: RefObject<HTMLElement | null>,
@@ -56,7 +56,7 @@ export function useFullSectionReveal(
     }
 
     const el = ref.current;
-    if (!el || typeof window === 'undefined') {
+    if (!el || typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
       setHasEntered(true);
       setSettled(true);
       return;
@@ -105,18 +105,14 @@ export function useFullSectionReveal(
       setSettled(false);
     };
 
-    const evaluateVisibility = () => {
-      const target = ref.current;
-      if (!target) return;
-      const rect = target.getBoundingClientRect();
+    const evaluateEntry = (entry: IntersectionObserverEntry) => {
+      const rect = entry.boundingClientRect;
       if (rect.height <= 0) return;
-
       const vh = window.innerHeight || document.documentElement.clientHeight || 800;
       const topInset = getStickyTopInset();
       const availH = Math.max(200, vh - topInset);
 
-      // Reset only when the entire section has scrolled completely off-screen
-      if (rect.bottom < topInset - 24 || rect.top > vh + 24) {
+      if (!entry.isIntersecting) {
         triggerReset();
         return;
       }
@@ -124,46 +120,31 @@ export function useFullSectionReveal(
       if (entered) return;
 
       if (rect.height <= availH * 0.98) {
-        // Section fits on screen: wait until BOTH top and bottom edges are fully visible
-        const topOk = rect.top >= topInset - 14;
-        const bottomOk = rect.bottom <= vh + 14;
-        if (topOk && bottomOk) {
+        if (entry.intersectionRatio >= 0.94 || (rect.top >= topInset - 14 && rect.bottom <= vh + 14)) {
           triggerEnter();
         }
-      } else {
-        // Section is taller than viewport: wait until it completely fills the screen
-        const topOk = rect.top <= topInset + 20;
-        const bottomOk = rect.bottom >= vh - 20;
-        if (topOk && bottomOk) {
-          triggerEnter();
-        }
+      } else if (rect.top <= topInset + 20 && rect.bottom >= vh - 20) {
+        triggerEnter();
       }
     };
 
-    // Initial check in case the section is already fully visible on load
-    evaluateVisibility();
+    const topInset = getStickyTopInset();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          evaluateEntry(entry);
+        }
+      },
+      {
+        threshold: [0, 0.15, 0.35, 0.55, 0.75, 0.88, 0.94, 0.98, 1],
+        rootMargin: `${-topInset}px 0px 0px 0px`,
+      }
+    );
 
-    const observer =
-      typeof IntersectionObserver !== 'undefined'
-        ? new IntersectionObserver(
-            () => {
-              evaluateVisibility();
-            },
-            {
-              threshold: [0, 0.1, 0.25, 0.5, 0.75, 0.85, 0.92, 0.98, 1],
-              rootMargin: '0px',
-            }
-          )
-        : null;
-
-    observer?.observe(el);
-    window.addEventListener('scroll', evaluateVisibility, { passive: true });
-    window.addEventListener('resize', evaluateVisibility, { passive: true });
+    observer.observe(el);
 
     return () => {
-      observer?.disconnect();
-      window.removeEventListener('scroll', evaluateVisibility);
-      window.removeEventListener('resize', evaluateVisibility);
+      observer.disconnect();
       clearTimers();
     };
   }, [ref, immediate, disabled, settleMs, readyKey, replay]);

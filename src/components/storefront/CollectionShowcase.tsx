@@ -51,6 +51,7 @@ const DRESS_DROP_SHADOW = [
   'drop-shadow(4px 8px 10px rgba(0, 0, 0, 0.10))',
   'drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.06))',
 ].join(' ');
+const DRESS_DROP_SHADOW_MOBILE = 'drop-shadow(0 6px 10px rgba(0, 0, 0, 0.13))';
 const DETAILS_VIEWER_SHADOW = 'drop-shadow(6px 8px 6px rgba(0,0,0,0.16))';
 const DEFAULT_GLOW_COLOR = '#c2185b';
 const FALLBACK_GLOW_BY_TOKEN: Record<string, string> = {
@@ -387,10 +388,16 @@ export function CollectionShowcase({
           data = await res.json();
         }
         if (cancelled) return;
+        if (data?.degraded && cachedShowcasePayload && cachedShowcasePayload.dresses.length > 0) {
+          setLoadError(false);
+          return;
+        }
         const list = Array.isArray(data?.dresses) ? data.dresses.slice(0, 50) : [];
         const cfg = data?.config && typeof data.config === 'object' ? data.config : {};
         const centerIdx = typeof data?.defaultCenterIndex === 'number' ? data.defaultCenterIndex : 0;
-        cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx, config: cfg, fetchedAt: Date.now() };
+        if (!data?.degraded) {
+          cachedShowcasePayload = { dresses: list, defaultCenterIndex: centerIdx, config: cfg, fetchedAt: Date.now() };
+        }
         setLiveConfig(cfg);
         setLiveDresses(list);
         setSelectedIndex(list.length > 0 ? Math.max(0, Math.min(centerIdx, list.length - 1)) : 0);
@@ -787,17 +794,60 @@ export function CollectionShowcase({
         ? easeInOutCubic(turnStatesRef.current[activeTurnKey]?.p ?? 0)
         : 0;
 
-    const { stepX: sx, partPx, halfSide, sideScaleX, openScale, rowStartX } = layout;
+    const { stepX: sx, partPx, halfSide, halfFront, sideScaleX, openScale, rowStartX } = layout;
+    const sidePad = tier === 'mobile' ? 14 : 20;
+    const hasLeftNeighbor = activeTurnSlotIdx > 0;
+    const hasRightNeighbor = activeTurnSlotIdx >= 0 && activeTurnSlotIdx < count - 1;
 
-    // Gentle edge-safe shift only when an outer garment opens, keeping every garment inside the viewport
+    // Exact edge-safe parting & centering: never subtract phantom left/right neighbors when
+    // opening the first (leftmost) or last (rightmost) garment, and cap parting width so
+    // BOTH left and right sides ALWAYS stay inside [sidePad, W - sidePad].
+    let partLeftPx = hasLeftNeighbor ? partPx * activeTurnBoost : 0;
+    let partRightPx = hasRightNeighbor ? partPx * activeTurnBoost : 0;
     let rowShiftX = 0;
+
     if (activeTurnSlotIdx >= 0 && activeTurnBoost > 0.001) {
-      const leftMostRaw = rowStartX - partPx * activeTurnBoost - halfSide;
-      const rightMostRaw = rowStartX + (count - 1) * sx + partPx * activeTurnBoost + halfSide;
-      if (leftMostRaw < 12) {
-        rowShiftX += 12 - leftMostRaw;
-      } else if (rightMostRaw > W - 12) {
-        rowShiftX -= rightMostRaw - (W - 12);
+      const openLeft = rowStartX + activeTurnSlotIdx * sx - halfFront;
+      const openRight = rowStartX + activeTurnSlotIdx * sx + halfFront;
+      const rawLeft = hasLeftNeighbor ? Math.min(openLeft, rowStartX - partLeftPx - halfSide) : openLeft;
+      const rawRight = hasRightNeighbor
+        ? Math.max(openRight, rowStartX + (count - 1) * sx + partRightPx + halfSide)
+        : openRight;
+
+      const maxSpan = Math.max(120, W - sidePad * 2);
+      const rawSpan = rawRight - rawLeft;
+      if (rawSpan > maxSpan) {
+        const baseNoPartLeft = hasLeftNeighbor ? Math.min(openLeft, rowStartX - halfSide) : openLeft;
+        const baseNoPartRight = hasRightNeighbor
+          ? Math.max(openRight, rowStartX + (count - 1) * sx + halfSide)
+          : openRight;
+        const baseSpanWidth = baseNoPartRight - baseNoPartLeft;
+        const extraBudget = Math.max(0, maxSpan - baseSpanWidth);
+        const desiredExtra = partLeftPx + partRightPx;
+        if (desiredExtra > 0) {
+          const scale = Math.min(1, extraBudget / desiredExtra);
+          partLeftPx *= scale;
+          partRightPx *= scale;
+        }
+      }
+
+      const adjLeft = hasLeftNeighbor ? Math.min(openLeft, rowStartX - partLeftPx - halfSide) : openLeft;
+      const adjRight = hasRightNeighbor
+        ? Math.max(openRight, rowStartX + (count - 1) * sx + partRightPx + halfSide)
+        : openRight;
+
+      if (adjRight - adjLeft > maxSpan) {
+        rowShiftX = (W - (adjLeft + adjRight)) / 2;
+      } else if (adjLeft < sidePad) {
+        rowShiftX = sidePad - adjLeft;
+      } else if (adjRight > W - sidePad) {
+        rowShiftX = W - sidePad - adjRight;
+      }
+    } else {
+      const restLeft = rowStartX - halfSide;
+      const restRight = rowStartX + (count - 1) * sx + halfSide;
+      if (restLeft < sidePad || restRight > W - sidePad) {
+        rowShiftX = (W - (restLeft + restRight)) / 2;
       }
     }
 
@@ -813,15 +863,15 @@ export function CollectionShowcase({
       const p = st?.p ?? 0;
       const e = easeInOutCubic(p);
 
-      // Part left/right neighbors away cleanly with ZERO overlap when active garment opens front view
+      // Part left/right neighbors away cleanly with ZERO overlap and guaranteed viewport fit
       let nudgeX = 0;
       if (activeTurnSlotIdx >= 0 && i !== activeTurnSlotIdx && activeTurnBoost > 0.001) {
-        nudgeX = (i < activeTurnSlotIdx ? -1 : 1) * partPx * activeTurnBoost;
+        nudgeX = i < activeTurnSlotIdx ? -partLeftPx : partRightPx;
       }
 
       const centerX = rowStartX + i * sx + nudgeX + rowShiftX;
       nextCenters[i] = centerX;
-      const visHalf = halfSide + (layout.halfFront - halfSide) * e;
+      const visHalf = halfSide + (halfFront - halfSide) * e;
       if (centerX - visHalf < minGarmentEdgeX) minGarmentEdgeX = centerX - visHalf;
       if (centerX + visHalf > maxGarmentEdgeX) maxGarmentEdgeX = centerX + visHalf;
 
@@ -866,10 +916,10 @@ export function CollectionShowcase({
         }
       }
 
-      // Very gentle slow organic sway while idle
+      // Very gentle slow organic sway while idle (disabled on mobile to save low-end CPU/battery)
       const swayPhase = i * 1.23;
       const idleSwingDeg =
-        reduced || isRecoiling
+        reduced || isRecoiling || tier === 'mobile'
           ? 0
           : (Math.sin(tSec * 0.72 + swayPhase) * 0.65 + Math.sin(tSec * 0.31 + swayPhase * 1.5) * 0.25) *
             (1 - 0.6 * e);
@@ -1014,12 +1064,12 @@ export function CollectionShowcase({
 
     const tick = (now: number) => {
       const p = physRef.current;
-      const { prefersReducedMotion: reduced } = renderStateRef.current;
+      const { prefersReducedMotion: reduced, viewportTier: activeTier } = renderStateRef.current;
       const dt = Math.min(0.05, Math.max(0.001, (now - p.lastTime) / 1000));
       p.lastTime = now;
 
       const keepTurning = renderFrame(now, dt);
-      const keepSwaying = !reduced && inViewRef.current && !document.hidden;
+      const keepSwaying = activeTier !== 'mobile' && !reduced && inViewRef.current && !document.hidden;
       if (keepTurning || keepSwaying) {
         p.rafId = window.requestAnimationFrame(tick);
       } else {
@@ -2326,8 +2376,12 @@ export function CollectionShowcase({
                       <img
                         src={EMPTY_HANGER_URL}
                         alt="Empty wooden hanger"
+                        width={cardWidth}
+                        height={cardHeight}
+                        loading="lazy"
+                        decoding="async"
                         draggable={false}
-                        style={{ filter: DRESS_DROP_SHADOW }}
+                        style={{ filter: viewportTier === 'mobile' ? DRESS_DROP_SHADOW_MOBILE : DRESS_DROP_SHADOW }}
                         className="h-full w-full object-contain select-none pointer-events-none"
                       />
                     </div>
@@ -2350,7 +2404,7 @@ export function CollectionShowcase({
                           hookOffsetY={hookOffsetY}
                           eager
                           fetchPriority={Math.abs(dressIdx - computedInitialIdx) <= 2 ? 'high' : 'auto'}
-                          dropShadow={DRESS_DROP_SHADOW}
+                          dropShadow={viewportTier === 'mobile' ? DRESS_DROP_SHADOW_MOBILE : DRESS_DROP_SHADOW}
                         />
                       </div>
                       <div
@@ -2372,7 +2426,7 @@ export function CollectionShowcase({
                           eager
                           fetchPriority={hoveredDressIdx === dressIdx || touchActiveKey === slotKey ? 'high' : 'auto'}
                           shouldLoad
-                          dropShadow={DRESS_DROP_SHADOW}
+                          dropShadow={viewportTier === 'mobile' ? DRESS_DROP_SHADOW_MOBILE : DRESS_DROP_SHADOW}
                         />
                       </div>
                     </>
@@ -2406,7 +2460,7 @@ export function CollectionShowcase({
                   type="button"
                   aria-label={`View ${d.name}`}
                   onClick={() => goToDressIndex(idx)}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  className={`h-1.5 rounded-full transition-[transform,opacity,background-color] duration-300 cursor-pointer ${
                     idx === selectedIndex
                       ? 'w-7 bg-[#1F2937]'
                       : 'w-2 bg-[#D1D5DB] hover:bg-[#6B7280]'
@@ -2742,10 +2796,14 @@ export function CollectionShowcase({
           {/* Flying Unfolded Garment Layer — strictly between bag back & front panels (hanger/hook clipped off) */}
           <div ref={clipPocketRef} style={{ position: 'absolute', zIndex: 2 }}>
             <div ref={animItemRef} style={{ position: 'absolute', transformOrigin: '50% 24%', opacity: 0 }}>
-              <div className="h-full w-full" style={{ filter: DRESS_DROP_SHADOW }}>
+              <div className="h-full w-full" style={{ filter: buySnapshot.tier === 'mobile' ? DRESS_DROP_SHADOW_MOBILE : DRESS_DROP_SHADOW }}>
                 <img
                   src={buySnapshot.dress.frontImage}
                   alt=""
+                  width={cardWidth}
+                  height={cardHeight}
+                  loading="lazy"
+                  decoding="async"
                   draggable={false}
                   style={{ clipPath: 'inset(13.15% 0 0 0)' }}
                   className="h-full w-full object-contain select-none"

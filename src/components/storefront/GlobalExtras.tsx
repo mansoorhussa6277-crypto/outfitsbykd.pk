@@ -55,20 +55,23 @@ export function GlobalExtras() {
   };
 
   useEffect(() => {
-    let rafId: number | null = null;
-    const onScroll = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        const next = window.scrollY > 420;
-        setShowTop((prev) => (prev === next ? prev : next));
-      });
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    if (typeof IntersectionObserver === 'undefined' || typeof document === 'undefined') return;
+    const sentinel = document.createElement('div');
+    sentinel.setAttribute('aria-hidden', 'true');
+    sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:420px;pointer-events:none;z-index:-1;';
+    document.body.appendChild(sentinel);
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setShowTop(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+      },
+      { threshold: 0 }
+    );
+    io.observe(sentinel);
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      io.disconnect();
+      sentinel.remove();
     };
   }, []);
 
@@ -239,7 +242,7 @@ export function GlobalExtras() {
           role="dialog"
           aria-modal="true"
           aria-label="Your Recent Order"
-          className="fixed inset-0 z-[92] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-[92] flex items-center justify-center bg-black/45 md:backdrop-blur-[2px] p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               markReturningOrderPopupHandled();

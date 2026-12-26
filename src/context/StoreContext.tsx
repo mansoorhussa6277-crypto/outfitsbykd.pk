@@ -429,6 +429,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           data = await apiFetch<any>(`/api/bootstrap?_t=${Date.now()}`, { cache: 'no-store' });
         }
         if (data && isPlainObject(data) && isPlainObject(data.settings)) {
+          const isFallback = Boolean(data.degraded) || data.configured === false;
+          if (isFallback && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+            continue;
+          }
+          if (isFallback && readBootstrapCache()) {
+            setLoadingBootstrap(false);
+            return;
+          }
           const rawMenus = isPlainObject(data.menus) ? data.menus : {};
           const nextMenus = {
             header: Array.isArray(rawMenus.header) && rawMenus.header.length > 0 ? rawMenus.header : SEED_MENUS.header,
@@ -464,14 +473,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setCollections(nextCollections);
           setShippingZones(nextZones);
           setSaleHighlights(rawSales as SaleHighlight[]);
-          writeBootstrapCache({
-            settings: nextSettings,
-            menus: nextMenus,
-            homepageSections: nextSections,
-            collections: nextCollections,
-            shippingZones: nextZones,
-            saleHighlights: rawSales as SaleHighlight[],
-          });
+          if (!isFallback) {
+            writeBootstrapCache({
+              settings: nextSettings,
+              menus: nextMenus,
+              homepageSections: nextSections,
+              collections: nextCollections,
+              shippingZones: nextZones,
+              saleHighlights: rawSales as SaleHighlight[],
+            });
+          }
           if (typeof data.guestSessionId === 'string' && data.guestSessionId) {
             guestSidRef.current = data.guestSessionId;
             setGuestSessionId(data.guestSessionId);

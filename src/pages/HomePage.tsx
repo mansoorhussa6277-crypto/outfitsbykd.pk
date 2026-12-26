@@ -25,6 +25,19 @@ function RevealSection({ children, className = '' }: { children: React.ReactNode
 
 function CountdownClock({ targetIso }: { targetIso: string }) {
   const [remaining, setRemaining] = useState({ d: 2, h: 14, m: 30, s: 0 });
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState(true);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => setInView(entries.some((e) => e.isIntersecting)),
+      { rootMargin: '80px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     const update = () => {
@@ -36,14 +49,17 @@ function CountdownClock({ targetIso }: { targetIso: string }) {
       setRemaining({ d, h, m, s });
     };
     update();
-    const timer = setInterval(update, 1000);
+    if (!inView) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) update();
+    }, 1000);
     return () => clearInterval(timer);
-  }, [targetIso]);
+  }, [targetIso, inView]);
 
   const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
-    <div className="inline-flex items-center gap-2.5 font-mono tabular-nums text-sm">
+    <div ref={rootRef} className="inline-flex items-center gap-2.5 font-mono tabular-nums text-sm">
       {[
         { label: 'Days', val: pad(remaining.d) },
         { label: 'Hrs', val: pad(remaining.h) },
@@ -79,8 +95,21 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
     animKey: number;
   }>({ currentIdx: 0, prevIdx: null, direction: 'next', animKey: 0 });
   const [preloadOthers, setPreloadOthers] = useState(false);
+  const [heroInView, setHeroInView] = useState(true);
+  const heroRef = useRef<HTMLElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => setHeroInView(entries.some((e) => e.isIntersecting)),
+      { threshold: 0.05 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const slideIdx = slideState.currentIdx >= activeSlides.length ? 0 : slideState.currentIdx;
 
@@ -119,6 +148,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
   // Preload non-active hero slides shortly after mount so transitions never blink or flash
   useEffect(() => {
     if (activeSlides.length <= 1) return;
+    if (typeof navigator !== 'undefined' && (navigator as any).connection?.saveData) return;
     const timer = setTimeout(() => {
       setPreloadOthers(true);
       activeSlides.slice(1).forEach((s) => {
@@ -143,8 +173,9 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
   }, [activeSlides.length, slideState.currentIdx]);
 
   useEffect(() => {
-    if (!slider.autoplay || activeSlides.length <= 1) return;
+    if (!slider.autoplay || activeSlides.length <= 1 || !heroInView) return;
     const timer = setInterval(() => {
+      if (document.hidden) return;
       setSlideState((prev) => {
         const cur = prev.currentIdx >= activeSlides.length ? 0 : prev.currentIdx;
         const next = (cur + 1) % activeSlides.length;
@@ -161,12 +192,13 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
       }, HERO_SLIDE_DURATION_MS + 40);
     }, Math.max(2000, slider.speedMs));
     return () => clearInterval(timer);
-  }, [slider.autoplay, slider.speedMs, activeSlides.length]);
+  }, [slider.autoplay, slider.speedMs, activeSlides.length, heroInView]);
 
   if (activeSlides.length === 0) return null;
 
   return (
     <section
+      ref={heroRef}
       style={
         {
           ['--hero-h-mobile' as any]: `${slider.heightMobileVh}svh`,
@@ -247,8 +279,10 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 srcSet={buildImageSrcSet(displayDesktop, [768, 1024, 1280, 1440, 1920])}
                 sizes="100vw"
                 alt={slide.heading || section.title}
+                width={1440}
+                height={900}
                 loading={shouldLoadEager ? 'eager' : 'lazy'}
-                decoding="async"
+                decoding={idx === 0 ? 'sync' : 'async'}
                 fetchPriority={idx === 0 ? 'high' : 'auto'}
                 referrerPolicy="no-referrer"
                 style={
@@ -274,8 +308,10 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 srcSet={buildImageSrcSet(displayMobile, [400, 640, 768, 960])}
                 sizes="100vw"
                 alt={slide.heading || section.title}
+                width={768}
+                height={960}
                 loading={shouldLoadEager ? 'eager' : 'lazy'}
-                decoding="async"
+                decoding={idx === 0 ? 'sync' : 'async'}
                 fetchPriority={idx === 0 ? 'high' : 'auto'}
                 referrerPolicy="no-referrer"
                 style={
@@ -380,8 +416,8 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
               type="button"
               aria-label={`Go to slide ${idx + 1}`}
               onClick={() => goToSlide(idx, idx > slideIdx ? 'next' : 'prev')}
-              className={`h-1 rounded-full transition-all cursor-pointer ${
-                idx === slideIdx ? 'w-8 bg-[#1F2937]' : 'w-3 bg-[#1F2937]/25 hover:bg-[#1F2937]/60'
+              className={`h-1 w-8 rounded-full origin-center transition-[transform,opacity,background-color] duration-200 cursor-pointer ${
+                idx === slideIdx ? 'scale-x-100 bg-[#1F2937]' : 'scale-x-[0.375] bg-[#1F2937]/25 hover:bg-[#1F2937]/60'
               }`}
             />
           ))}
@@ -506,6 +542,7 @@ export function HomePage() {
           if (resp.ok) res = await resp.json();
         }
         if (!cancelled && res && typeof res === 'object') {
+          if (res.degraded) return;
           const nextData = sanitizeHomePayload(res);
           if (nextData) {
             saveHomePayload(nextData);
@@ -712,7 +749,7 @@ export function HomePage() {
                               key={col.id}
                               type="button"
                               onClick={() => navigate(`/collection/${encodeURIComponent(col.slug)}`)}
-                              className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E4E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#C7CBD1] hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)] transition-[border-color,box-shadow] duration-200"
+                              className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E4E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#C7CBD1] hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)] transition-colors duration-200"
                             >
                               <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#EFEFF2]">
                                 <ProductImage
@@ -929,9 +966,9 @@ export function HomePage() {
                             key={post.id}
                             type="button"
                             onClick={() => navigate(`/blog/${post.slug}`)}
-                            className="group flex gap-4 rounded-xl border border-[#E8E8E8] bg-white p-3 text-left hover:border-[#D1D5DB] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,box-shadow] duration-200 w-full cursor-pointer"
+                            className="group flex gap-4 rounded-xl border border-[#E8E8E8] bg-white p-3 text-left hover:border-[#D1D5DB] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-200 w-full cursor-pointer"
                           >
-                            <ProductImage src={post.cover_image} alt={post.title} className="h-20 w-24 shrink-0 rounded-lg" />
+                            <ProductImage src={post.cover_image} alt={post.title} width={96} height={80} className="h-20 w-24 shrink-0 rounded-lg" />
                             <div className="min-w-0 space-y-1">
                               <p className="text-[11px] uppercase tracking-wider text-[#6B7280]">{post.author}</p>
                               <h3 className="text-sm font-semibold text-[#1F2937] group-hover:text-[#4B5563] line-clamp-2 transition-colors">

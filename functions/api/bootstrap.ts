@@ -46,9 +46,10 @@ function buildSaleHighlightsFromSeed(): SaleHighlight[] {
   return out;
 }
 
-function buildSeedBootstrap(customer: unknown = null, configured = false) {
+function buildSeedBootstrap(customer: unknown = null, configured = false, degraded = false) {
   return {
     configured,
+    degraded,
     settings: SEED_SETTINGS,
     announcementBar: null,
     homepageSections: SEED_HOMEPAGE_SECTIONS,
@@ -213,9 +214,16 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       if (saleHighlights.length >= 6) break;
     }
 
+    const anyCoreError = Boolean(
+      siteSettingsRes.error &&
+      sectionsRes.error &&
+      collectionsRes.error
+    );
+
     return json(
       {
         configured: true,
+        degraded: anyCoreError,
         settings: publicSettings,
         announcementBar: null,
         homepageSections: formattedSections,
@@ -230,6 +238,6 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       ctx.request
     );
   } catch {
-    return json(buildSeedBootstrap(null, true), 200, {}, ctx.request);
+    return json(buildSeedBootstrap(null, true, true), 200, {}, ctx.request);
   }
 });

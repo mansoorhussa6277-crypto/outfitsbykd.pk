@@ -478,6 +478,9 @@ export default {
         if (res) {
           const apiRes = await res;
           const headers = new Headers(apiRes.headers);
+          if (method !== 'OPTIONS') {
+            applyNoStoreHeaders(headers);
+          }
           applyHttpsSecurityHeaders(headers, isLocal);
           return new Response(apiRes.body, {
             status: apiRes.status,
@@ -541,7 +544,7 @@ export default {
         const isStaticImmutable = url.pathname.startsWith('/assets/');
         const isNonHashedAsset = url.pathname.startsWith('/src/assets/') || url.pathname === '/favicon.ico' || url.pathname === '/favicon.svg';
         let assetRequest = request;
-        if (!isStaticImmutable && !isNonHashedAsset && (method === 'GET' || method === 'HEAD')) {
+        if (!isStaticImmutable && (method === 'GET' || method === 'HEAD')) {
           const reqHeaders = new Headers(request.headers);
           reqHeaders.delete('if-none-match');
           reqHeaders.delete('if-modified-since');
@@ -552,14 +555,25 @@ export default {
         }
         const assetRes = await env.ASSETS.fetch(assetRequest);
         const ct = assetRes.headers.get('content-type') || '';
+
+        // Never return SPA index.html for a deleted/old hashed JS or CSS chunk after a deploy
+        if (isStaticImmutable && ct.includes('text/html')) {
+          const errHeaders = new Headers({
+            'Content-Type': 'text/plain; charset=utf-8',
+          });
+          applyNoStoreHeaders(errHeaders);
+          applyHttpsSecurityHeaders(errHeaders, isLocal);
+          return new Response('Asset not found', { status: 404, headers: errHeaders });
+        }
+
         const headers = new Headers(assetRes.headers);
         applyHttpsSecurityHeaders(headers, isLocal);
-        if (ct.includes('text/html') || url.pathname === '/sw.js') {
+        if (ct.includes('text/html') || url.pathname === '/sw.js' || url.pathname === '/version.json') {
           applyNoStoreHeaders(headers);
         } else if (assetRes.ok && isStaticImmutable) {
           headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-        } else if (assetRes.ok && url.pathname.startsWith('/src/assets/')) {
-          headers.set('Cache-Control', 'public, max-age=3600, must-revalidate');
+        } else if (assetRes.ok && isNonHashedAsset) {
+          headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
         }
         return new Response(assetRes.body, {
           status: assetRes.status,

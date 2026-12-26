@@ -69,8 +69,11 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
     const finalFeatured = featuredProducts.length > 0 ? featuredProducts : bestSellers.slice(0, 4);
     const finalNew = newArrivals.length > 0 ? newArrivals : bestSellers.slice(0, 4);
 
+    const degraded = Boolean(featuredRes.error && newRes.error && bestRes.error);
+
     return json(
       {
+        degraded,
         featuredProducts: finalFeatured,
         newArrivals: finalNew,
         bestSellers,
@@ -90,6 +93,6 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       ctx.request
     );
   } catch {
-    return json({ featuredProducts: [], newArrivals: [], bestSellers: [], reviews: [], blogPosts: [] }, 200, NO_STORE_HEADERS, ctx.request);
+    return json({ degraded: true, featuredProducts: [], newArrivals: [], bestSellers: [], reviews: [], blogPosts: [] }, 200, NO_STORE_HEADERS, ctx.request);
   }
 });

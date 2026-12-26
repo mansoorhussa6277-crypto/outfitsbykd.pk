@@ -168,13 +168,15 @@ async function startServer() {
     const distDir = path.resolve(ROOT_DIR, 'dist');
     app.use(
       express.static(distDir, {
-        maxAge: '1y',
-        immutable: true,
+        maxAge: 0,
         setHeaders(res, filePath) {
-          if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+          if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('version.json')) {
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
             res.setHeader('Pragma', 'no-cache');
-          } else if (/[\\/]assets[\\/]|[\\/]images[\\/]/.test(filePath)) {
+            res.setHeader('Expires', '0');
+          } else if (/[\\/]src[\\/]assets[\\/]|[\\/]images[\\/]/.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+          } else if (/[\\/]assets[\\/]/.test(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }
         },

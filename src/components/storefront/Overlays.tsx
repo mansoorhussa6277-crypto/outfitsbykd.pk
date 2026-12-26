@@ -58,7 +58,7 @@ export function PredictiveSearchOverlay() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] flex items-start justify-center pt-16 px-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 bg-black/35 md:backdrop-blur-[2px] flex items-start justify-center pt-16 px-4" role="dialog" aria-modal="true">
       <div className="fixed inset-0" onClick={() => setSearchOpen(false)} />
       <div className="relative z-10 w-full max-w-2xl rounded-2xl bg-white border border-[#E8E8E8] text-[#1F2937] shadow-xl overflow-hidden">
         <form onSubmit={submitSearch} className="flex items-center gap-3 border-b border-[#E8E8E8] px-5 py-3.5">
@@ -256,7 +256,10 @@ export function CartSideDrawer() {
               : `Add ${formatMoney(remainingForFree, currency)} more for complimentary delivery`}
           </p>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
-            <div className="h-full rounded-full bg-[#1F2937] transition-all duration-300" style={{ width: `${progressPct}%` }} />
+            <div
+              className="h-full w-full rounded-full bg-[#1F2937] origin-left transition-transform duration-300"
+              style={{ transform: `scaleX(${progressPct / 100})` }}
+            />
           </div>
         </div>
 

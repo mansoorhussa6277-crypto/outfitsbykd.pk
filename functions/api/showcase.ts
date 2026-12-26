@@ -139,6 +139,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
 
     return json(
       {
+        degraded: false,
         dresses,
         shoes,
         rotateCards,
@@ -150,6 +151,6 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       ctx.request
     );
   } catch {
-    return json({ dresses: [], shoes: [], rotateCards: [], defaultCenterIndex: 0, config: { ...DEFAULT_SHOWCASE_CONFIG } }, 200, NO_STORE_HEADERS, ctx.request);
+    return json({ degraded: true, dresses: [], shoes: [], rotateCards: [], defaultCenterIndex: 0, config: { ...DEFAULT_SHOWCASE_CONFIG } }, 200, NO_STORE_HEADERS, ctx.request);
   }
 });

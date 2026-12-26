@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Package, ZoomIn } from 'lucide-react';
+import { buildImageSrcSet } from '../../utils/imageOptimize';
 
 export interface ZoomableFrontImageProps {
   src: string;
@@ -250,7 +251,13 @@ export function ZoomableFrontImage({
       ) : (
         <img
           src={src}
+          srcSet={buildImageSrcSet(src)}
+          sizes="(max-width: 640px) 90vw, 320px"
           alt={alt}
+          width={640}
+          height={800}
+          loading="lazy"
+          decoding="async"
           draggable={false}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}

@@ -540,7 +540,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
       `Assalam-o-Alaikum Outfits By KD! Order ${confirmedPopupOrder.order_number} to ${addr.address_line || ''}, ${addr.city || ''}. Total: ${formatMoney(confirmedPopupOrder.total, currency)}.`
     )}`;
     return (
-      <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
+      <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/50 md:backdrop-blur-[2px] p-4">
         <div className="relative w-full max-w-[390px] rounded-2xl border border-[#E8E8E8] bg-white p-5 sm:p-6 shadow-2xl space-y-4">
           <button
             type="button"

@@ -935,7 +935,7 @@ export function BlogListPage({ slug }: { slug?: string }) {
             key={post.id}
             type="button"
             onClick={() => navigate(`/blog/${post.slug}`)}
-            className="group text-left rounded-xl border border-[#E8E8E8] bg-white overflow-hidden hover:border-[#D1D5DB] hover:shadow-md transition-all cursor-pointer"
+            className="group text-left rounded-xl border border-[#E8E8E8] bg-white overflow-hidden hover:border-[#D1D5DB] hover:shadow-md transition-colors cursor-pointer"
           >
             <div className="aspect-[16/9] overflow-hidden">
               <ProductImage src={post.cover_image} alt={post.title} className="h-full w-full group-hover:scale-105 transition-transform duration-300" />

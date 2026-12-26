@@ -1,12 +1,43 @@
+import { defineConfig, type Plugin } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+
+const BUILD_ID =
+  process.env.CF_PAGES_COMMIT_SHA?.slice(0, 12) ||
+  process.env.GITHUB_SHA?.slice(0, 12) ||
+  `b${Date.now().toString(36)}`;
+
+/**
+ * Stamps every production build with a unique version ID so browsers and Cloudflare
+ * immediately detect new pushes, bust stale local caches, and serve fresh unhashed images.
+ */
+function buildVersionPlugin(): Plugin {
+  return {
+    name: 'obkd-build-version',
+    transformIndexHtml(html) {
+      const marker = `<meta name="app-build" content="${BUILD_ID}" />\n    <script>window.__OBKD_BUILD_ID__=${JSON.stringify(BUILD_ID)};</script>`;
+      if (html.includes('</head>')) {
+        return html.replace('</head>', `    ${marker}\n  </head>`);
+      }
+      return html;
+    },
+    closeBundle() {
+      const outDir = path.resolve(import.meta.dirname, 'dist');
+      if (!fs.existsSync(outDir)) return;
+      fs.writeFileSync(
+        path.join(outDir, 'version.json'),
+        JSON.stringify({ buildId: BUILD_ID, builtAt: new Date().toISOString() }),
+        'utf-8'
+      );
+    },
+  };
+}
 
 /**
  * Copies src/assets/images into dist/src/assets/images during production build
- * so runtime string URLs like /src/assets/images/*.png work on Cloudflare Pages.
+ * while excluding legacy JPG/PNG files that already have compressed WebP replacements.
  */
 function copyShowcaseAssetsPlugin(): Plugin {
   return {
@@ -41,9 +72,13 @@ function copyShowcaseAssetsPlugin(): Plugin {
 
 export default defineConfig(() => {
   return {
+    define: {
+      __OBKD_BUILD_ID__: JSON.stringify(BUILD_ID),
+    },
     plugins: [
       react(),
       tailwindcss(),
+      buildVersionPlugin(),
       copyShowcaseAssetsPlugin(),
     ],
     resolve: {

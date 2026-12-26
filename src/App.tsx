@@ -313,7 +313,7 @@ function StoreRouter() {
     <div className={`relative min-h-[100svh] flex flex-col overflow-x-clip text-[#1F2937] ${themeBgImage ? '' : 'bg-white'}`}>
       {themeBgImage && (
         <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
-          <img src={themeBgImage} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-center" />
+          <img src={themeBgImage} alt="" width={1440} height={900} loading="lazy" decoding="async" className="h-full w-full object-cover object-center" />
         </div>
       )}
       <StoreHeader />

@@ -327,6 +327,13 @@
   }
 }
 
+@media (max-width: 767px) {
+  .hero-slow-zoom,
+  .showcase-sway {
+    animation: none !important;
+  }
+}
+
 @media (max-width: 380px) {
   .brand-name {
     font-size: 11px;

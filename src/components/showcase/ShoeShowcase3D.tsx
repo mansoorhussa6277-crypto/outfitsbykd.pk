@@ -8,6 +8,7 @@ import { DetailDrawerShell } from './DetailDrawerShell';
 import { ZoomableFrontImage } from './ZoomableFrontImage';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from './ShopifyCheckoutModal';
 import { isKnownTransparentCutoutUrl } from '../ui/DesignSystem';
+import { buildImageSrcSet } from '../../utils/imageOptimize';
 import type { ShoeItem } from './shoesData';
 import {
   buildVariantSummary,
@@ -77,6 +78,7 @@ const SHOE_DROP_SHADOW = [
   'drop-shadow(3px 7px 9px rgba(0, 0, 0, 0.10))',
   'drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.06))',
 ].join(' ');
+const SHOE_DROP_SHADOW_MOBILE = 'drop-shadow(0 8px 12px rgba(0, 0, 0, 0.14))';
 
 const DEFAULT_SHOE_EYEBROW = 'Outfits By KD · Footwear Studio';
 const DEFAULT_SHOE_HEADING = 'Footwear Collection';
@@ -277,8 +279,6 @@ export function ShoeShowcase3D({
       if (hasTriggeredOnceRef.current) return;
       hasTriggeredOnceRef.current = true;
       observer?.disconnect();
-      window.removeEventListener('scroll', checkTallSection);
-      window.removeEventListener('resize', checkTallSection);
       rafId = window.requestAnimationFrame(() => {
         rafId2 = window.requestAnimationFrame(() => {
           setHasEntered(true);
@@ -292,53 +292,46 @@ export function ShoeShowcase3D({
       });
     };
 
-    const checkTallSection = () => {
-      if (hasTriggeredOnceRef.current || !sectionRef.current) return;
-      const rect = sectionRef.current.getBoundingClientRect();
-      if (rect.height <= 0) return;
-      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    const getHeaderBottom = () => {
       const header = document.querySelector('header');
       const stickyEl = (header?.closest('.sticky, .fixed') as HTMLElement | null) || header;
-      const headerBottom = stickyEl ? Math.max(0, Math.round(stickyEl.getBoundingClientRect().bottom)) : 0;
-      const availH = Math.max(200, vh - headerBottom);
-
-      if (rect.height <= availH * 0.96) {
-        const visibleTop = Math.max(rect.top, headerBottom);
-        const visibleBottom = Math.min(rect.bottom, vh);
-        const visibleRatio = Math.max(0, visibleBottom - visibleTop) / rect.height;
-        if (visibleRatio >= 0.88) {
-          triggerOnce();
-        }
-      } else if (rect.top <= headerBottom + 24 && rect.bottom >= vh - 24) {
-        triggerOnce();
-      }
+      if (!stickyEl) return 0;
+      const b = Math.round(stickyEl.getBoundingClientRect().bottom);
+      return b > 0 && b < (window.innerHeight || 800) * 0.45 ? b : 0;
     };
 
+    const headerBottom = getHeaderBottom();
     const observer =
       typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver(
             (entries) => {
+              const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+              const topInset = getHeaderBottom();
+              const availH = Math.max(200, vh - topInset);
               for (const entry of entries) {
+                const rect = entry.boundingClientRect;
+                if (rect.height <= 0) continue;
                 if (entry.isIntersecting && entry.intersectionRatio >= 0.85) {
                   triggerOnce();
                   return;
                 }
+                if (rect.height > availH * 0.96 && rect.top <= topInset + 24 && rect.bottom >= vh - 24) {
+                  triggerOnce();
+                  return;
+                }
               }
-              checkTallSection();
             },
-            { threshold: [0, 0.5, 0.75, 0.85, 0.92, 1], rootMargin: '0px' }
+            {
+              threshold: [0, 0.25, 0.5, 0.75, 0.85, 0.92, 1],
+              rootMargin: `${-headerBottom}px 0px 0px 0px`,
+            }
           )
         : null;
 
     observer?.observe(el);
-    window.addEventListener('scroll', checkTallSection, { passive: true });
-    window.addEventListener('resize', checkTallSection, { passive: true });
-    checkTallSection();
 
     return () => {
       observer?.disconnect();
-      window.removeEventListener('scroll', checkTallSection);
-      window.removeEventListener('resize', checkTallSection);
       if (rafId !== undefined) window.cancelAnimationFrame(rafId);
       if (rafId2 !== undefined) window.cancelAnimationFrame(rafId2);
       if (settleTimer !== undefined) window.clearTimeout(settleTimer);
@@ -521,9 +514,12 @@ export function ShoeShowcase3D({
       }
 
       const tSec = now * 0.001;
-      // Keep items completely steady (zero dip/bounce) until 1.4s entrance finishes, then smoothly ramp idle bob
+      // Keep items completely steady (zero dip/bounce) until 1.4s entrance finishes, and skip continuous idle bob on mobile
       const bobRamp =
-        prefersReducedMotion || !entranceSettledRef.current || entranceSettledAtRef.current === null
+        tier === 'mobile' ||
+        prefersReducedMotion ||
+        !entranceSettledRef.current ||
+        entranceSettledAtRef.current === null
           ? 0
           : Math.min(1, Math.max(0, (now - entranceSettledAtRef.current) / 900));
 
@@ -557,11 +553,12 @@ export function ShoeShowcase3D({
         const nextZ = String(Math.round(50 - absRel * 12));
         const nextPe = opacity > 0.25 ? 'auto' : 'none';
         const isFrontSharp = absRel < 0.08;
-        const blurPx = isFrontSharp ? 0 : Math.min(0.85, absRel * 0.36);
+        const blurPx = isFrontSharp || tier === 'mobile' ? 0 : Math.min(0.85, absRel * 0.36);
         const satPct = isFrontSharp ? 1 : Math.max(0.86, 1 - absRel * 0.07);
-        const nextFilter = isFrontSharp
-          ? 'none'
-          : `blur(${blurPx.toFixed(2)}px) saturate(${satPct.toFixed(2)})`;
+        const nextFilter =
+          isFrontSharp || tier === 'mobile'
+            ? 'none'
+            : `blur(${blurPx.toFixed(2)}px) saturate(${satPct.toFixed(2)})`;
 
         itemEl.style.transform =
           isFrontSharp && Math.abs(arcY) < 0.4 && Math.abs(x) < 0.4
@@ -629,7 +626,8 @@ export function ShoeShowcase3D({
         return;
       }
       renderOnce(now);
-      const keepAnimating = modeRef.current !== 'idle' || (!prefersReducedMotion && inViewRef.current);
+      const keepAnimating =
+        modeRef.current !== 'idle' || (tier !== 'mobile' && !prefersReducedMotion && inViewRef.current);
       if (keepAnimating && !document.hidden) {
         rafIdRef.current = window.requestAnimationFrame(frame);
       } else {
@@ -1050,20 +1048,22 @@ export function ShoeShowcase3D({
                   ) : (
                     <img
                       src={shoe.image}
+                      srcSet={buildImageSrcSet(shoe.image)}
+                      sizes="(max-width: 639px) 292px, (max-width: 1023px) 344px, 400px"
                       alt={shoe.name}
                       width={shoeW}
                       height={shoeH}
                       draggable={false}
-                      loading="eager"
-                      decoding={isNearby ? 'sync' : 'async'}
-                      fetchPriority={isCenter ? 'high' : isNearby ? 'high' : 'auto'}
+                      loading={isCenter || isNearby ? 'eager' : 'lazy'}
+                      decoding="async"
+                      fetchPriority={isCenter ? 'high' : 'auto'}
                       referrerPolicy="no-referrer"
                       onError={() =>
                         setFailedImages((prev) => ({ ...prev, [shoe.id]: true }))
                       }
                       style={
                         isKnownTransparentCutoutUrl(shoe.image)
-                          ? { filter: SHOE_DROP_SHADOW }
+                          ? { filter: tier === 'mobile' ? SHOE_DROP_SHADOW_MOBILE : SHOE_DROP_SHADOW }
                           : undefined
                       }
                       className="h-full w-full max-h-full max-w-full object-contain mix-blend-multiply select-none pointer-events-none"
@@ -1126,7 +1126,7 @@ export function ShoeShowcase3D({
                   type="button"
                   aria-label={`View ${s.name}`}
                   onClick={() => goToIndex(idx)}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  className={`h-1.5 rounded-full transition-[transform,opacity,background-color] duration-300 cursor-pointer ${
                     idx === activeIndex
                       ? 'w-7 bg-[#1F2937]'
                       : 'w-2 bg-[#D1D5DB] hover:bg-[#6B7280]'

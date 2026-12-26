@@ -204,7 +204,7 @@ export function AdminModal({
   if (!open || typeof document === 'undefined') return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-3 sm:p-5 overflow-hidden"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 md:backdrop-blur-[2px] p-3 sm:p-5 overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={title}

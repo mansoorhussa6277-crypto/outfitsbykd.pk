@@ -19,7 +19,6 @@
     "run_worker_first": [
       "/*",
       "!/assets/*",
-      "!/src/assets/*",
       "!/favicon.ico",
       "!/favicon.svg"
     ]

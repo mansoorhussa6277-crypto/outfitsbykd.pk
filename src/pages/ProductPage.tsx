@@ -454,7 +454,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   key={img.id || idx}
                   type="button"
                   onClick={() => setActiveImageIdx(idx)}
-                  className={`aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg border cursor-pointer bg-[#EFEFF2] transition-all ${
+                  className={`aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg border cursor-pointer bg-[#EFEFF2] transition-colors ${
                     activeImageIdx === idx ? 'border-[#1F2937] ring-1 ring-[#1F2937]' : 'border-[#E2E4E8]'
                   }`}
                 >
@@ -887,7 +887,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   {revPhotos.length > 0 && (
                     <div className="flex gap-2 mt-2">
                       {revPhotos.map((ph, idx) => (
-                        <img key={idx} src={ph} alt="Review preview" loading="lazy" decoding="async" className="h-14 w-14 rounded-lg object-cover border border-[#E8E8E8]" />
+                        <img key={idx} src={ph} alt="Review preview" width={56} height={56} loading="lazy" decoding="async" className="h-14 w-14 rounded-lg object-cover border border-[#E8E8E8]" />
                       ))}
                     </div>
                   )}
@@ -923,7 +923,7 @@ export function ProductPage({ slug }: { slug: string }) {
                     {Array.isArray(rev.photos) && rev.photos.length > 0 && (
                       <div className="flex gap-2 pt-1">
                         {rev.photos.map((src, i) => (
-                          <img key={i} src={src} alt="Client review" loading="lazy" decoding="async" className="h-16 w-16 rounded-lg object-cover border border-[#E8E8E8]" />
+                          <img key={i} src={src} alt="Client review" width={64} height={64} loading="lazy" decoding="async" className="h-16 w-16 rounded-lg object-cover border border-[#E8E8E8]" />
                         ))}
                       </div>
                     )}

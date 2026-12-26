@@ -86,6 +86,8 @@ export function StoreFooter() {
                 <img
                   src={footerLogoUrl}
                   alt={footerLogoText}
+                  width={140}
+                  height={40}
                   loading="lazy"
                   decoding="async"
                   referrerPolicy="no-referrer"

@@ -18,6 +18,7 @@ import {
 import { useStore } from '../../context/StoreContext';
 import { apiFetch } from '../../utils/api';
 import { formatMoney, trackAnalyticsEvent } from '../../utils/format';
+import { buildImageSrcSet } from '../../utils/imageOptimize';
 import {
   getPaymentStatusMeta,
   isValidPkMobile,
@@ -642,7 +643,7 @@ export function ShopifyCheckoutModal({
         role="dialog"
         aria-modal="true"
         aria-label="Order Confirmation"
-        className="fixed inset-0 z-[95] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4"
+        className="fixed inset-0 z-[95] flex items-center justify-center bg-black/50 md:backdrop-blur-[2px] p-4"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -789,7 +790,7 @@ export function ShopifyCheckoutModal({
       role="dialog"
       aria-modal="true"
       aria-label="Express Checkout"
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 md:backdrop-blur-[2px] p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
@@ -823,7 +824,13 @@ export function ShopifyCheckoutModal({
               {item.image ? (
                 <img
                   src={item.image}
+                  srcSet={buildImageSrcSet(item.image)}
+                  sizes="48px"
                   alt={item.title}
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-contain"
                   referrerPolicy="no-referrer"
                 />
@@ -1043,6 +1050,10 @@ export function ShopifyCheckoutModal({
                         <img
                           src={receiptPreviewUrl}
                           alt="Receipt preview"
+                          width={28}
+                          height={28}
+                          loading="lazy"
+                          decoding="async"
                           className="h-7 w-7 rounded border border-[#E8E8E8] object-cover"
                         />
                       )}

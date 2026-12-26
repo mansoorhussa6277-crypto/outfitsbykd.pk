@@ -6,6 +6,7 @@ import { formatMoney } from '../../utils/format';
 import type { Product, ProductVariant, ShowcaseConfig } from '../../types/store';
 import { DetailDrawerShell } from './DetailDrawerShell';
 import { ZoomableFrontImage } from './ZoomableFrontImage';
+import { buildImageSrcSet } from '../../utils/imageOptimize';
 import { ShopifyCheckoutModal, type ExpressCheckoutItem } from './ShopifyCheckoutModal';
 import {
   buildVariantSummary,
@@ -691,11 +692,15 @@ export function RotateCardsShowcase({
               const opacity = tuckedBehind ? tuckedOp : targetOpacity;
 
               const cardShadow = useEffects
-                ? isFront
-                  ? '0 26px 56px -14px rgba(15, 23, 42, 0.22), 0 8px 20px -8px rgba(15, 23, 42, 0.12)'
-                  : absDelta === 1
-                    ? '0 18px 36px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -6px rgba(15, 23, 42, 0.10)'
-                    : '0 12px 24px -10px rgba(15, 23, 42, 0.14)'
+                ? tier === 'mobile'
+                  ? isFront
+                    ? '0 10px 22px -8px rgba(15, 23, 42, 0.16)'
+                    : '0 6px 14px -6px rgba(15, 23, 42, 0.12)'
+                  : isFront
+                    ? '0 26px 56px -14px rgba(15, 23, 42, 0.22), 0 8px 20px -8px rgba(15, 23, 42, 0.12)'
+                    : absDelta === 1
+                      ? '0 18px 36px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -6px rgba(15, 23, 42, 0.10)'
+                      : '0 12px 24px -10px rgba(15, 23, 42, 0.14)'
                 : 'none';
 
               const entranceAnim = isEntrancePhase
@@ -708,7 +713,7 @@ export function RotateCardsShowcase({
                 dragOffset !== 0 || isEntrancePhase
                   ? 'none'
                   : useEffects
-                    ? 'transform 640ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms ease'
+                    ? 'transform 640ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms cubic-bezier(0.22, 1, 0.36, 1)'
                     : 'transform 260ms ease-out, opacity 220ms ease-out';
 
               const imgFailed = failedImages[card.id] || !card.image;
@@ -761,10 +766,14 @@ export function RotateCardsShowcase({
                   ) : (
                     <img
                       src={card.image}
+                      srcSet={buildImageSrcSet(card.image)}
+                      sizes="(max-width: 639px) 184px, (max-width: 1023px) 248px, 306px"
                       alt={card.name}
+                      width={cardDims.w}
+                      height={cardDims.h}
                       draggable={false}
-                      loading={isFront ? 'eager' : 'lazy'}
-                      decoding={isFront ? 'sync' : 'async'}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => setFailedImages((prev) => ({ ...prev, [card.id]: true }))}
                       className="h-full w-full object-cover object-top select-none pointer-events-none"
@@ -800,7 +809,7 @@ export function RotateCardsShowcase({
                   aria-selected={idx === activeIndex}
                   aria-label={`Show ${c.name}`}
                   onClick={() => rotateTo(idx)}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  className={`h-1.5 rounded-full transition-[transform,opacity,background-color] duration-300 cursor-pointer ${
                     idx === activeIndex
                       ? 'w-7 bg-[#1F2937]'
                       : 'w-2 bg-[#D1D5DB] hover:bg-[#6B7280]'

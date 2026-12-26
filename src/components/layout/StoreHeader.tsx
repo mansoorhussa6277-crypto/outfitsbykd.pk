@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { ProductImage } from '../ui/DesignSystem';
@@ -108,22 +108,21 @@ export function StoreHeader() {
     setLogoImgError(false);
   }, [logoUrl]);
 
+  const topSentinelRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    let rafId: number | null = null;
-    const onScroll = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        const next = window.scrollY > 12;
-        setScrolled((prev) => (prev === next ? prev : next));
-      });
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-    };
+    const el = topSentinelRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setScrolled(!entry.isIntersecting);
+      },
+      { threshold: 0 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
 
   const announcementSlides = useMemo<AnnouncementSlide[]>(() => {
@@ -286,25 +285,35 @@ export function StoreHeader() {
   );
 
   return (
-    <div className="sticky top-0 z-40 no-print transform-gpu">
-      {/* Rotating Top Announcement Bar (Free Delivery, Return Policy, Big Announcements & Active Sales) */}
-      {announcementEnabled && !barDismissed && (
-        <RotatingAnnouncementBar
-          slides={announcementSlides}
-          bgColor={announcementBg}
-          textColor={announcementText}
-          onNavigate={handleLink}
-          onDismiss={() => setBarDismissed(true)}
-        />
-      )}
+    <>
+      <div
+        ref={topSentinelRef}
+        aria-hidden="true"
+        className="h-3 w-full pointer-events-none -mb-3 no-print"
+      />
+      <div className="sticky top-0 z-40 no-print transform-gpu">
+        {/* Rotating Top Announcement Bar (Free Delivery, Return Policy, Big Announcements & Active Sales) */}
+        {announcementEnabled && !barDismissed && (
+          <RotatingAnnouncementBar
+            slides={announcementSlides}
+            bgColor={announcementBg}
+            textColor={announcementText}
+            onNavigate={handleLink}
+            onDismiss={() => setBarDismissed(true)}
+          />
+        )}
 
-      {/* White Boutique Header */}
-      <header
-        className={`relative border-b border-[#E8E8E8] bg-white transition-shadow duration-200 ${
-          scrolled ? 'shadow-[0_2px_12px_rgba(0,0,0,0.05)]' : ''
-        }`}
-        onMouseLeave={() => setMegaOpenId(null)}
-      >
+        {/* White Boutique Header */}
+        <header
+          className="relative border-b border-[#E8E8E8] bg-white"
+          onMouseLeave={() => setMegaOpenId(null)}
+        >
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-0 top-full h-3 bg-gradient-to-b from-black/[0.045] to-transparent transition-opacity duration-200 ${
+              scrolled ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
         <div className="mx-auto grid grid-cols-[44px_1fr_auto] items-center gap-2.5 px-3.5 h-[62px] md:flex md:h-16 md:max-w-[1440px] md:items-center md:justify-between md:gap-4 lg:gap-7 md:px-[24px]">
           {/* Mobile menu trigger */}
           <button
@@ -327,6 +336,8 @@ export function StoreHeader() {
                 <img
                   src={logoUrl}
                   alt={settings?.logo_text || 'Outfits By KD'}
+                  width={112}
+                  height={36}
                   referrerPolicy="no-referrer"
                   decoding="async"
                   onError={() => setLogoImgError(true)}
@@ -457,7 +468,7 @@ export function StoreHeader() {
                           className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] text-left cursor-pointer"
                         >
                           <ProductImage src={feat.featured_image} alt={feat.label} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-                          <div className="absolute inset-x-0 bottom-0 bg-white/90 backdrop-blur-xs border-t border-[#E8E8E8] px-3.5 py-2.5">
+                          <div className="absolute inset-x-0 bottom-0 bg-white/90 md:backdrop-blur-xs border-t border-[#E8E8E8] px-3.5 py-2.5">
                             <span className="text-xs font-semibold text-[#1F2937]">
                               {feat.label}
                             </span>
@@ -482,6 +493,9 @@ export function StoreHeader() {
                   <img
                     src={logoUrl}
                     alt={settings?.logo_text || 'Outfits By KD'}
+                    width={100}
+                    height={32}
+                    loading="lazy"
                     referrerPolicy="no-referrer"
                     decoding="async"
                     onError={() => setLogoImgError(true)}
@@ -622,5 +636,6 @@ export function StoreHeader() {
         </div>
       )}
     </div>
+    </>
   );
 }
