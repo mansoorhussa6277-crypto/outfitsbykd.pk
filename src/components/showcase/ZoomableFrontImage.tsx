@@ -32,7 +32,7 @@ export function ZoomableFrontImage({
   alt,
   shadowFilter = 'none',
   containerClassName = 'h-[260px] sm:h-[300px] max-w-[400px]',
-  surfaceClassName = 'border-[#E2E4E8] bg-[#EFEFF2]',
+  surfaceClassName = 'border-0 bg-transparent',
   paddingClassName = 'px-4 py-4',
   imgClassName = '',
   zoomScale = 2.4,
@@ -239,7 +239,7 @@ export function ZoomableFrontImage({
       onPointerCancel={handlePointerCancel}
       onDoubleClick={handleDoubleClick}
       style={{ touchAction: touchZoomed ? 'none' : 'pan-y' }}
-      className={`relative isolate mx-auto w-full select-none overflow-hidden rounded-xl border ${paddingClassName} ${surfaceClassName} ${containerClassName} ${
+      className={`relative isolate mx-auto w-full select-none overflow-hidden rounded-xl ${paddingClassName} ${surfaceClassName} ${containerClassName} ${
         touchZoomed ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
       }`}
     >

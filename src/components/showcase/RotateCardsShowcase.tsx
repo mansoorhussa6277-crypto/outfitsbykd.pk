@@ -266,6 +266,7 @@ export function RotateCardsShowcase({
   const [tier, setTier] = useState<ViewportTier>(() =>
     typeof window === 'undefined' ? 'desktop' : getViewportTier(window.innerWidth)
   );
+  const [inView, setInView] = useState<boolean>(true);
   const [dragOffset, setDragOffset] = useState<number>(0);
 
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -326,9 +327,33 @@ export function RotateCardsShowcase({
   }, [itemsProp]);
 
   useEffect(() => {
-    const onResize = () => setTier(getViewportTier(window.innerWidth));
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => window.removeEventListener('resize', onResize);
+    const el = sectionRef.current;
+    const updateTier = () => {
+      const w = el?.clientWidth || window.innerWidth;
+      if (w > 0) setTier(getViewportTier(w));
+    };
+    updateTier();
+    if (el && typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateTier);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', updateTier, { passive: true });
+    return () => window.removeEventListener('resize', updateTier);
+  }, []);
+
+  // Pause subtle floating animation whenever the showcase is off-screen
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setInView(entries.some((e) => e.isIntersecting));
+      },
+      { rootMargin: '80px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
 
   const cards = useMemo(() => {
@@ -569,7 +594,7 @@ export function RotateCardsShowcase({
       reducedMotion: prefersReducedMotionNow(),
       imgFitClass: 'object-cover object-top',
       imgExtraClass: 'rounded-[20px]',
-      cardFrameClass: 'overflow-hidden rounded-[22px] border-2 border-white bg-[#F6F6F4] shadow-[0_14px_28px_rgba(0,0,0,0.18)]',
+      cardFrameClass: 'overflow-hidden rounded-[22px] bg-transparent',
       onCommit: () => {
         const syntheticProduct: Product = {
           id: realProdId,
@@ -717,21 +742,45 @@ export function RotateCardsShowcase({
         <p className="mt-1.5 text-xs text-[#6B7280]">{resolvedSubtitle}</p>
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1320px] px-2 sm:px-6">
-        <div>
-          <div
-            ref={stageRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
-            style={{
-              height: `${stageHeight}px`,
-              perspective: useEffects ? '1150px' : 'none',
-              touchAction: 'pan-y',
-            }}
-            className="relative w-full flex items-center justify-center cursor-grab active:cursor-grabbing"
-          >
+      <div className="relative z-10 w-full">
+        {/* Soft edge-only white fades strictly on mobile (and Admin mobile preview) — well clear of the center card */}
+        {tier === 'mobile' && (
+          <>
+            <div
+              aria-hidden="true"
+              style={{
+                width: 'clamp(34px, 14%, 62px)',
+                background:
+                  'linear-gradient(to right, #FFFFFF 0%, rgba(255, 255, 255, 0.84) 30%, rgba(255, 255, 255, 0.28) 68%, rgba(255, 255, 255, 0) 100%)',
+              }}
+              className="pointer-events-none absolute inset-y-0 left-0 z-[60]"
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                width: 'clamp(34px, 14%, 62px)',
+                background:
+                  'linear-gradient(to left, #FFFFFF 0%, rgba(255, 255, 255, 0.84) 30%, rgba(255, 255, 255, 0.28) 68%, rgba(255, 255, 255, 0) 100%)',
+              }}
+              className="pointer-events-none absolute inset-y-0 right-0 z-[60]"
+            />
+          </>
+        )}
+        <div className="relative mx-auto w-full max-w-[1320px] px-2 sm:px-6">
+          <div>
+            <div
+              ref={stageRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={finishDrag}
+              onPointerCancel={finishDrag}
+              style={{
+                height: `${stageHeight}px`,
+                perspective: useEffects ? '1150px' : 'none',
+                touchAction: 'pan-y',
+              }}
+              className="relative w-full flex items-center justify-center cursor-grab active:cursor-grabbing"
+            >
             {cards.map((card, idx) => {
               const delta = wrappedDelta(idx, activeIndex, total);
               const absDelta = Math.abs(delta);
@@ -851,46 +900,77 @@ export function RotateCardsShowcase({
                 '--rc-dir': delta >= 0 ? 1 : -1,
               };
 
+              const enableSway = useEffects && entranceSettled && isVisibleSlot && dragOffset === 0;
+              const swayDuration = isFront ? 5.2 : absDelta === 1 ? 5.8 : 6.4;
+              const swayDelay = -((idx * 1.15) % 5.2);
+
               return (
-                <button
+                <div
                   key={card.id}
-                  ref={(el) => {
-                    cardRefs.current[card.id] = el;
+                  style={{
+                    ...cardStyle,
+                    borderWidth: 0,
+                    background: 'transparent',
+                    boxShadow: 'none',
+                    overflow: 'visible',
                   }}
-                  type="button"
-                  aria-label={isFront ? `Open details for ${card.name}` : `Rotate ${card.name} to front`}
-                  aria-pressed={isFront}
-                  onClick={() => handleCardClick(idx, isFront)}
-                  style={cardStyle}
-                  className={`absolute overflow-hidden border-solid bg-[#F6F6F4] p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2937] focus-visible:ring-offset-2 ${
-                    useEffects ? 'border-white' : 'border-[#E5E7EB]'
-                  }`}
+                  className="absolute pointer-events-none"
                 >
-                  {imgFailed ? (
-                    <span
-                      className="block h-full w-full"
-                      style={{ backgroundColor: card.colorHex }}
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <img
-                      src={card.image}
-                      srcSet={buildImageSrcSet(card.image)}
-                      sizes="(max-width: 639px) 184px, (max-width: 1023px) 248px, 306px"
-                      alt={card.name}
-                      width={cardDims.w}
-                      height={cardDims.h}
-                      draggable={false}
-                      loading={isVisibleSlot ? 'eager' : 'lazy'}
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      onError={() => setFailedImages((prev) => ({ ...prev, [card.id]: true }))}
-                      className="h-full w-full object-cover object-top select-none pointer-events-none"
-                    />
-                  )}
-                </button>
+                  <div
+                    style={
+                      enableSway
+                        ? {
+                            animation: `rotateCardGentleSway ${swayDuration}s ease-in-out ${swayDelay.toFixed(2)}s infinite`,
+                            animationPlayState: inView ? 'running' : 'paused',
+                            willChange: 'transform',
+                          }
+                        : undefined
+                    }
+                    className={`h-full w-full ${enableSway ? 'rotate-card-gentle-sway' : ''}`}
+                  >
+                    <button
+                      ref={(el) => {
+                        cardRefs.current[card.id] = el;
+                      }}
+                      type="button"
+                      aria-label={isFront ? `Open details for ${card.name}` : `Rotate ${card.name} to front`}
+                      aria-pressed={isFront}
+                      onClick={() => handleCardClick(idx, isFront)}
+                      style={{
+                        borderRadius: `${cardDims.radius}px`,
+                        borderWidth: 0,
+                        pointerEvents: isVisibleSlot ? 'auto' : 'none',
+                      }}
+                      className="h-full w-full overflow-hidden bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2937] focus-visible:ring-offset-2"
+                    >
+                      {imgFailed ? (
+                        <span
+                          className="block h-full w-full"
+                          style={{ backgroundColor: card.colorHex }}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <img
+                          src={card.image}
+                          srcSet={buildImageSrcSet(card.image)}
+                          sizes="(max-width: 639px) 184px, (max-width: 1023px) 248px, 306px"
+                          alt={card.name}
+                          width={cardDims.w}
+                          height={cardDims.h}
+                          draggable={false}
+                          loading={isVisibleSlot ? 'eager' : 'lazy'}
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={() => setFailedImages((prev) => ({ ...prev, [card.id]: true }))}
+                          className="h-full w-full object-cover object-top select-none pointer-events-none"
+                        />
+                      )}
+                    </button>
+                  </div>
+                </div>
               );
             })}
+            </div>
           </div>
         </div>
       </div>
@@ -942,7 +1022,7 @@ export function RotateCardsShowcase({
               src={failedImages[activeCard.id] ? '' : activeCard.image}
               alt={activeCard.name}
               shadowFilter="none"
-              surfaceClassName="border-[#E2E4E8] bg-[#F6F6F4]"
+              surfaceClassName="border-0 bg-transparent"
               paddingClassName="p-0"
               imgClassName="object-cover object-top"
               containerClassName="h-[260px] sm:h-[300px] max-w-[360px]"

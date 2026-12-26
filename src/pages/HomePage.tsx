@@ -732,7 +732,7 @@ export function HomePage() {
                               onClick={() => navigate(`/collection/${encodeURIComponent(col.slug)}`)}
                               className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E4E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#C7CBD1] hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)] transition-colors duration-200"
                             >
-                              <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#EFEFF2]">
+                              <div className="relative aspect-[3/4] w-full overflow-hidden bg-transparent">
                                 <ProductImage
                                   src={col.image}
                                   alt={col.title}

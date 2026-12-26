@@ -406,7 +406,7 @@ export function ProductPage({ slug }: { slug: string }) {
                       ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
                       : 'none'
                   }
-                  surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+                  surfaceClassName="border-0 bg-transparent"
                   paddingClassName={isShoeProd || isBagProd ? 'p-8 sm:p-12' : 'px-4 py-4'}
                   imgClassName={
                     isShoeProd ||
@@ -462,7 +462,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   key={img.id || idx}
                   type="button"
                   onClick={() => setActiveImageIdx(idx)}
-                  className={`aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg border cursor-pointer bg-[#EFEFF2] transition-colors ${
+                  className={`aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg border cursor-pointer bg-transparent transition-colors ${
                     activeImageIdx === idx ? 'border-[#1F2937] ring-1 ring-[#1F2937]' : 'border-[#E2E4E8]'
                   }`}
                 >
@@ -625,7 +625,7 @@ export function ProductPage({ slug }: { slug: string }) {
                         : undefined,
                       imgFitClass: useMultiply ? 'object-contain' : 'object-cover object-top',
                       imgExtraClass: useMultiply ? 'mix-blend-multiply' : 'rounded-xl',
-                      cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl border border-white bg-[#EFEFF2] shadow-[0_14px_28px_rgba(0,0,0,0.16)]',
+                      cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl bg-transparent',
                       onCommit: () => {
                         Promise.resolve(addToCart(pSnap, vSnap, qSnap, false)).catch(() => {});
                       },
@@ -1080,7 +1080,7 @@ export function ProductPage({ slug }: { slug: string }) {
                   : undefined,
                 imgFitClass: useMultiply ? 'object-contain' : 'object-cover object-top',
                 imgExtraClass: useMultiply ? 'mix-blend-multiply' : 'rounded-xl',
-                cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl border border-white bg-[#EFEFF2] shadow-[0_14px_28px_rgba(0,0,0,0.16)]',
+                cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl bg-transparent',
                 onCommit: () => {
                   Promise.resolve(addToCart(pSnap, vSnap, qSnap, false)).catch(() => {});
                 },
@@ -1113,7 +1113,7 @@ export function ProductPage({ slug }: { slug: string }) {
       {/* Image Lightbox Modal */}
       <Modal open={lightboxOpen} onClose={() => setLightboxOpen(false)} title={product.title} maxWidth="max-w-4xl">
         <div
-          className={`relative w-full overflow-hidden rounded-xl border border-[#E2E4E8] bg-[#EFEFF2] select-none ${
+          className={`relative w-full overflow-hidden rounded-xl bg-transparent select-none ${
             product.product_type?.toLowerCase() === 'footwear' ||
             isFootwearImageUrl(resolveCleanProductImageUrl(product.images[activeImageIdx]?.url))
               ? 'aspect-[4/3] max-h-[72vh]'
@@ -1138,7 +1138,7 @@ export function ProductPage({ slug }: { slug: string }) {
                     ? 'drop-shadow(10px 16px 22px rgba(0, 0, 0, 0.16)) drop-shadow(3px 6px 10px rgba(0, 0, 0, 0.10))'
                     : 'none'
                 }
-                surfaceClassName="border-0 bg-[#EFEFF2]"
+                surfaceClassName="border-0 bg-transparent"
                 paddingClassName={isShoeProd || isBagProd ? 'p-8 sm:p-12' : 'px-4 py-4'}
                 imgClassName={
                   isShoeProd ||

@@ -1322,7 +1322,7 @@ export function ShoeShowcase3D({
               src={failedImages[activeShoe.id] ? '' : activeShoe.image}
               alt={activeShoe.name}
               shadowFilter={isKnownTransparentCutoutUrl(activeShoe.image) ? SHOE_DROP_SHADOW : 'none'}
-              surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+              surfaceClassName="border-0 bg-transparent"
               paddingClassName="p-6 sm:p-8"
               imgClassName="mix-blend-multiply"
               containerClassName="h-[240px] sm:h-[270px] max-w-[400px]"

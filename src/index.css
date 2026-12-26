@@ -479,6 +479,28 @@
   }
 }
 
+/* Rotate Cards Showcase: very gentle living float/sway after entrance settles (GPU transform only) */
+@keyframes rotateCardGentleSway {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(0px, -2.5px, 0px) rotate(0.28deg);
+  }
+  50% {
+    transform: translate3d(0px, 1px, 0px) rotate(0deg);
+  }
+  75% {
+    transform: translate3d(0px, 2.5px, 0px) rotate(-0.28deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rotate-card-gentle-sway {
+    animation: none !important;
+  }
+}
+
 @keyframes femmeWhiteVeilFade {
   0% {
     opacity: 1;

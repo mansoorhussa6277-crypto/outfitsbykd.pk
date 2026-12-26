@@ -370,7 +370,7 @@ export function ProductImage({
   }
 
   return (
-    <div className={`relative isolate overflow-hidden ${effectiveFit === 'contain' ? 'flex items-center justify-center ' : ''}bg-[#EFEFF2] ${className}`}>
+    <div className={`relative isolate overflow-hidden ${effectiveFit === 'contain' ? 'flex items-center justify-center ' : ''}bg-transparent ${className}`}>
       <img
         src={resolvedSrc}
         srcSet={resolvedSrcSet}
@@ -445,7 +445,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-[#EFEFF2]">
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-transparent">
         <button
           type="button"
           onClick={() => setQuickViewProduct(product)}

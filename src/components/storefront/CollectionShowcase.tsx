@@ -2488,7 +2488,7 @@ export function CollectionShowcase({
               src={activeDress.frontImage}
               alt={activeDress.name}
               shadowFilter={isKnownTransparentCutoutUrl(activeDress.frontImage) ? DETAILS_VIEWER_SHADOW : 'none'}
-              surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+              surfaceClassName="border-0 bg-transparent"
               paddingClassName={
                 activeDress.id.startsWith('kd-shoe-') ||
                 isFootwearKeyword(activeDress.name) ||

@@ -569,7 +569,7 @@ export function QuickViewModal() {
       dropShadow: isCutout ? QUICKVIEW_ITEM_SHADOW : undefined,
       imgFitClass: useMultiply ? 'object-contain' : 'object-cover object-top',
       imgExtraClass: useMultiply ? 'mix-blend-multiply' : 'rounded-xl',
-      cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl border border-white bg-[#EFEFF2] shadow-[0_14px_28px_rgba(0,0,0,0.16)]',
+      cardFrameClass: useMultiply ? '' : 'overflow-hidden rounded-xl bg-transparent',
       onCommit: () => {
         Promise.resolve(addToCart(pSnap, vSnap, 1, false)).catch(() => {});
       },
@@ -623,7 +623,7 @@ export function QuickViewModal() {
                 src={cleanImageUrl}
                 alt={quickViewProduct.title}
                 shadowFilter={isKnownTransparentCutoutUrl(cleanImageUrl) ? QUICKVIEW_ITEM_SHADOW : 'none'}
-                surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
+                surfaceClassName="border-0 bg-transparent"
                 paddingClassName={isFootwearItem || isBagItem ? 'p-6 sm:p-8' : 'px-4 py-4'}
                 imgClassName={
                   isFootwearItem ||
