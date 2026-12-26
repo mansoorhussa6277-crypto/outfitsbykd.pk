@@ -25,6 +25,14 @@ import { CollectionShowcase } from '../storefront/CollectionShowcase';
 import { ShoeShowcase3D } from '../showcase/ShoeShowcase3D';
 import type { ShoeItem } from '../showcase/shoesData';
 import {
+  DEFAULT_ROTATE_EYEBROW,
+  DEFAULT_ROTATE_HEADING,
+  DEFAULT_ROTATE_SUBTITLE,
+  RotateCardsShowcase,
+  STARTER_ROTATE_CARDS,
+  type RotateCardItem,
+} from '../showcase/RotateCardsShowcase';
+import {
   AdminBadge,
   AdminButton,
   AdminCard,
@@ -60,6 +68,10 @@ const DEFAULT_CONFIG: ShowcaseConfig = {
   shoeEyebrow: 'Outfits By KD · Footwear Studio',
   shoeHeading: 'Footwear Collection',
   shoeSubtitle: 'Drag, swipe or hover to inspect · Click the front pair for details',
+  rotateEyebrow: DEFAULT_ROTATE_EYEBROW,
+  rotateHeading: DEFAULT_ROTATE_HEADING,
+  rotateSubtitle: DEFAULT_ROTATE_SUBTITLE,
+  rotateEffectsEnabled: true,
   showDressShowcase: true,
   showShoeShowcase: true,
 };
@@ -76,7 +88,7 @@ export function AdminShowcaseManager({
   onRefresh,
   showToast,
 }: AdminShowcaseManagerProps) {
-  const [section, setSection] = useState<'dress' | 'shoe'>('dress');
+  const [section, setSection] = useState<'dress' | 'shoe' | 'rotate'>('dress');
   const [items, setItems] = useState<AdminShowcaseItem[]>(serverItems);
   const [config, setConfig] = useState<ShowcaseConfig>(() => ({ ...DEFAULT_CONFIG, ...(serverConfig || {}) }));
   const [hasUnsavedItems, setHasUnsavedItems] = useState(false);
@@ -124,11 +136,17 @@ export function AdminShowcaseManager({
   }, [serverConfig]);
 
   const isShoe = section === 'shoe';
+  const isRotate = section === 'rotate';
   const isShoeItem = (it: AdminShowcaseItem) => String(it.key || '').startsWith('kd-shoe-');
+  const isRotateItem = (it: AdminShowcaseItem) => String(it.key || '').startsWith('kd-rotate-');
+  const isDressItem = (it: AdminShowcaseItem) => !isShoeItem(it) && !isRotateItem(it);
 
   const sectionItems = useMemo(
-    () => items.filter((it) => (isShoe ? isShoeItem(it) : !isShoeItem(it))),
-    [items, isShoe]
+    () =>
+      items.filter((it) =>
+        isShoe ? isShoeItem(it) : isRotate ? isRotateItem(it) : isDressItem(it)
+      ),
+    [items, isShoe, isRotate]
   );
 
   const activeSectionItems = useMemo(
@@ -140,7 +158,7 @@ export function AdminShowcaseManager({
   const previewDresses: ShowcaseDress[] = useMemo(
     () =>
       items
-        .filter((it) => !isShoeItem(it) && Boolean(it.is_active))
+        .filter((it) => isDressItem(it) && Boolean(it.is_active))
         .map((it) => {
           const front = String(it.front_image || '').trim();
           const sideRaw = String(it.side_image || '').trim();
@@ -216,13 +234,47 @@ export function AdminShowcaseManager({
     [items]
   );
 
+  const previewRotateCards: RotateCardItem[] = useMemo(() => {
+    const custom = items
+      .filter((it) => isRotateItem(it) && Boolean(it.is_active))
+      .map((it, idx) => {
+        const starter = STARTER_ROTATE_CARDS[idx % STARTER_ROTATE_CARDS.length];
+        const rawPrice = Number(it.price || 0);
+        const rawSale =
+          it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) > 0 && Number(it.sale_price) < rawPrice
+            ? Number(it.sale_price)
+            : null;
+        return {
+          id: it.key || `kd-rotate-${it.id}`,
+          productId: it.product_id ?? null,
+          productType: it.product_type || '',
+          name: it.title || starter.name,
+          image: it.front_image || starter.image,
+          price: rawSale ?? (rawPrice > 0 ? rawPrice : starter.price),
+          compareAtPrice: rawSale !== null ? rawPrice : starter.compareAtPrice,
+          colorName: starter.colorName,
+          colorHex: starter.colorHex,
+          rating: 4.9,
+          reviewCount: starter.reviewCount,
+          sizes: Array.isArray(it.sizes) ? it.sizes : [],
+          colors: Array.isArray(it.colors) ? it.colors : [],
+          options: Array.isArray(it.options) ? it.options : [],
+          variants: Array.isArray(it.variants) ? it.variants : [],
+          description: it.description || starter.description,
+        };
+      });
+    return custom.length > 0 ? custom : STARTER_ROTATE_CARDS;
+  }, [items]);
+
   const previewCenterIndex = useMemo(() => {
     const idx = previewDresses.findIndex((it) => Boolean(it.isDefaultCenter));
     return idx >= 0 ? idx : Math.min(3, Math.max(0, previewDresses.length - 1));
   }, [previewDresses]);
 
   const replaceSectionOrder = (updatedSection: AdminShowcaseItem[]) => {
-    const others = items.filter((it) => (isShoe ? !isShoeItem(it) : isShoeItem(it)));
+    const others = items.filter((it) =>
+      isShoe ? !isShoeItem(it) : isRotate ? !isRotateItem(it) : !isDressItem(it)
+    );
     const next = isShoe ? [...others, ...updatedSection] : [...updatedSection, ...others];
     setItems(next);
     setHasUnsavedItems(true);
@@ -252,7 +304,7 @@ export function AdminShowcaseManager({
         is_center: nextActive ? it.is_center : 0,
       };
     });
-    if (!isShoe) {
+    if (!isShoe && !isRotate) {
       const stillHasCenter = copy.some((it) => it.is_active === 1 && it.is_center === 1);
       if (!stillHasCenter) {
         const firstActIdx = copy.findIndex((it) => it.is_active === 1);
@@ -369,7 +421,14 @@ export function AdminShowcaseManager({
       setHasUnsavedItems(false);
       setPickerOpen(false);
       window.dispatchEvent(new Event('obkd:showcase-updated'));
-      showToast(isShoe ? 'Added product to Shoes Showcase' : 'Added product to Collection Showcase', 'success');
+      showToast(
+        isShoe
+          ? 'Added product to Shoes Showcase'
+          : isRotate
+            ? 'Added product to Rotate Cards'
+            : 'Added product to Collection Showcase',
+        'success'
+      );
       await onRefresh();
     } catch (err: any) {
       showToast(err?.message || 'Could not add product to showcase', 'error');
@@ -539,7 +598,7 @@ export function AdminShowcaseManager({
                 setFrontTransparencyWarn(false);
                 setEditingLook({
                   id: 0,
-                  key: isShoe ? `kd-shoe-${Date.now()}` : `custom-${Date.now()}`,
+                  key: isShoe ? `kd-shoe-${Date.now()}` : isRotate ? `kd-rotate-${Date.now()}` : `custom-${Date.now()}`,
                   product_id: null,
                   title: '',
                   side_image: '',
@@ -547,17 +606,17 @@ export function AdminShowcaseManager({
                   back_image: '',
                   price: 0,
                   sale_price: null,
-                  fabric: isShoe ? 'Handcrafted Leather' : '',
-                  sizes: isShoe ? ['39', '40', '41', '42', '43', '44'] : ['S', 'M', 'L'],
+                  fabric: isShoe ? 'Handcrafted Leather' : isRotate ? 'Heavyweight Fleece' : '',
+                  sizes: isShoe ? ['39', '40', '41', '42', '43', '44'] : isRotate ? ['S', 'M', 'L', 'XL'] : ['S', 'M', 'L'],
                   description: '',
                   is_active: activeCount < MAX_ACTIVE_SHOWCASE ? 1 : 0,
-                  is_center: !isShoe && activeCount === 0 ? 1 : 0,
+                  is_center: !isShoe && !isRotate && activeCount === 0 ? 1 : 0,
                   sort_order: items.length,
                 });
               }}
             >
               <Plus className="h-4 w-4" />
-              <span>{isShoe ? 'Custom Shoe' : 'Custom Look'}</span>
+              <span>{isShoe ? 'Custom Shoe' : isRotate ? 'Custom Card' : 'Custom Look'}</span>
             </AdminButton>
             <AdminButton
               size="sm"
@@ -571,8 +630,8 @@ export function AdminShowcaseManager({
         }
       />
 
-      {/* Tabs: Collection Showcase (Garments) | Shoes Showcase */}
-      <div className="inline-flex rounded-xl border border-[#E8E8E8] bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      {/* Tabs: Collection Showcase (Garments) | Shoes Showcase | Rotate Cards */}
+      <div className="inline-flex flex-wrap rounded-xl border border-[#E8E8E8] bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <button
           type="button"
           onClick={() => {
@@ -583,7 +642,7 @@ export function AdminShowcaseManager({
             section === 'dress' ? 'bg-[#1F2937] text-white' : 'text-[#6B7280] hover:text-[#1F2937]'
           }`}
         >
-          {(config.dressHeading || '').trim() || 'Collection Showcase'} ({items.filter((i) => !isShoeItem(i)).length})
+          {(config.dressHeading || '').trim() || 'Collection Showcase'} ({items.filter((i) => isDressItem(i)).length})
           {config.showDressShowcase === false ? ' · Hidden' : ''}
         </button>
         <button
@@ -599,6 +658,18 @@ export function AdminShowcaseManager({
           {(config.shoeHeading || '').trim() || 'Shoes Showcase'} ({items.filter((i) => isShoeItem(i)).length})
           {config.showShoeShowcase === false ? ' · Hidden' : ''}
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSection('rotate');
+            setLimitError('');
+          }}
+          className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+            section === 'rotate' ? 'bg-[#1F2937] text-white' : 'text-[#6B7280] hover:text-[#1F2937]'
+          }`}
+        >
+          Rotate Cards ({items.filter((i) => isRotateItem(i)).length})
+        </button>
       </div>
 
       {/* Editable Section Headings & Subtitle Card */}
@@ -609,7 +680,11 @@ export function AdminShowcaseManager({
               <Type className="h-4 w-4 text-[#1F2937]" />
               <div>
                 <h3 className="text-sm font-semibold text-[#1F2937]">
-                  {isShoe ? 'Shoes Showcase Title & Text' : 'Collection Showcase Title & Text'}
+                  {isShoe
+                    ? 'Shoes Showcase Title & Text'
+                    : isRotate
+                      ? 'Rotate Cards Title, Name & Effects'
+                      : 'Collection Showcase Title & Text'}
                 </h3>
                 <p className="text-xs text-[#6B7280]">Changes appear directly on the storefront display.</p>
               </div>
@@ -619,70 +694,110 @@ export function AdminShowcaseManager({
               <span>{savingConfig ? 'Saving...' : 'Save Text'}</span>
             </AdminButton>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5">
-            <div>
-              <p className="text-xs font-semibold text-[#1F2937]">
-                {isShoe ? 'Shoes Showcase Display Status' : 'Collection Showcase Display Status'}
-              </p>
-              <p className="text-[11px] text-[#6B7280]">
-                {(isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false)
-                  ? 'Currently visible on your storefront.'
-                  : 'Currently hidden — customers will not see this showcase.'}
-              </p>
+          {!isRotate && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5">
+              <div>
+                <p className="text-xs font-semibold text-[#1F2937]">
+                  {isShoe ? 'Shoes Showcase Display Status' : 'Collection Showcase Display Status'}
+                </p>
+                <p className="text-[11px] text-[#6B7280]">
+                  {(isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false)
+                    ? 'Currently visible on your storefront.'
+                    : 'Currently hidden — customers will not see this showcase.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <AdminSwitch
+                  checked={isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false}
+                  onChange={(next) => handleToggleShowcaseVisibility(isShoe ? 'shoe' : 'dress', next)}
+                  disabled={savingConfig}
+                  label={isShoe ? 'Display Shoes Showcase on storefront' : 'Display Collection Showcase on storefront'}
+                />
+                <span className="text-xs font-medium text-[#1F2937] w-14">
+                  {(isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false) ? 'Display' : 'Hidden'}
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <AdminSwitch
-                checked={isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false}
-                onChange={(next) => handleToggleShowcaseVisibility(isShoe ? 'shoe' : 'dress', next)}
-                disabled={savingConfig}
-                label={isShoe ? 'Display Shoes Showcase on storefront' : 'Display Collection Showcase on storefront'}
-              />
-              <span className="text-xs font-medium text-[#1F2937] w-14">
-                {(isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false) ? 'Display' : 'Hidden'}
-              </span>
-            </div>
-          </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <AdminInput
               label="Small Top Label (Eyebrow)"
-              value={isShoe ? config.shoeEyebrow : config.dressEyebrow}
+              value={isShoe ? config.shoeEyebrow : isRotate ? config.rotateEyebrow || '' : config.dressEyebrow}
               onChange={(e) => {
                 hasUnsavedConfigRef.current = true;
                 setConfig((prev) => ({
                   ...prev,
-                  ...(isShoe ? { shoeEyebrow: e.target.value } : { dressEyebrow: e.target.value }),
+                  ...(isShoe
+                    ? { shoeEyebrow: e.target.value }
+                    : isRotate
+                      ? { rotateEyebrow: e.target.value }
+                      : { dressEyebrow: e.target.value }),
                 }));
                 setHasUnsavedConfig(true);
               }}
-              placeholder={isShoe ? 'Outfits By KD · Footwear Studio' : 'Outfits By KD · Atelier Lineup'}
+              placeholder={
+                isShoe
+                  ? 'Outfits By KD · Footwear Studio'
+                  : isRotate
+                    ? DEFAULT_ROTATE_EYEBROW
+                    : 'Outfits By KD · Atelier Lineup'
+              }
             />
             <AdminInput
               label="Main Showcase Name / Heading"
-              value={isShoe ? config.shoeHeading : config.dressHeading}
+              value={isShoe ? config.shoeHeading : isRotate ? config.rotateHeading || '' : config.dressHeading}
               onChange={(e) => {
                 hasUnsavedConfigRef.current = true;
                 setConfig((prev) => ({
                   ...prev,
-                  ...(isShoe ? { shoeHeading: e.target.value } : { dressHeading: e.target.value }),
+                  ...(isShoe
+                    ? { shoeHeading: e.target.value }
+                    : isRotate
+                      ? { rotateHeading: e.target.value }
+                      : { dressHeading: e.target.value }),
                 }));
                 setHasUnsavedConfig(true);
               }}
-              placeholder={isShoe ? 'Footwear Collection' : 'Collection Showcase'}
+              placeholder={
+                isShoe ? 'Footwear Collection' : isRotate ? DEFAULT_ROTATE_HEADING : 'Collection Showcase'
+              }
             />
             <AdminInput
               label="Subtitle Text"
-              value={isShoe ? config.shoeSubtitle : config.dressSubtitle}
+              value={isShoe ? config.shoeSubtitle : isRotate ? config.rotateSubtitle || '' : config.dressSubtitle}
               onChange={(e) => {
                 hasUnsavedConfigRef.current = true;
                 setConfig((prev) => ({
                   ...prev,
-                  ...(isShoe ? { shoeSubtitle: e.target.value } : { dressSubtitle: e.target.value }),
+                  ...(isShoe
+                    ? { shoeSubtitle: e.target.value }
+                    : isRotate
+                      ? { rotateSubtitle: e.target.value }
+                      : { dressSubtitle: e.target.value }),
                 }));
                 setHasUnsavedConfig(true);
               }}
               placeholder="Short instruction line under heading"
             />
           </div>
+          {isRotate && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] px-4 py-3">
+              <div>
+                <p className="text-xs font-semibold text-[#1F2937]">Showcase Design Effects</p>
+                <p className="text-[11px] text-[#6B7280]">
+                  Turn off scroll fan-out animation, 3D card perspective, and soft shadows for a flat minimal look.
+                </p>
+              </div>
+              <AdminSwitch
+                checked={config.rotateEffectsEnabled !== false}
+                onChange={(next) => {
+                  hasUnsavedConfigRef.current = true;
+                  setConfig((prev) => ({ ...prev, rotateEffectsEnabled: next }));
+                  setHasUnsavedConfig(true);
+                }}
+              />
+            </div>
+          )}
         </form>
       </AdminCard>
 
@@ -708,10 +823,16 @@ export function AdminShowcaseManager({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E8E8] px-5 py-3.5 bg-[#F7F7F8]">
           <div>
             <h3 className="text-sm font-semibold text-[#1F2937]">
-              {isShoe ? 'Shoes Showcase Lineup' : 'Collection Showcase Lineup'}
+              {isShoe
+                ? 'Shoes Showcase Lineup'
+                : isRotate
+                  ? 'Rotate Cards Lineup'
+                  : 'Collection Showcase Lineup'}
             </h3>
             <p className="text-xs text-[#6B7280]">
-              Only items you add here appear in the showcase. Newly uploaded products stay out unless selected.
+              {isRotate
+                ? 'Leave empty to use the built-in 5 cards, or add custom products below.'
+                : 'Only items you add here appear in the showcase. Newly uploaded products stay out unless selected.'}
             </p>
           </div>
           <AdminBadge tone="neutral">
@@ -722,7 +843,7 @@ export function AdminShowcaseManager({
         {sectionItems.length === 0 ? (
           <div className="p-8 text-center space-y-3">
             <p className="text-sm font-medium text-[#1F2937]">
-              No items in {isShoe ? 'Shoes Showcase' : 'Collection Showcase'} yet.
+              No items in {isShoe ? 'Shoes Showcase' : isRotate ? 'Rotate Cards' : 'Collection Showcase'} yet.
             </p>
             <p className="text-xs text-[#6B7280]">
               Pick any product from your collections or upload a custom item.
@@ -932,6 +1053,15 @@ export function AdminShowcaseManager({
                 subtitle={config.shoeSubtitle}
                 previewMode
               />
+            ) : isRotate ? (
+              <RotateCardsShowcase
+                items={previewRotateCards}
+                eyebrow={config.rotateEyebrow}
+                heading={config.rotateHeading}
+                subtitle={config.rotateSubtitle}
+                effectsEnabled={config.rotateEffectsEnabled !== false}
+                previewMode
+              />
             ) : (
               <CollectionShowcase
                 dresses={previewDresses}
@@ -951,7 +1081,13 @@ export function AdminShowcaseManager({
       <AdminModal
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        title={isShoe ? 'Add Product to Shoes Showcase' : 'Add Product to Collection Showcase'}
+        title={
+          isShoe
+            ? 'Add Product to Shoes Showcase'
+            : isRotate
+              ? 'Add Product to Rotate Cards'
+              : 'Add Product to Collection Showcase'
+        }
         subtitle="Filter by collection or search to pick exactly which products appear in this showcase."
         maxWidth="max-w-xl"
       >

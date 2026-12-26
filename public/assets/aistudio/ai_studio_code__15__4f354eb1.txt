@@ -1,0 +1,7 @@
+                <h3 className="text-sm font-semibold text-[#1F2937]">
+                  {isShoe
+                    ? 'Shoes Showcase Title & Text'
+                    : isRotate
+                      ? 'Rotate Cards Title, Name & Effects'
+                      : 'Collection Showcase Title & Text'}
+                </h3>

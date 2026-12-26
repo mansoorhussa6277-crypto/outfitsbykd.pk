@@ -1,0 +1,70 @@
+export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
+  if (!isSupabaseConfigured(env)) return { ...DEFAULT_SHOWCASE_CONFIG };
+  // Primary live source: PostgreSQL homepage_sections (zero CDN cache)
+  const fromDb = await loadInternalConfigRow<ShowcaseConfig>(env, 'showcase_config');
+  if (fromDb) {
+    return {
+      dressEyebrow: typeof fromDb.dressEyebrow === 'string' ? fromDb.dressEyebrow : DEFAULT_SHOWCASE_CONFIG.dressEyebrow,
+      dressHeading: typeof fromDb.dressHeading === 'string' ? fromDb.dressHeading : DEFAULT_SHOWCASE_CONFIG.dressHeading,
+      dressSubtitle: typeof fromDb.dressSubtitle === 'string' ? fromDb.dressSubtitle : DEFAULT_SHOWCASE_CONFIG.dressSubtitle,
+      shoeEyebrow: typeof fromDb.shoeEyebrow === 'string' ? fromDb.shoeEyebrow : DEFAULT_SHOWCASE_CONFIG.shoeEyebrow,
+      shoeHeading: typeof fromDb.shoeHeading === 'string' ? fromDb.shoeHeading : DEFAULT_SHOWCASE_CONFIG.shoeHeading,
+      shoeSubtitle: typeof fromDb.shoeSubtitle === 'string' ? fromDb.shoeSubtitle : DEFAULT_SHOWCASE_CONFIG.shoeSubtitle,
+      rotateEyebrow: typeof fromDb.rotateEyebrow === 'string' ? fromDb.rotateEyebrow : DEFAULT_SHOWCASE_CONFIG.rotateEyebrow,
+      rotateHeading: typeof fromDb.rotateHeading === 'string' ? fromDb.rotateHeading : DEFAULT_SHOWCASE_CONFIG.rotateHeading,
+      rotateSubtitle: typeof fromDb.rotateSubtitle === 'string' ? fromDb.rotateSubtitle : DEFAULT_SHOWCASE_CONFIG.rotateSubtitle,
+      rotateEffectsEnabled:
+        typeof fromDb.rotateEffectsEnabled === 'boolean'
+          ? fromDb.rotateEffectsEnabled
+          : DEFAULT_SHOWCASE_CONFIG.rotateEffectsEnabled,
+    };
+  }
+  // Legacy fallback if older config.json exists in Storage
+  try {
+    const { data, error } = await getSupabaseAdmin(env).storage.from(STORAGE_BUCKET).download(SHOWCASE_CONFIG_OBJECT);
+    if (!error && data) {
+      const text = await data.text();
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          dressEyebrow: typeof parsed.dressEyebrow === 'string' ? parsed.dressEyebrow : DEFAULT_SHOWCASE_CONFIG.dressEyebrow,
+          dressHeading: typeof parsed.dressHeading === 'string' ? parsed.dressHeading : DEFAULT_SHOWCASE_CONFIG.dressHeading,
+          dressSubtitle: typeof parsed.dressSubtitle === 'string' ? parsed.dressSubtitle : DEFAULT_SHOWCASE_CONFIG.dressSubtitle,
+          shoeEyebrow: typeof parsed.shoeEyebrow === 'string' ? parsed.shoeEyebrow : DEFAULT_SHOWCASE_CONFIG.shoeEyebrow,
+          shoeHeading: typeof parsed.shoeHeading === 'string' ? parsed.shoeHeading : DEFAULT_SHOWCASE_CONFIG.shoeHeading,
+          shoeSubtitle: typeof parsed.shoeSubtitle === 'string' ? parsed.shoeSubtitle : DEFAULT_SHOWCASE_CONFIG.shoeSubtitle,
+          rotateEyebrow: typeof parsed.rotateEyebrow === 'string' ? parsed.rotateEyebrow : DEFAULT_SHOWCASE_CONFIG.rotateEyebrow,
+          rotateHeading: typeof parsed.rotateHeading === 'string' ? parsed.rotateHeading : DEFAULT_SHOWCASE_CONFIG.rotateHeading,
+          rotateSubtitle: typeof parsed.rotateSubtitle === 'string' ? parsed.rotateSubtitle : DEFAULT_SHOWCASE_CONFIG.rotateSubtitle,
+          rotateEffectsEnabled:
+            typeof parsed.rotateEffectsEnabled === 'boolean'
+              ? parsed.rotateEffectsEnabled
+              : DEFAULT_SHOWCASE_CONFIG.rotateEffectsEnabled,
+        };
+      }
+    }
+  } catch {
+    // Fallback cleanly to defaults
+  }
+  return { ...DEFAULT_SHOWCASE_CONFIG };
+}
+
+export async function saveShowcaseConfig(env: Env, updates: Partial<ShowcaseConfig>): Promise<ShowcaseConfig> {
+  const current = await loadShowcaseConfig(env);
+  const next: ShowcaseConfig = {
+    dressEyebrow: typeof updates.dressEyebrow === 'string' ? updates.dressEyebrow.trim() : current.dressEyebrow,
+    dressHeading: typeof updates.dressHeading === 'string' ? updates.dressHeading.trim() : current.dressHeading,
+    dressSubtitle: typeof updates.dressSubtitle === 'string' ? updates.dressSubtitle.trim() : current.dressSubtitle,
+    shoeEyebrow: typeof updates.shoeEyebrow === 'string' ? updates.shoeEyebrow.trim() : current.shoeEyebrow,
+    shoeHeading: typeof updates.shoeHeading === 'string' ? updates.shoeHeading.trim() : current.shoeHeading,
+    shoeSubtitle: typeof updates.shoeSubtitle === 'string' ? updates.shoeSubtitle.trim() : current.shoeSubtitle,
+    rotateEyebrow: typeof updates.rotateEyebrow === 'string' ? updates.rotateEyebrow.trim() : current.rotateEyebrow,
+    rotateHeading: typeof updates.rotateHeading === 'string' ? updates.rotateHeading.trim() : current.rotateHeading,
+    rotateSubtitle: typeof updates.rotateSubtitle === 'string' ? updates.rotateSubtitle.trim() : current.rotateSubtitle,
+    rotateEffectsEnabled:
+      typeof updates.rotateEffectsEnabled === 'boolean' ? updates.rotateEffectsEnabled : current.rotateEffectsEnabled,
+  };
+  if (!isSupabaseConfigured(env)) return next;
+  await saveInternalConfigRow(env, 'showcase_config', 'Showcase Config', next, 999);
+  return next;
+}

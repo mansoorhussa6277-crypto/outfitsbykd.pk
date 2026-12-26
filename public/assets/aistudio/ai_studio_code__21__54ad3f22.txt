@@ -1,0 +1,7 @@
+  const [rotateNameModalOpen, setRotateNameModalOpen] = useState(false);
+  const [rotateNameDraft, setRotateNameDraft] = useState({
+    rotateEyebrow: 'Outfits By KD · Hoodie Studio',
+    rotateHeading: 'The Collection.',
+    rotateSubtitle: 'Tap any card — it rotates to the front.',
+  });
+  const [savingRotateConfig, setSavingRotateConfig] = useState(false);

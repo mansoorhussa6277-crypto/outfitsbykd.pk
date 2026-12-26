@@ -1476,6 +1476,11 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       shoeEyebrow: body.shoeEyebrow,
       shoeHeading: body.shoeHeading,
       shoeSubtitle: body.shoeSubtitle,
+      rotateEyebrow: body.rotateEyebrow,
+      rotateHeading: body.rotateHeading,
+      rotateSubtitle: body.rotateSubtitle,
+      rotateEffectsEnabled:
+        typeof body.rotateEffectsEnabled === 'boolean' ? body.rotateEffectsEnabled : undefined,
       showDressShowcase: typeof body.showDressShowcase === 'boolean' ? body.showDressShowcase : undefined,
       showShoeShowcase: typeof body.showShoeShowcase === 'boolean' ? body.showShoeShowcase : undefined,
     });
@@ -1484,9 +1489,9 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
 
   if (sub === 'showcase/add-product' && method === 'POST') {
-    const body = await readJsonBody<{ product_id?: number; section?: 'dress' | 'shoe' }>(ctx.request);
+    const body = await readJsonBody<{ product_id?: number; section?: 'dress' | 'shoe' | 'rotate' }>(ctx.request);
     const pid = Number(body.product_id || 0);
-    const section = body.section === 'shoe' ? 'shoe' : 'dress';
+    const section = body.section === 'shoe' ? 'shoe' : body.section === 'rotate' ? 'rotate' : 'dress';
     if (!pid) return errorJson('Product ID is required.', 400, ctx.request);
     const prod = await mustMaybe<any>(db.from('products').select('*').eq('id', pid).maybeSingle());
     if (!prod) return errorJson('Product not found.', 404, ctx.request);
@@ -1501,8 +1506,10 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const existingAll = await selectShowcaseItems(db, { onlyActive: false });
     const existingMatch = existingAll.find((r) => {
       if (Number(r.product_id || 0) !== prod.id) return false;
-      const isRowShoe = String(r.key || '').startsWith('kd-shoe-');
-      return section === 'shoe' ? isRowShoe : !isRowShoe;
+      const rk = String(r.key || '');
+      const isRowShoe = rk.startsWith('kd-shoe-');
+      const isRowRotate = rk.startsWith('kd-rotate-');
+      return section === 'shoe' ? isRowShoe : section === 'rotate' ? isRowRotate : !isRowShoe && !isRowRotate;
     });
 
     let activeKey = '';
@@ -1523,7 +1530,10 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       });
       if (upd.error) return errorJson(upd.error.message, 500, ctx.request);
     } else {
-      activeKey = generateShowcaseKey(prod.slug || prod.title || (section === 'shoe' ? 'shoe' : 'look'), section === 'shoe');
+      activeKey = generateShowcaseKey(
+        prod.slug || prod.title || (section === 'shoe' ? 'shoe' : section === 'rotate' ? 'hoodie' : 'look'),
+        section === 'shoe' ? true : section === 'rotate' ? 'rotate' : false
+      );
       const ins = await safeShowcaseInsert(db, {
         key: activeKey,
         product_id: prod.id,
@@ -1570,9 +1580,13 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       const existingRow = it.id && Number(it.id) > 0 ? existingById.get(Number(it.id)) : null;
       const requestedKey = String(it.key || '').trim();
       const isShoeItemKey = requestedKey.startsWith('kd-shoe-');
+      const isRotateItemKey = requestedKey.startsWith('kd-rotate-');
       let itemKey = existingRow?.key ? String(existingRow.key) : requestedKey;
       if (!itemKey || (!existingRow && usedKeys.has(itemKey))) {
-        itemKey = generateShowcaseKey(it.title || (isShoeItemKey ? 'shoe' : 'look'), isShoeItemKey);
+        itemKey = generateShowcaseKey(
+          it.title || (isShoeItemKey ? 'shoe' : isRotateItemKey ? 'hoodie' : 'look'),
+          isShoeItemKey ? true : isRotateItemKey ? 'rotate' : false
+        );
       }
       usedKeys.add(itemKey);
 

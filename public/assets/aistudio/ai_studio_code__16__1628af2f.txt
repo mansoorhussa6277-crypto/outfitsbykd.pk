@@ -1,0 +1,75 @@
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <AdminInput
+              label="Small Top Label (Eyebrow)"
+              value={isShoe ? config.shoeEyebrow : isRotate ? config.rotateEyebrow || '' : config.dressEyebrow}
+              onChange={(e) => {
+                setConfig((prev) => ({
+                  ...prev,
+                  ...(isShoe
+                    ? { shoeEyebrow: e.target.value }
+                    : isRotate
+                      ? { rotateEyebrow: e.target.value }
+                      : { dressEyebrow: e.target.value }),
+                }));
+                setHasUnsavedConfig(true);
+              }}
+              placeholder={
+                isShoe
+                  ? 'Outfits By KD · Footwear Studio'
+                  : isRotate
+                    ? DEFAULT_ROTATE_EYEBROW
+                    : 'Outfits By KD · Atelier Lineup'
+              }
+            />
+            <AdminInput
+              label="Main Showcase Name / Heading"
+              value={isShoe ? config.shoeHeading : isRotate ? config.rotateHeading || '' : config.dressHeading}
+              onChange={(e) => {
+                setConfig((prev) => ({
+                  ...prev,
+                  ...(isShoe
+                    ? { shoeHeading: e.target.value }
+                    : isRotate
+                      ? { rotateHeading: e.target.value }
+                      : { dressHeading: e.target.value }),
+                }));
+                setHasUnsavedConfig(true);
+              }}
+              placeholder={
+                isShoe ? 'Footwear Collection' : isRotate ? DEFAULT_ROTATE_HEADING : 'Collection Showcase'
+              }
+            />
+            <AdminInput
+              label="Subtitle Text"
+              value={isShoe ? config.shoeSubtitle : isRotate ? config.rotateSubtitle || '' : config.dressSubtitle}
+              onChange={(e) => {
+                setConfig((prev) => ({
+                  ...prev,
+                  ...(isShoe
+                    ? { shoeSubtitle: e.target.value }
+                    : isRotate
+                      ? { rotateSubtitle: e.target.value }
+                      : { dressSubtitle: e.target.value }),
+                }));
+                setHasUnsavedConfig(true);
+              }}
+              placeholder="Short instruction line under heading"
+            />
+          </div>
+          {isRotate && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] px-4 py-3">
+              <div>
+                <p className="text-xs font-semibold text-[#1F2937]">Showcase Design Effects</p>
+                <p className="text-[11px] text-[#6B7280]">
+                  Turn off scroll fan-out animation, 3D card perspective, and soft shadows for a flat minimal look.
+                </p>
+              </div>
+              <AdminSwitch
+                checked={config.rotateEffectsEnabled !== false}
+                onChange={(next) => {
+                  setConfig((prev) => ({ ...prev, rotateEffectsEnabled: next }));
+                  setHasUnsavedConfig(true);
+                }}
+              />
+            </div>
+          )}

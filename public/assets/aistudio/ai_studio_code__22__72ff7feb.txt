@@ -1,0 +1,10 @@
+      } else if (tab === 'settings') {
+        const [setRes, scRes] = await Promise.all([
+          apiFetch<any>('/api/admin/settings', { authScope: 'admin' }),
+          apiFetch<{ items?: AdminShowcaseItem[]; config?: ShowcaseConfig }>('/api/admin/showcase', {
+            authScope: 'admin',
+          }).catch(() => ({ config: undefined })),
+        ]);
+        setSettingsData(setRes);
+        if (scRes?.config) setShowcaseConfig(scRes.config);
+      }

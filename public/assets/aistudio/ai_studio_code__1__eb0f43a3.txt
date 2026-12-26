@@ -1,0 +1,25 @@
+export interface ShowcaseConfig {
+  dressEyebrow: string;
+  dressHeading: string;
+  dressSubtitle: string;
+  shoeEyebrow: string;
+  shoeHeading: string;
+  shoeSubtitle: string;
+  rotateEyebrow: string;
+  rotateHeading: string;
+  rotateSubtitle: string;
+  rotateEffectsEnabled: boolean;
+}
+
+export const DEFAULT_SHOWCASE_CONFIG: ShowcaseConfig = {
+  dressEyebrow: 'Outfits By KD · Atelier Lineup',
+  dressHeading: 'Collection Showcase',
+  dressSubtitle: 'Hover any piece to open · Drag to shake · Click for details',
+  shoeEyebrow: 'Outfits By KD · Footwear Studio',
+  shoeHeading: 'Footwear Collection',
+  shoeSubtitle: 'Drag, swipe or hover to inspect · Click the front pair for details',
+  rotateEyebrow: 'Outfits By KD · Hoodie Studio',
+  rotateHeading: 'The Collection.',
+  rotateSubtitle: 'Tap any card — it rotates to the front.',
+  rotateEffectsEnabled: true,
+};

@@ -473,6 +473,10 @@ export interface ShowcaseConfig {
   shoeEyebrow: string;
   shoeHeading: string;
   shoeSubtitle: string;
+  rotateEyebrow?: string;
+  rotateHeading?: string;
+  rotateSubtitle?: string;
+  rotateEffectsEnabled?: boolean;
   showDressShowcase?: boolean;
   showShoeShowcase?: boolean;
 }

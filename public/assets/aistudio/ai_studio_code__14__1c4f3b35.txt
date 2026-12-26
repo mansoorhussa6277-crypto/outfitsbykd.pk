@@ -1,0 +1,12 @@
+        <button
+          type="button"
+          onClick={() => {
+            setSection('rotate');
+            setLimitError('');
+          }}
+          className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+            section === 'rotate' ? 'bg-[#1F2937] text-white' : 'text-[#6B7280] hover:text-[#1F2937]'
+          }`}
+        >
+          Rotate Cards ({items.filter((i) => isRotateItem(i)).length})
+        </button>

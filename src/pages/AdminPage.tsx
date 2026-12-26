@@ -58,6 +58,7 @@ import {
   AdminModal,
   AdminSectionHeader,
   AdminSelect,
+  AdminSwitch,
 } from '../components/admin/AdminUI';
 import { getOrderStatusBadgeMeta } from '../components/admin/adminOrderUtils';
 import { AdminProductsManager } from '../components/admin/AdminProductsManager';
@@ -263,6 +264,13 @@ export function AdminPage() {
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [showcaseItems, setShowcaseItems] = useState<AdminShowcaseItem[]>([]);
   const [showcaseConfig, setShowcaseConfig] = useState<ShowcaseConfig | undefined>(undefined);
+  const [rotateNameModalOpen, setRotateNameModalOpen] = useState(false);
+  const [rotateNameDraft, setRotateNameDraft] = useState({
+    rotateEyebrow: 'Outfits By KD · Hoodie Studio',
+    rotateHeading: 'The Collection.',
+    rotateSubtitle: 'Tap any card — it rotates to the front.',
+  });
+  const [savingRotateConfig, setSavingRotateConfig] = useState(false);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderSearch, setOrderSearch] = useState('');
@@ -430,7 +438,14 @@ export function AdminPage() {
       } else if (tab === 'hero' || tab === 'theme') {
         setContentData(await apiFetch('/api/admin/content', { authScope: 'admin' }));
       } else if (tab === 'settings') {
-        setSettingsData(await apiFetch('/api/admin/settings', { authScope: 'admin' }));
+        const [setRes, scRes] = await Promise.all([
+          apiFetch<any>('/api/admin/settings', { authScope: 'admin' }),
+          apiFetch<{ items?: AdminShowcaseItem[]; config?: ShowcaseConfig }>('/api/admin/showcase', {
+            authScope: 'admin',
+          }).catch(() => ({ config: undefined })),
+        ]);
+        setSettingsData(setRes);
+        if (scRes?.config) setShowcaseConfig(scRes.config);
       } else if (tab === 'payments') {
         const res = await apiFetch<{ orders: Order[]; counts: { awaitingVerification: number; pending: number; failed: number } }>(
           '/api/admin/payments/pending',
@@ -2085,6 +2100,154 @@ export function AdminPage() {
                   </div>
                 </AdminCard>
               </form>
+
+              {/* Rotate Cards Showcase Controls (Change Name + Design Effects Toggle) */}
+              <AdminCard className="p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E8E8E8] pb-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#1F2937]">Rotate Cards Showcase</h3>
+                    <p className="text-xs text-[#6B7280]">
+                      Current name:{' '}
+                      <span className="font-medium text-[#1F2937]">
+                        {showcaseConfig?.rotateHeading || 'The Collection.'}
+                      </span>
+                    </p>
+                  </div>
+                  <AdminButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setRotateNameDraft({
+                        rotateEyebrow: showcaseConfig?.rotateEyebrow || 'Outfits By KD · Hoodie Studio',
+                        rotateHeading: showcaseConfig?.rotateHeading || 'The Collection.',
+                        rotateSubtitle:
+                          showcaseConfig?.rotateSubtitle || 'Tap any card — it rotates to the front.',
+                      });
+                      setRotateNameModalOpen(true);
+                    }}
+                  >
+                    Change Showcase Name
+                  </AdminButton>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1F2937]">Showcase Design Effects</p>
+                    <p className="text-[11px] text-[#6B7280]">
+                      Controls scroll fan-out animation, 3D card perspective, and soft shadows in the Rotate Cards showcase.
+                    </p>
+                  </div>
+                  <AdminSwitch
+                    checked={showcaseConfig?.rotateEffectsEnabled !== false}
+                    onChange={async (next) => {
+                      setSavingRotateConfig(true);
+                      try {
+                        const res = await apiFetch<{ ok: boolean; config?: ShowcaseConfig }>(
+                          '/api/admin/showcase/config',
+                          {
+                            method: 'PUT',
+                            authScope: 'admin',
+                            body: JSON.stringify({ rotateEffectsEnabled: next }),
+                          }
+                        );
+                        if (res?.config) {
+                          setShowcaseConfig(res.config);
+                        } else {
+                          setShowcaseConfig((prev) =>
+                            prev ? { ...prev, rotateEffectsEnabled: next } : prev
+                          );
+                        }
+                        window.dispatchEvent(new Event('obkd:showcase-updated'));
+                        showToast(
+                          next ? 'Showcase design effects turned on' : 'Showcase design effects turned off',
+                          'success'
+                        );
+                      } catch (err: any) {
+                        showToast(err?.message || 'Failed to update design effects', 'error');
+                      } finally {
+                        setSavingRotateConfig(false);
+                      }
+                    }}
+                    disabled={savingRotateConfig}
+                  />
+                </div>
+              </AdminCard>
+
+              <AdminModal
+                open={rotateNameModalOpen}
+                onClose={() => setRotateNameModalOpen(false)}
+                title="Change Showcase Name"
+                subtitle="Update the heading and labels displayed above the Rotate Cards showcase."
+                maxWidth="max-w-md"
+              >
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setSavingRotateConfig(true);
+                    try {
+                      const res = await apiFetch<{ ok: boolean; config?: ShowcaseConfig }>(
+                        '/api/admin/showcase/config',
+                        {
+                          method: 'PUT',
+                          authScope: 'admin',
+                          body: JSON.stringify({
+                            rotateEyebrow: rotateNameDraft.rotateEyebrow.trim(),
+                            rotateHeading: rotateNameDraft.rotateHeading.trim() || 'The Collection.',
+                            rotateSubtitle: rotateNameDraft.rotateSubtitle.trim(),
+                          }),
+                        }
+                      );
+                      if (res?.config) setShowcaseConfig(res.config);
+                      window.dispatchEvent(new Event('obkd:showcase-updated'));
+                      setRotateNameModalOpen(false);
+                      showToast('Showcase name updated live', 'success');
+                    } catch (err: any) {
+                      showToast(err?.message || 'Failed to update showcase name', 'error');
+                    } finally {
+                      setSavingRotateConfig(false);
+                    }
+                  }}
+                  className="space-y-4"
+                >
+                  <AdminInput
+                    label="Showcase Name / Heading"
+                    value={rotateNameDraft.rotateHeading}
+                    onChange={(e) =>
+                      setRotateNameDraft((prev) => ({ ...prev, rotateHeading: e.target.value }))
+                    }
+                    placeholder="The Collection."
+                    required
+                  />
+                  <AdminInput
+                    label="Small Top Label (Eyebrow)"
+                    value={rotateNameDraft.rotateEyebrow}
+                    onChange={(e) =>
+                      setRotateNameDraft((prev) => ({ ...prev, rotateEyebrow: e.target.value }))
+                    }
+                    placeholder="Outfits By KD · Hoodie Studio"
+                  />
+                  <AdminInput
+                    label="Subtitle Line"
+                    value={rotateNameDraft.rotateSubtitle}
+                    onChange={(e) =>
+                      setRotateNameDraft((prev) => ({ ...prev, rotateSubtitle: e.target.value }))
+                    }
+                    placeholder="Tap any card — it rotates to the front."
+                  />
+                  <div className="flex justify-end gap-2 pt-2">
+                    <AdminButton
+                      type="button"
+                      variant="outline"
+                      onClick={() => setRotateNameModalOpen(false)}
+                    >
+                      Cancel
+                    </AdminButton>
+                    <AdminButton type="submit" disabled={savingRotateConfig}>
+                      {savingRotateConfig ? 'Saving...' : 'Save Name'}
+                    </AdminButton>
+                  </div>
+                </form>
+              </AdminModal>
 
               {/* Admin Account Profile & Password */}
               <form

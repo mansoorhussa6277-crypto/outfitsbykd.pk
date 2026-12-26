@@ -1,0 +1,26 @@
+  const previewRotateCards: RotateCardItem[] = useMemo(() => {
+    const custom = items
+      .filter((it) => isRotateItem(it) && Boolean(it.is_active))
+      .map((it, idx) => {
+        const starter = STARTER_ROTATE_CARDS[idx % STARTER_ROTATE_CARDS.length];
+        const rawPrice = Number(it.price || 0);
+        const rawSale =
+          it.sale_price !== null && it.sale_price !== undefined && Number(it.sale_price) > 0 && Number(it.sale_price) < rawPrice
+            ? Number(it.sale_price)
+            : null;
+        return {
+          id: it.key || `kd-rotate-${it.id}`,
+          name: it.title || starter.name,
+          image: it.front_image || starter.image,
+          price: rawSale ?? (rawPrice > 0 ? rawPrice : starter.price),
+          compareAtPrice: rawSale !== null ? rawPrice : starter.compareAtPrice,
+          colorName: starter.colorName,
+          colorHex: starter.colorHex,
+          rating: 4.9,
+          reviewCount: starter.reviewCount,
+          sizes: it.sizes?.length ? it.sizes : ['S', 'M', 'L', 'XL'],
+          description: it.description || starter.description,
+        };
+      });
+    return custom.length > 0 ? custom : STARTER_ROTATE_CARDS;
+  }, [items]);

@@ -12,6 +12,10 @@ export interface ShowcaseConfig {
   shoeEyebrow: string;
   shoeHeading: string;
   shoeSubtitle: string;
+  rotateEyebrow: string;
+  rotateHeading: string;
+  rotateSubtitle: string;
+  rotateEffectsEnabled: boolean;
   showDressShowcase: boolean;
   showShoeShowcase: boolean;
 }
@@ -23,6 +27,10 @@ export const DEFAULT_SHOWCASE_CONFIG: ShowcaseConfig = {
   shoeEyebrow: 'Outfits By KD · Footwear Studio',
   shoeHeading: 'Footwear Collection',
   shoeSubtitle: 'Drag, swipe or hover to inspect · Click the front pair for details',
+  rotateEyebrow: 'Outfits By KD · Hoodie Studio',
+  rotateHeading: 'The Collection.',
+  rotateSubtitle: 'Tap any card — it rotates to the front.',
+  rotateEffectsEnabled: true,
   showDressShowcase: true,
   showShoeShowcase: true,
 };
@@ -72,13 +80,21 @@ async function loadInternalConfigRow<T extends Record<string, any>>(
 
 export const SHOWCASE_MAX_ITEMS = 50;
 
-export function generateShowcaseKey(base: string, isShoe = false): string {
-  const cleanBase = String(base || (isShoe ? 'shoe' : 'look'))
+export function generateShowcaseKey(base: string, isShoe: boolean | 'rotate' = false): string {
+  const isRotate = isShoe === 'rotate';
+  const shoeFlag = isShoe === true;
+  const fallback = shoeFlag ? 'shoe' : isRotate ? 'hoodie' : 'look';
+  const cleanBase = String(base || fallback)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48) || (isShoe ? 'shoe' : 'look');
-  const prefix = isShoe && !cleanBase.startsWith('kd-shoe-') ? 'kd-shoe-' : '';
+    .slice(0, 48) || fallback;
+  const prefix =
+    shoeFlag && !cleanBase.startsWith('kd-shoe-')
+      ? 'kd-shoe-'
+      : isRotate && !cleanBase.startsWith('kd-rotate-')
+        ? 'kd-rotate-'
+        : '';
   const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   return `${prefix}${cleanBase}-${suffix}`;
 }
@@ -243,6 +259,13 @@ export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
       shoeEyebrow: typeof fromDb.shoeEyebrow === 'string' ? fromDb.shoeEyebrow : DEFAULT_SHOWCASE_CONFIG.shoeEyebrow,
       shoeHeading: typeof fromDb.shoeHeading === 'string' ? fromDb.shoeHeading : DEFAULT_SHOWCASE_CONFIG.shoeHeading,
       shoeSubtitle: typeof fromDb.shoeSubtitle === 'string' ? fromDb.shoeSubtitle : DEFAULT_SHOWCASE_CONFIG.shoeSubtitle,
+      rotateEyebrow: typeof fromDb.rotateEyebrow === 'string' ? fromDb.rotateEyebrow : DEFAULT_SHOWCASE_CONFIG.rotateEyebrow,
+      rotateHeading: typeof fromDb.rotateHeading === 'string' ? fromDb.rotateHeading : DEFAULT_SHOWCASE_CONFIG.rotateHeading,
+      rotateSubtitle: typeof fromDb.rotateSubtitle === 'string' ? fromDb.rotateSubtitle : DEFAULT_SHOWCASE_CONFIG.rotateSubtitle,
+      rotateEffectsEnabled:
+        typeof fromDb.rotateEffectsEnabled === 'boolean'
+          ? fromDb.rotateEffectsEnabled
+          : DEFAULT_SHOWCASE_CONFIG.rotateEffectsEnabled,
       showDressShowcase: typeof fromDb.showDressShowcase === 'boolean' ? fromDb.showDressShowcase : DEFAULT_SHOWCASE_CONFIG.showDressShowcase,
       showShoeShowcase: typeof fromDb.showShoeShowcase === 'boolean' ? fromDb.showShoeShowcase : DEFAULT_SHOWCASE_CONFIG.showShoeShowcase,
     };
@@ -261,6 +284,13 @@ export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
           shoeEyebrow: typeof parsed.shoeEyebrow === 'string' ? parsed.shoeEyebrow : DEFAULT_SHOWCASE_CONFIG.shoeEyebrow,
           shoeHeading: typeof parsed.shoeHeading === 'string' ? parsed.shoeHeading : DEFAULT_SHOWCASE_CONFIG.shoeHeading,
           shoeSubtitle: typeof parsed.shoeSubtitle === 'string' ? parsed.shoeSubtitle : DEFAULT_SHOWCASE_CONFIG.shoeSubtitle,
+          rotateEyebrow: typeof parsed.rotateEyebrow === 'string' ? parsed.rotateEyebrow : DEFAULT_SHOWCASE_CONFIG.rotateEyebrow,
+          rotateHeading: typeof parsed.rotateHeading === 'string' ? parsed.rotateHeading : DEFAULT_SHOWCASE_CONFIG.rotateHeading,
+          rotateSubtitle: typeof parsed.rotateSubtitle === 'string' ? parsed.rotateSubtitle : DEFAULT_SHOWCASE_CONFIG.rotateSubtitle,
+          rotateEffectsEnabled:
+            typeof parsed.rotateEffectsEnabled === 'boolean'
+              ? parsed.rotateEffectsEnabled
+              : DEFAULT_SHOWCASE_CONFIG.rotateEffectsEnabled,
           showDressShowcase: typeof parsed.showDressShowcase === 'boolean' ? parsed.showDressShowcase : DEFAULT_SHOWCASE_CONFIG.showDressShowcase,
           showShoeShowcase: typeof parsed.showShoeShowcase === 'boolean' ? parsed.showShoeShowcase : DEFAULT_SHOWCASE_CONFIG.showShoeShowcase,
         };
@@ -281,6 +311,11 @@ export async function saveShowcaseConfig(env: Env, updates: Partial<ShowcaseConf
     shoeEyebrow: typeof updates.shoeEyebrow === 'string' ? updates.shoeEyebrow.trim() : current.shoeEyebrow,
     shoeHeading: typeof updates.shoeHeading === 'string' ? (updates.shoeHeading.trim() || DEFAULT_SHOWCASE_CONFIG.shoeHeading) : current.shoeHeading,
     shoeSubtitle: typeof updates.shoeSubtitle === 'string' ? updates.shoeSubtitle.trim() : current.shoeSubtitle,
+    rotateEyebrow: typeof updates.rotateEyebrow === 'string' ? updates.rotateEyebrow.trim() : current.rotateEyebrow,
+    rotateHeading: typeof updates.rotateHeading === 'string' ? (updates.rotateHeading.trim() || DEFAULT_SHOWCASE_CONFIG.rotateHeading) : current.rotateHeading,
+    rotateSubtitle: typeof updates.rotateSubtitle === 'string' ? updates.rotateSubtitle.trim() : current.rotateSubtitle,
+    rotateEffectsEnabled:
+      typeof updates.rotateEffectsEnabled === 'boolean' ? updates.rotateEffectsEnabled : current.rotateEffectsEnabled,
     showDressShowcase: typeof updates.showDressShowcase === 'boolean' ? updates.showDressShowcase : current.showDressShowcase,
     showShoeShowcase: typeof updates.showShoeShowcase === 'boolean' ? updates.showShoeShowcase : current.showShoeShowcase,
   };

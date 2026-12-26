@@ -1,0 +1,9 @@
+  const replaceSectionOrder = (updatedSection: AdminShowcaseItem[]) => {
+    const others = items.filter((it) =>
+      isShoe ? !isShoeItem(it) : isRotate ? !isRotateItem(it) : !isDressItem(it)
+    );
+    const next = isShoe ? [...others, ...updatedSection] : [...updatedSection, ...others];
+    setItems(next);
+    setHasUnsavedItems(true);
+    setLimitError('');
+  };

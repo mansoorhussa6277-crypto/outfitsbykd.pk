@@ -12,9 +12,12 @@ const loadCollectionShowcase = () =>
   import('../components/storefront/CollectionShowcase').then((m) => ({ default: m.CollectionShowcase }));
 const loadShoeShowcase3D = () =>
   import('../components/showcase/ShoeShowcase3D').then((m) => ({ default: m.ShoeShowcase3D }));
+const loadRotateCardsShowcase = () =>
+  import('../components/showcase/RotateCardsShowcase').then((m) => ({ default: m.RotateCardsShowcase }));
 
 const LazyCollectionShowcase = lazy(loadCollectionShowcase);
 const LazyShoeShowcase3D = lazy(loadShoeShowcase3D);
+const LazyRotateCardsShowcase = lazy(loadRotateCardsShowcase);
 
 function RevealSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <div className={className}>{children}</div>;
@@ -534,6 +537,7 @@ export function HomePage() {
     const prefetchShowcases = () => {
       loadCollectionShowcase().catch(() => {});
       loadShoeShowcase3D().catch(() => {});
+      loadRotateCardsShowcase().catch(() => {});
     };
     let idleId: number | null = null;
     let timeoutId: number | null = null;
@@ -658,6 +662,11 @@ export function HomePage() {
                 <div className="mt-2 md:mt-4">
                   <Suspense fallback={<div className="min-h-[360px] w-full bg-[#FFFFFF]" aria-hidden="true" />}>
                     <LazyShoeShowcase3D />
+                  </Suspense>
+                </div>
+                <div className="mt-2 md:mt-4">
+                  <Suspense fallback={<div className="min-h-[420px] w-full bg-[#FFFFFF]" aria-hidden="true" />}>
+                    <LazyRotateCardsShowcase />
                   </Suspense>
                 </div>
               </div>

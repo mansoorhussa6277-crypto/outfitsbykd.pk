@@ -1,0 +1,12 @@
+const DEFAULT_CONFIG: ShowcaseConfig = {
+  dressEyebrow: 'Outfits By KD · Atelier Lineup',
+  dressHeading: 'Collection Showcase',
+  dressSubtitle: 'Hover any piece to open · Drag to shake · Click for details',
+  shoeEyebrow: 'Outfits By KD · Footwear Studio',
+  shoeHeading: 'Footwear Collection',
+  shoeSubtitle: 'Drag, swipe or hover to inspect · Click the front pair for details',
+  rotateEyebrow: DEFAULT_ROTATE_EYEBROW,
+  rotateHeading: DEFAULT_ROTATE_HEADING,
+  rotateSubtitle: DEFAULT_ROTATE_SUBTITLE,
+  rotateEffectsEnabled: true,
+};

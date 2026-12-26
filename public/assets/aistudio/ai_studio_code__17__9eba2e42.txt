@@ -1,0 +1,12 @@
+            <h3 className="text-sm font-semibold text-[#1F2937]">
+              {isShoe
+                ? 'Shoes Showcase Lineup'
+                : isRotate
+                  ? 'Rotate Cards Lineup'
+                  : 'Collection Showcase Lineup'}
+            </h3>
+            <p className="text-xs text-[#6B7280]">
+              {isRotate
+                ? 'Leave empty to use the built-in 5 hoodie cards, or add custom hoodie products below.'
+                : 'Only items you add here appear in the showcase. Newly uploaded products stay out unless selected.'}
+            </p>

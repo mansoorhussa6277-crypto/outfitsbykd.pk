@@ -38,6 +38,7 @@ function buildSeedShowcase() {
       variants: [],
     })),
     shoes: [],
+    rotateCards: [],
     defaultCenterIndex: centerIdx >= 0 ? centerIdx : Math.min(3, Math.max(0, SEED_SHOWCASE_DRESSES.length - 1)),
     config: { ...DEFAULT_SHOWCASE_CONFIG },
   };
@@ -120,19 +121,27 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       return r.products && r.products.status === 'active' && !r.products.deleted_at;
     });
 
-    const dressRows = validRows.filter((r: any) => !String(r.key || '').startsWith('kd-shoe-')).slice(0, SHOWCASE_MAX_ITEMS);
+    const dressRows = validRows
+      .filter((r: any) => {
+        const key = String(r.key || '');
+        return !key.startsWith('kd-shoe-') && !key.startsWith('kd-rotate-');
+      })
+      .slice(0, SHOWCASE_MAX_ITEMS);
     const shoeRows = validRows.filter((r: any) => String(r.key || '').startsWith('kd-shoe-')).slice(0, SHOWCASE_MAX_ITEMS);
+    const rotateRows = validRows.filter((r: any) => String(r.key || '').startsWith('kd-rotate-')).slice(0, SHOWCASE_MAX_ITEMS);
 
-    const linkedProductMap = await loadLinkedShowcaseProducts(ctx.env, [...dressRows, ...shoeRows]);
+    const linkedProductMap = await loadLinkedShowcaseProducts(ctx.env, [...dressRows, ...shoeRows, ...rotateRows]);
 
     const dresses = dressRows.map((r: any) => mapRow(r, sideMap, r.product_id ? linkedProductMap.get(Number(r.product_id)) : undefined));
     const shoes = shoeRows.map((r: any) => mapRow(r, sideMap, r.product_id ? linkedProductMap.get(Number(r.product_id)) : undefined));
+    const rotateCards = rotateRows.map((r: any) => mapRow(r, sideMap, r.product_id ? linkedProductMap.get(Number(r.product_id)) : undefined));
     const centerIdx = dresses.findIndex((d) => d.isCenter);
 
     return json(
       {
         dresses,
         shoes,
+        rotateCards,
         defaultCenterIndex: centerIdx >= 0 ? centerIdx : Math.min(Math.floor(dresses.length / 2), Math.max(0, dresses.length - 1)),
         config,
       },
@@ -141,6 +150,6 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       ctx.request
     );
   } catch {
-    return json({ dresses: [], shoes: [], defaultCenterIndex: 0, config: { ...DEFAULT_SHOWCASE_CONFIG } }, 200, NO_STORE_HEADERS, ctx.request);
+    return json({ dresses: [], shoes: [], rotateCards: [], defaultCenterIndex: 0, config: { ...DEFAULT_SHOWCASE_CONFIG } }, 200, NO_STORE_HEADERS, ctx.request);
   }
 });

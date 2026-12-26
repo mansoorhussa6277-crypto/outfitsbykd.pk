@@ -1,0 +1,9 @@
+            ) : isRotate ? (
+              <RotateCardsShowcase
+                items={previewRotateCards}
+                eyebrow={config.rotateEyebrow}
+                heading={config.rotateHeading}
+                subtitle={config.rotateSubtitle}
+                effectsEnabled={config.rotateEffectsEnabled !== false}
+                previewMode
+              />

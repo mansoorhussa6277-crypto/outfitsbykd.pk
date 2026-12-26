@@ -1,0 +1,7 @@
+        title={
+          isShoe
+            ? 'Add Product to Shoes Showcase'
+            : isRotate
+              ? 'Add Product to Rotate Cards'
+              : 'Add Product to Collection Showcase'
+        }

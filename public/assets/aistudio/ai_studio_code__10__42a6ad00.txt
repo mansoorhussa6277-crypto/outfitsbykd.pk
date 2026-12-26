@@ -1,0 +1,13 @@
+  const isShoe = section === 'shoe';
+  const isRotate = section === 'rotate';
+  const isShoeItem = (it: AdminShowcaseItem) => String(it.key || '').startsWith('kd-shoe-');
+  const isRotateItem = (it: AdminShowcaseItem) => String(it.key || '').startsWith('kd-rotate-');
+  const isDressItem = (it: AdminShowcaseItem) => !isShoeItem(it) && !isRotateItem(it);
+
+  const sectionItems = useMemo(
+    () =>
+      items.filter((it) =>
+        isShoe ? isShoeItem(it) : isRotate ? isRotateItem(it) : isDressItem(it)
+      ),
+    [items, isShoe, isRotate]
+  );
