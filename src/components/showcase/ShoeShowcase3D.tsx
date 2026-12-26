@@ -216,8 +216,11 @@ export function ShoeShowcase3D({
   const rafIdRef = useRef<number | null>(null);
   const wakeRafRef = useRef<() => void>(() => {});
   const itemStyleCacheRef = useRef<Array<{ vis: string; z: string; pe: string; filter: string }>>([]);
+  const hasEnteredRef = useRef<boolean>(Boolean(previewMode));
+  const entranceStartAtRef = useRef<number | null>(null);
   const entranceSettledAtRef = useRef<number | null>(null);
   const entranceSettledRef = useRef<boolean>(Boolean(previewMode));
+  const renderNowRef = useRef<() => void>(() => {});
   const positionRef = useRef(0);
   const targetRef = useRef(0);
   const velocityRef = useRef(0);
@@ -261,26 +264,45 @@ export function ShoeShowcase3D({
   } = useFullSectionReveal(sectionRef, {
     immediate: previewMode,
     disabled: prefersReducedMotion,
-    settleMs: 1450,
+    settleMs: 1620,
     readyKey: `${loaded}-${total}`,
     replay: true,
   });
 
   const forceSettle = useCallback(() => {
     forceRevealSettle();
+    hasEnteredRef.current = true;
+    entranceStartAtRef.current = null;
     if (!entranceSettledRef.current) {
       entranceSettledRef.current = true;
       entranceSettledAtRef.current = performance.now();
     }
+    renderNowRef.current();
     wakeRafRef.current();
   }, [forceRevealSettle]);
 
   useEffect(() => {
+    hasEnteredRef.current = hasEntered;
+    if (hasEntered && !entranceSettled) {
+      entranceStartAtRef.current = performance.now();
+      renderNowRef.current();
+      wakeRafRef.current();
+    } else if (!hasEntered) {
+      entranceStartAtRef.current = null;
+      entranceSettledRef.current = false;
+      entranceSettledAtRef.current = null;
+      renderNowRef.current();
+    }
+  }, [hasEntered, entranceSettled]);
+
+  useEffect(() => {
     entranceSettledRef.current = entranceSettled;
     if (entranceSettled) {
+      entranceStartAtRef.current = null;
       if (entranceSettledAtRef.current === null) {
         entranceSettledAtRef.current = performance.now();
       }
+      renderNowRef.current();
       wakeRafRef.current();
     } else {
       entranceSettledAtRef.current = null;
@@ -463,7 +485,23 @@ export function ShoeShowcase3D({
       }
 
       const tSec = now * 0.001;
-      // Keep items completely steady (zero dip/bounce) until 1.4s entrance finishes, and skip continuous idle bob on mobile
+      const isEntranceRunning =
+        !prefersReducedMotion &&
+        hasEnteredRef.current &&
+        !entranceSettledRef.current;
+      const entranceElapsed =
+        isEntranceRunning && entranceStartAtRef.current !== null
+          ? Math.max(0, now - entranceStartAtRef.current)
+          : entranceSettledRef.current
+            ? 99999
+            : -1;
+
+      const easeOutEditorial = (t: number) =>
+        t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, 3.8);
+      const easeOutAlpha = (t: number) =>
+        t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, 2.15);
+
+      // Keep items completely steady (zero dip/bounce) until the editorial entrance finishes, and skip continuous idle bob on mobile
       const bobRamp =
         tier === 'mobile' ||
         prefersReducedMotion ||
@@ -479,13 +517,26 @@ export function ShoeShowcase3D({
         const rel = wrappedDelta(i, pos, total);
         const absRel = Math.abs(rel);
 
-        const x = rel * spacing;
-        const arcY = Math.pow(Math.min(absRel, 2.5), 1.38) * (tier === 'mobile' ? 14 : 22);
-        const scale =
+        // Stagger center-out so the hero look arrives first and wings unfold gracefully around it
+        const depthRank = Math.min(2.2, absRel);
+        const cardDelay = depthRank * 135;
+        const cardDuration = 1080 + depthRank * 85;
+        const rawProgress =
+          prefersReducedMotion || entranceSettledRef.current
+            ? 1
+            : entranceElapsed < 0
+              ? 0
+              : Math.min(1, Math.max(0, (entranceElapsed - cardDelay) / cardDuration));
+        const easedMove = easeOutEditorial(rawProgress);
+        const easedAlpha = easeOutAlpha(rawProgress);
+
+        const targetX = rel * spacing;
+        const targetArcY = Math.pow(Math.min(absRel, 2.5), 1.38) * (tier === 'mobile' ? 14 : 22);
+        const targetScale =
           tier === 'mobile'
             ? Math.max(0.76, 1 - absRel * 0.2)
             : Math.max(0.64, 1 - absRel * 0.16);
-        const opacity =
+        const targetOpacity =
           maxVisibleSide === 0
             ? absRel <= 0.15
               ? 1
@@ -497,10 +548,22 @@ export function ShoeShowcase3D({
               : absRel <= 2
                 ? 1 - absRel * 0.16
                 : Math.max(0, 0.68 * (1 - (absRel - 2) / 0.38));
-        const rotY = Math.max(-28, Math.min(28, -rel * 13));
-        const nextVis = opacity <= 0.01 ? 'hidden' : 'visible';
+        const targetRotY = Math.max(-28, Math.min(28, -rel * 13));
+
+        // Editorial choreography: wings unfold outward from closer to center while rising softly from the white floor
+        const spreadFactor = 1 - (absRel < 0.25 ? 0 : Math.min(0.42, 0.24 + absRel * 0.08)) * (1 - easedMove);
+        const riseOffset = (76 + depthRank * 16) * (1 - easedMove);
+        const scaleFactor = (absRel < 0.25 ? 0.91 : 0.86) + (1 - (absRel < 0.25 ? 0.91 : 0.86)) * easedMove;
+
+        const x = targetX * spreadFactor;
+        const arcY = targetArcY + riseOffset;
+        const scale = targetScale * scaleFactor;
+        const opacity = targetOpacity * easedAlpha;
+        const rotY = targetRotY * easedMove;
+
+        const nextVis = targetOpacity <= 0.01 || opacity <= 0.004 ? 'hidden' : 'visible';
         const nextZ = String(Math.round(50 - absRel * 12));
-        const nextPe = opacity > 0.25 ? 'auto' : 'none';
+        const nextPe = entranceSettledRef.current && targetOpacity > 0.25 ? 'auto' : 'none';
         const isFrontSharp = absRel < 0.08;
         const blurPx = isFrontSharp || tier === 'mobile' ? 0 : Math.min(0.85, absRel * 0.36);
         const satPct = isFrontSharp ? 1 : Math.max(0.86, 1 - absRel * 0.07);
@@ -510,7 +573,7 @@ export function ShoeShowcase3D({
             : `blur(${blurPx.toFixed(2)}px) saturate(${satPct.toFixed(2)})`;
 
         itemEl.style.transform =
-          isFrontSharp && Math.abs(arcY) < 0.4 && Math.abs(x) < 0.4
+          isFrontSharp && Math.abs(arcY) < 0.35 && Math.abs(x) < 0.35 && Math.abs(scale - 1) < 0.002
             ? 'none'
             : `translate3d(${x.toFixed(2)}px, ${arcY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
         itemEl.style.opacity = opacity.toFixed(3);
@@ -544,12 +607,14 @@ export function ShoeShowcase3D({
           floatEl.style.transform = bob === 0 ? 'none' : `translate3d(0, ${bob.toFixed(2)}px, 0)`;
         }
 
-        // Contact shadow reacts smoothly to floating height
+        // Contact shadow blooms softly beneath each look as it arrives near the studio floor
         const shadowEl = shadowRefs.current[i];
         if (shadowEl) {
+          const shadowProg = Math.min(1, Math.max(0, (rawProgress - 0.14) / 0.86));
+          const shadowEase = easeOutAlpha(shadowProg);
           const heightFactor = 1 - bob / 28;
-          const sScale = Math.max(0.68, Math.min(1.12, 0.94 * heightFactor));
-          const sOpacity = Math.max(0.24, Math.min(0.66, 0.5 * heightFactor));
+          const sScale = Math.max(0.45, Math.min(1.12, 0.94 * heightFactor * (0.48 + 0.52 * shadowEase)));
+          const sOpacity = Math.max(0, Math.min(0.66, 0.5 * heightFactor * shadowEase));
           shadowEl.style.transform = `scale(${sScale.toFixed(3)}, 1)`;
           shadowEl.style.opacity = (sOpacity * (absRel > 1.8 ? 0.55 : 1)).toFixed(3);
         }
@@ -557,7 +622,7 @@ export function ShoeShowcase3D({
         // Keep center front image razor-sharp (no unnecessary perspective layer when unhovered)
         const tiltEl = tiltRefs.current[i];
         if (tiltEl) {
-          const isHovered = hoveredIdxRef.current === i && absRel < 0.45 && modeRef.current !== 'drag';
+          const isHovered = hoveredIdxRef.current === i && absRel < 0.45 && modeRef.current !== 'drag' && entranceSettledRef.current;
           const rx = isHovered ? hoverTiltRef.current.y * 8 : 0;
           const ry = rotY + (isHovered ? hoverTiltRef.current.x * 12 : 0);
           if (isFrontSharp && !isHovered && Math.abs(ry) < 0.35 && Math.abs(rx) < 0.35) {
@@ -570,13 +635,23 @@ export function ShoeShowcase3D({
     };
 
     const frame = (now: number) => {
-      if (document.hidden || (!inViewRef.current && modeRef.current === 'idle')) {
+      if (document.hidden) {
+        rafIdRef.current = null;
+        return;
+      }
+      const entranceRunning =
+        !prefersReducedMotion &&
+        hasEnteredRef.current &&
+        !entranceSettledRef.current;
+      if (!inViewRef.current && modeRef.current === 'idle' && !entranceRunning) {
         rafIdRef.current = null;
         return;
       }
       renderOnce(now);
       const keepAnimating =
-        modeRef.current !== 'idle' || (tier !== 'mobile' && !prefersReducedMotion && inViewRef.current);
+        modeRef.current !== 'idle' ||
+        entranceRunning ||
+        (tier !== 'mobile' && !prefersReducedMotion && inViewRef.current);
       if (keepAnimating && !document.hidden) {
         rafIdRef.current = window.requestAnimationFrame(frame);
       } else {
@@ -590,10 +665,11 @@ export function ShoeShowcase3D({
       rafIdRef.current = window.requestAnimationFrame(frame);
     };
     wakeRafRef.current = wake;
+    renderNowRef.current = () => renderOnce(performance.now());
 
     // Position shoes accurately once on mount
     renderOnce(performance.now());
-    if (inViewRef.current && !document.hidden) {
+    if ((inViewRef.current || (hasEnteredRef.current && !entranceSettledRef.current)) && !document.hidden) {
       wake();
     }
 
@@ -905,18 +981,58 @@ export function ShoeShowcase3D({
       style={{ background }}
       className="relative w-full overflow-x-clip text-[#1F2937] border-b border-[#E8E8E8] pt-6 md:pt-8 pb-10 md:pb-12 select-none focus:outline-none"
     >
-      {/* Section Heading */}
+      {/* Section Heading — refined editorial reveal */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] text-center mb-6 md:mb-8">
-        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
+        <p
+          style={{
+            opacity: hasEntered ? 1 : 0,
+            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 12px, 0)',
+            transition: hasEntered
+              ? 'opacity 720ms cubic-bezier(0.16, 1, 0.3, 1), transform 820ms cubic-bezier(0.16, 1, 0.3, 1)'
+              : 'none',
+          }}
+          className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]"
+        >
           {resolvedEyebrow}
         </p>
-        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]">
+        <h2
+          style={{
+            opacity: hasEntered ? 1 : 0,
+            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 16px, 0)',
+            transition: hasEntered
+              ? 'opacity 820ms cubic-bezier(0.16, 1, 0.3, 1) 70ms, transform 920ms cubic-bezier(0.16, 1, 0.3, 1) 70ms'
+              : 'none',
+          }}
+          className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]"
+        >
           {resolvedHeading}
         </h2>
-        <p className="mt-1.5 text-xs text-[#6B7280]">{resolvedSubtitle}</p>
+        <span
+          aria-hidden="true"
+          style={{
+            opacity: hasEntered ? 1 : 0,
+            transform: hasEntered ? 'scaleX(1)' : 'scaleX(0)',
+            transition: hasEntered
+              ? 'transform 900ms cubic-bezier(0.16, 1, 0.3, 1) 140ms, opacity 500ms ease-out 140ms'
+              : 'none',
+          }}
+          className="mx-auto mt-2.5 block h-px w-10 origin-center bg-[#D1D5DB]"
+        />
+        <p
+          style={{
+            opacity: hasEntered ? 1 : 0,
+            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
+            transition: hasEntered
+              ? 'opacity 760ms cubic-bezier(0.16, 1, 0.3, 1) 180ms, transform 860ms cubic-bezier(0.16, 1, 0.3, 1) 180ms'
+              : 'none',
+          }}
+          className="mt-2 text-xs text-[#6B7280]"
+        >
+          {resolvedSubtitle}
+        </p>
       </div>
 
-      {/* 2.5D Floating Arc Carousel Stage (emerges once bottom-to-top out of white background, zero clipping) */}
+      {/* 2.5D Floating Arc Carousel Stage — staggered center-out luxury runway reveal out of white */}
       <div
         ref={stageRef}
         onPointerDown={handlePointerDown}
@@ -927,24 +1043,7 @@ export function ShoeShowcase3D({
         style={{ height: `${stageHeight}px`, touchAction: 'pan-y' }}
         className="relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-white"
       >
-        <div
-          style={
-            entranceSettled
-              ? undefined
-              : hasEntered
-                ? {
-                    opacity: 1,
-                    transform: 'translate3d(0, 0, 0)',
-                    transition: 'opacity 1.4s ease-out, transform 1.4s ease-out',
-                  }
-                : {
-                    opacity: 0,
-                    transform: 'translate3d(0, 80px, 0)',
-                    pointerEvents: 'none',
-                  }
-          }
-          className="relative h-full w-full flex items-center justify-center"
-        >
+        <div className="relative h-full w-full flex items-center justify-center">
         {shoes.map((shoe, idx) => {
           const isCenter = idx === activeIndex;
           const isNearby = Math.abs(wrappedDelta(idx, activeIndex, total)) <= 1.5;
@@ -1039,24 +1138,33 @@ export function ShoeShowcase3D({
         })}
         </div>
 
-        {/* Soft bottom white overlay veil fading smoothly as images emerge from the white background */}
+      {/* Soft bottom white overlay veil dissolving smoothly as outfits rise out of the studio floor */}
         {!entranceSettled && (
           <div
             aria-hidden="true"
             style={{
               background:
-                'linear-gradient(to top, #FFFFFF 0%, rgba(255, 255, 255, 0.92) 34%, rgba(255, 255, 255, 0.42) 66%, rgba(255, 255, 255, 0) 100%)',
+                'linear-gradient(to top, #FFFFFF 0%, rgba(255, 255, 255, 0.94) 32%, rgba(255, 255, 255, 0.44) 64%, rgba(255, 255, 255, 0) 100%)',
               opacity: hasEntered ? 0 : 1,
-              transition: hasEntered ? 'opacity 1.4s ease-out' : 'none',
+              transition: hasEntered ? 'opacity 1.35s cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
             }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-[60]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] z-[60]"
           />
         )}
       </div>
 
       {/* Price Below Carousel + Dots */}
       {activeShoe && (
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] mt-4 flex flex-col items-center gap-4">
+        <div
+          style={{
+            opacity: hasEntered ? 1 : 0,
+            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 14px, 0)',
+            transition: hasEntered
+              ? 'opacity 820ms cubic-bezier(0.16, 1, 0.3, 1) 340ms, transform 920ms cubic-bezier(0.16, 1, 0.3, 1) 340ms'
+              : 'none',
+          }}
+          className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] mt-4 flex flex-col items-center gap-4"
+        >
           <div className="flex items-baseline gap-2.5 tabular-nums">
             <p className="text-lg sm:text-xl font-semibold text-[#1F2937]">
               {formatMoney(activeEffectivePrice, currency)}
