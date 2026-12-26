@@ -31,7 +31,7 @@ export function ZoomableFrontImage({
   src,
   alt,
   shadowFilter = 'none',
-  containerClassName = 'h-[260px] sm:h-[300px] max-w-[300px]',
+  containerClassName = 'h-[260px] sm:h-[300px] max-w-[400px]',
   surfaceClassName = 'border-[#E2E4E8] bg-[#EFEFF2]',
   paddingClassName = 'px-4 py-4',
   imgClassName = '',
@@ -252,7 +252,7 @@ export function ZoomableFrontImage({
         <img
           src={src}
           srcSet={buildImageSrcSet(src)}
-          sizes="(max-width: 640px) 90vw, 320px"
+          sizes="(max-width: 640px) 92vw, 420px"
           alt={alt}
           width={640}
           height={800}

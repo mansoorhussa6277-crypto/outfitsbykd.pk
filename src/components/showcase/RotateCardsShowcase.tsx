@@ -944,7 +944,7 @@ export function RotateCardsShowcase({
               surfaceClassName="border-[#E2E4E8] bg-[#F6F6F4]"
               paddingClassName="p-0"
               imgClassName="object-cover object-top"
-              containerClassName="h-[260px] sm:h-[300px] max-w-[260px]"
+              containerClassName="h-[260px] sm:h-[300px] max-w-[360px]"
             />
 
             <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">

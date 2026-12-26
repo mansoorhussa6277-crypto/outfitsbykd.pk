@@ -271,9 +271,15 @@ export function ShoeShowcase3D({
   } = useFullSectionReveal(sectionRef, {
     immediate: previewMode,
     disabled: prefersReducedMotion,
-    settleMs: 1620,
+    settleMs: 2250,
     readyKey: `${loaded}-${total}`,
     replay: true,
+    fullRatio: 0.92,
+    fullCoverage: 0.92,
+    useFallback: false,
+    startDelayMs: 260,
+    resetWhenOutOfUnobstructedView: true,
+    resetRatio: 0.08,
   });
 
   const forceSettle = useCallback(() => {
@@ -291,16 +297,20 @@ export function ShoeShowcase3D({
   useEffect(() => {
     hasEnteredRef.current = hasEntered;
     if (hasEntered && !entranceSettled) {
+      entranceSettledRef.current = false;
+      entranceSettledAtRef.current = null;
       entranceStartAtRef.current = performance.now();
+      itemStyleCacheRef.current = [];
       renderNowRef.current();
       wakeRafRef.current();
     } else if (!hasEntered) {
       entranceStartAtRef.current = null;
       entranceSettledRef.current = false;
       entranceSettledAtRef.current = null;
+      itemStyleCacheRef.current = [];
       renderNowRef.current();
     }
-  }, [hasEntered, entranceSettled]);
+  }, [hasEntered, entranceSettled, enterCycle]);
 
   useEffect(() => {
     entranceSettledRef.current = entranceSettled;
@@ -504,9 +514,13 @@ export function ShoeShowcase3D({
             : -1;
 
       const easeOutEditorial = (t: number) =>
-        t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, 3.8);
-      const easeOutAlpha = (t: number) =>
-        t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, 2.15);
+        t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, 2.45);
+      const easeCrispAlpha = (t: number) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        const fast = Math.min(1, t * 1.85);
+        return 1 - Math.pow(1 - fast, 2.1);
+      };
 
       // Keep items completely steady (zero dip/bounce) until the editorial entrance finishes, and skip continuous idle bob on mobile
       const bobRamp =
@@ -524,10 +538,10 @@ export function ShoeShowcase3D({
         const rel = wrappedDelta(i, pos, total);
         const absRel = Math.abs(rel);
 
-        // Stagger center-out so the hero look arrives first and wings unfold gracefully around it
+        // Stagger center-out at a poised, clearly visible pace so each outfit unfolds crisply
         const depthRank = Math.min(2.2, absRel);
-        const cardDelay = depthRank * 135;
-        const cardDuration = 1080 + depthRank * 85;
+        const cardDelay = depthRank * 220;
+        const cardDuration = 1350 + depthRank * 110;
         const rawProgress =
           prefersReducedMotion || entranceSettledRef.current
             ? 1
@@ -535,7 +549,7 @@ export function ShoeShowcase3D({
               ? 0
               : Math.min(1, Math.max(0, (entranceElapsed - cardDelay) / cardDuration));
         const easedMove = easeOutEditorial(rawProgress);
-        const easedAlpha = easeOutAlpha(rawProgress);
+        const easedAlpha = easeCrispAlpha(rawProgress);
 
         const targetX = rel * spacing;
         const targetArcY = Math.pow(Math.min(absRel, 2.5), 1.38) * (tier === 'mobile' ? 14 : 22);
@@ -557,10 +571,11 @@ export function ShoeShowcase3D({
                 : Math.max(0, 0.68 * (1 - (absRel - 2) / 0.38));
         const targetRotY = Math.max(-28, Math.min(28, -rel * 13));
 
-        // Editorial choreography: wings unfold outward from closer to center while rising softly from the white floor
-        const spreadFactor = 1 - (absRel < 0.25 ? 0 : Math.min(0.42, 0.24 + absRel * 0.08)) * (1 - easedMove);
-        const riseOffset = (76 + depthRank * 16) * (1 - easedMove);
-        const scaleFactor = (absRel < 0.25 ? 0.91 : 0.86) + (1 - (absRel < 0.25 ? 0.91 : 0.86)) * easedMove;
+        // Crisp runway choreography: wings unfold outward from closer to center while rising cleanly from the white floor
+        const spreadFactor = 1 - (absRel < 0.25 ? 0 : Math.min(0.46, 0.28 + absRel * 0.09)) * (1 - easedMove);
+        const riseOffset = (94 + depthRank * 24) * (1 - easedMove);
+        const scaleStart = absRel < 0.25 ? 0.88 : 0.81;
+        const scaleFactor = scaleStart + (1 - scaleStart) * easedMove;
 
         const x = targetX * spreadFactor;
         const arcY = targetArcY + riseOffset;
@@ -572,8 +587,8 @@ export function ShoeShowcase3D({
         const nextZ = String(Math.round(50 - absRel * 12));
         const nextPe = entranceSettledRef.current && targetOpacity > 0.25 ? 'auto' : 'none';
         const isFrontSharp = absRel < 0.08;
-        const blurPx = isFrontSharp || tier === 'mobile' ? 0 : Math.min(0.85, absRel * 0.36);
-        const satPct = isFrontSharp ? 1 : Math.max(0.86, 1 - absRel * 0.07);
+        const blurPx = isFrontSharp || tier === 'mobile' ? 0 : Math.min(0.42, absRel * 0.18);
+        const satPct = isFrontSharp ? 1 : Math.max(0.93, 1 - absRel * 0.035);
         const nextFilter =
           isFrontSharp || tier === 'mobile'
             ? 'none'
@@ -614,11 +629,11 @@ export function ShoeShowcase3D({
           floatEl.style.transform = bob === 0 ? 'none' : `translate3d(0, ${bob.toFixed(2)}px, 0)`;
         }
 
-        // Contact shadow blooms softly beneath each look as it arrives near the studio floor
+        // Contact shadow blooms crisply beneath each look as it arrives near the studio floor
         const shadowEl = shadowRefs.current[i];
         if (shadowEl) {
-          const shadowProg = Math.min(1, Math.max(0, (rawProgress - 0.14) / 0.86));
-          const shadowEase = easeOutAlpha(shadowProg);
+          const shadowProg = Math.min(1, Math.max(0, (rawProgress - 0.12) / 0.88));
+          const shadowEase = easeCrispAlpha(shadowProg);
           const heightFactor = 1 - bob / 28;
           const sScale = Math.max(0.45, Math.min(1.12, 0.94 * heightFactor * (0.48 + 0.52 * shadowEase)));
           const sOpacity = Math.max(0, Math.min(0.66, 0.5 * heightFactor * shadowEase));
@@ -1072,14 +1087,14 @@ export function ShoeShowcase3D({
       style={{ background }}
       className="relative w-full overflow-x-clip text-[#1F2937] border-b border-[#E8E8E8] pt-6 md:pt-8 pb-10 md:pb-12 select-none focus:outline-none"
     >
-      {/* Section Heading — refined editorial reveal */}
+      {/* Section Heading — crisp, poised editorial reveal */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] text-center mb-6 md:mb-8">
         <p
           style={{
             opacity: hasEntered ? 1 : 0,
-            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 12px, 0)',
+            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 14px, 0)',
             transition: hasEntered
-              ? 'opacity 720ms cubic-bezier(0.16, 1, 0.3, 1), transform 820ms cubic-bezier(0.16, 1, 0.3, 1)'
+              ? 'opacity 680ms cubic-bezier(0.22, 1, 0.36, 1), transform 980ms cubic-bezier(0.22, 1, 0.36, 1)'
               : 'none',
           }}
           className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]"
@@ -1089,9 +1104,9 @@ export function ShoeShowcase3D({
         <h2
           style={{
             opacity: hasEntered ? 1 : 0,
-            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 16px, 0)',
+            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 18px, 0)',
             transition: hasEntered
-              ? 'opacity 820ms cubic-bezier(0.16, 1, 0.3, 1) 70ms, transform 920ms cubic-bezier(0.16, 1, 0.3, 1) 70ms'
+              ? 'opacity 760ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, transform 1100ms cubic-bezier(0.22, 1, 0.36, 1) 80ms'
               : 'none',
           }}
           className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]"
@@ -1104,7 +1119,7 @@ export function ShoeShowcase3D({
             opacity: hasEntered ? 1 : 0,
             transform: hasEntered ? 'scaleX(1)' : 'scaleX(0)',
             transition: hasEntered
-              ? 'transform 900ms cubic-bezier(0.16, 1, 0.3, 1) 140ms, opacity 500ms ease-out 140ms'
+              ? 'transform 1050ms cubic-bezier(0.22, 1, 0.36, 1) 180ms, opacity 520ms ease-out 180ms'
               : 'none',
           }}
           className="mx-auto mt-2.5 block h-px w-10 origin-center bg-[#D1D5DB]"
@@ -1112,9 +1127,9 @@ export function ShoeShowcase3D({
         <p
           style={{
             opacity: hasEntered ? 1 : 0,
-            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
+            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 12px, 0)',
             transition: hasEntered
-              ? 'opacity 760ms cubic-bezier(0.16, 1, 0.3, 1) 180ms, transform 860ms cubic-bezier(0.16, 1, 0.3, 1) 180ms'
+              ? 'opacity 740ms cubic-bezier(0.22, 1, 0.36, 1) 240ms, transform 1020ms cubic-bezier(0.22, 1, 0.36, 1) 240ms'
               : 'none',
           }}
           className="mt-2 text-xs text-[#6B7280]"
@@ -1229,17 +1244,18 @@ export function ShoeShowcase3D({
         })}
         </div>
 
-      {/* Soft bottom white overlay veil dissolving smoothly as outfits rise out of the studio floor */}
+      {/* Soft bottom white overlay veil dissolving cleanly as outfits rise out of the studio floor */}
         {!entranceSettled && (
           <div
+            key={`veil-${enterCycle}`}
             aria-hidden="true"
             style={{
               background:
-                'linear-gradient(to top, #FFFFFF 0%, rgba(255, 255, 255, 0.94) 32%, rgba(255, 255, 255, 0.44) 64%, rgba(255, 255, 255, 0) 100%)',
+                'linear-gradient(to top, #FFFFFF 0%, rgba(255, 255, 255, 0.94) 30%, rgba(255, 255, 255, 0.42) 62%, rgba(255, 255, 255, 0) 100%)',
               opacity: hasEntered ? 0 : 1,
-              transition: hasEntered ? 'opacity 1.35s cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
+              transition: hasEntered ? 'opacity 1.65s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
             }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] z-[60]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-[60]"
           />
         )}
       </div>
@@ -1249,9 +1265,9 @@ export function ShoeShowcase3D({
         <div
           style={{
             opacity: hasEntered ? 1 : 0,
-            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 14px, 0)',
+            transform: hasEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 16px, 0)',
             transition: hasEntered
-              ? 'opacity 820ms cubic-bezier(0.16, 1, 0.3, 1) 340ms, transform 920ms cubic-bezier(0.16, 1, 0.3, 1) 340ms'
+              ? 'opacity 760ms cubic-bezier(0.22, 1, 0.36, 1) 480ms, transform 1080ms cubic-bezier(0.22, 1, 0.36, 1) 480ms'
               : 'none',
           }}
           className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] mt-4 flex flex-col items-center gap-4"
@@ -1304,7 +1320,7 @@ export function ShoeShowcase3D({
               surfaceClassName="border-[#E2E4E8] bg-[#EFEFF2]"
               paddingClassName="p-6 sm:p-8"
               imgClassName="mix-blend-multiply"
-              containerClassName="h-[240px] sm:h-[270px] max-w-[300px]"
+              containerClassName="h-[240px] sm:h-[270px] max-w-[400px]"
             />
 
             {/* Price & Fabric/Material */}

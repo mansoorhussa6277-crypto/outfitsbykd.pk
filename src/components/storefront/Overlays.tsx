@@ -634,7 +634,7 @@ export function QuickViewModal() {
                     ? 'mix-blend-multiply'
                     : ''
                 }
-                containerClassName="h-[260px] sm:h-[300px] max-w-[320px]"
+                containerClassName="h-[260px] sm:h-[300px] max-w-[400px]"
               />
             </div>
 

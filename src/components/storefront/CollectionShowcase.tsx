@@ -2498,7 +2498,7 @@ export function CollectionShowcase({
                   : 'px-4 py-4'
               }
               imgClassName="mix-blend-multiply"
-              containerClassName="h-[260px] sm:h-[300px] max-w-[300px]"
+              containerClassName="h-[260px] sm:h-[300px] max-w-[400px]"
             />
 
             {/* Price & Fabric */}

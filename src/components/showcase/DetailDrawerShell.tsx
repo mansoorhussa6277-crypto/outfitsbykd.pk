@@ -63,10 +63,10 @@ export function DetailDrawerShell({
 
       {/* White slide-in drawer panel */}
       <div
-        className={`showcase-drawer-panel relative z-10 w-full md:max-w-[380px] bg-white text-[#1F2937] border-t md:border-t-0 md:border-l border-[#E8E8E8] shadow-2xl flex flex-col overflow-hidden ${mobileMaxHeightClass}`}
+        className={`showcase-drawer-panel relative z-10 w-full md:max-w-[500px] lg:max-w-[540px] bg-white text-[#1F2937] border-t md:border-t-0 md:border-l border-[#E8E8E8] shadow-2xl flex flex-col overflow-hidden ${mobileMaxHeightClass}`}
       >
         {/* Fixed Header */}
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E8E8E8] bg-white px-5 sm:px-6 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E8E8E8] bg-white px-5 sm:px-7 py-4">
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#6B7280]">
               {eyebrow}
@@ -87,7 +87,7 @@ export function DetailDrawerShell({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5 [webkit-overflow-scrolling:touch]">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7 sm:py-6 space-y-5 [webkit-overflow-scrolling:touch]">
           {children}
         </div>
       </div>
