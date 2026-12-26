@@ -455,7 +455,7 @@ export async function hydrateProducts(env: Env, products: any[]): Promise<any[]>
         ? backRaw
         : secondImg && secondImg !== front
           ? secondImg
-          : backRaw || secondImg || '';
+          : backRaw || secondImg || front;
     return {
       ...p,
       side_image: sideImage,

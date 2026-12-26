@@ -1081,8 +1081,10 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
           sale_price: salePrice,
           sizes: sizeValues,
           stock: totalStock,
-          front_image: String(imagesArr[0]?.url || imagesArr[0] || body.front_image || ''),
-          back_image: String(body.side_image || body.back_image || imagesArr[1]?.url || ''),
+          front_image: String(imagesArr[0]?.url || imagesArr[0] || body.front_image || '').trim(),
+          back_image:
+            String(body.side_image || body.back_image || imagesArr[1]?.url || '').trim() ||
+            String(imagesArr[0]?.url || imagesArr[0] || body.front_image || '').trim(),
           show_in_showcase: body.show_in_showcase ? 1 : 0,
           fit_note: String(body.fit_note || ''),
           care_instructions: String(body.care_instructions || ''),
@@ -1130,7 +1132,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const [hydrated] = await hydrateProducts(ctx.env, [product]);
     if (body.show_in_showcase) {
       const front = String(product.front_image || imagesArr[0]?.url || imagesArr[0] || '').trim();
-      const side = String(body.side_image || body.back_image || product.back_image || imagesArr[1]?.url || front).trim();
+      const side = String(body.side_image || body.back_image || product.back_image || imagesArr[1]?.url || front).trim() || front;
       const existingCount = (await selectShowcaseItems(db, { onlyActive: false })).length;
       const newKey = generateShowcaseKey(product.slug || product.title || 'look', false);
       const ins = await safeShowcaseInsert(db, {
@@ -1188,7 +1190,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
           sizes: orig.sizes || [],
           stock: Number(orig.stock || 0),
           front_image: orig.front_image || '',
-          back_image: orig.back_image || '',
+          back_image: orig.back_image || orig.front_image || '',
           show_in_showcase: 0,
           fit_note: orig.fit_note || '',
           care_instructions: orig.care_instructions || '',
@@ -1267,14 +1269,17 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       if (body.is_new !== undefined) patch.is_new = body.is_new ? 1 : 0;
       if (body.show_in_showcase !== undefined) patch.show_in_showcase = body.show_in_showcase ? 1 : 0;
 
-      if (body.side_image !== undefined || body.back_image !== undefined) {
-        patch.back_image = String(body.side_image ?? body.back_image ?? '');
-      }
       if (Array.isArray(body.images) && body.images.length > 0) {
-        patch.front_image = String(body.images[0]?.url || body.images[0] || '');
-        if (patch.back_image === undefined && body.images[1]) {
-          patch.back_image = String(body.images[1]?.url || body.images[1] || '');
-        }
+        patch.front_image = String(body.images[0]?.url || body.images[0] || '').trim();
+      }
+      const nextFrontForFallback = String(patch.front_image ?? existingProduct.front_image ?? '').trim();
+      if (body.side_image !== undefined || body.back_image !== undefined) {
+        const explicitSide = String(body.side_image ?? body.back_image ?? '').trim();
+        patch.back_image = explicitSide || nextFrontForFallback;
+      } else if (Array.isArray(body.images) && body.images.length > 1 && body.images[1]) {
+        patch.back_image = String(body.images[1]?.url || body.images[1] || '').trim() || nextFrontForFallback;
+      } else if (Array.isArray(body.images) && body.images.length === 1 && !String(existingProduct.back_image || '').trim()) {
+        patch.back_image = nextFrontForFallback;
       }
       if (Array.isArray(body.options)) {
         const sizeOpt = body.options.find((op: any) => /\b(size|sizing|eu|uk|us)\b/i.test(String(op?.name || '')));

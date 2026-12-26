@@ -117,7 +117,8 @@ function productToFormState(p: Product): ProductFormState {
       : Array.from(new Set(p.variants.map((v) => String(v.option1 || '').trim()).filter(Boolean)));
 
   const frontImg = p.images[0]?.url || '';
-  const sideImg = p.side_image || p.back_image || p.images[1]?.url || '';
+  const rawSideImg = p.side_image || p.back_image || p.images[1]?.url || '';
+  const sideImg = rawSideImg && rawSideImg !== frontImg ? rawSideImg : '';
   const gallerySet = p.images.map((im) => im.url).filter((u) => u && u !== frontImg && u !== sideImg);
 
   return {
@@ -548,10 +549,6 @@ export function AdminProductsManager({
       showToast('FRONT image is required', 'error');
       return;
     }
-    if (!form.sideImage.trim()) {
-      showToast('SIDE image is required', 'error');
-      return;
-    }
 
     const basePrice = Math.round(Number(form.price));
     if (!Number.isFinite(basePrice) || basePrice <= 0) {
@@ -578,15 +575,24 @@ export function AdminProductsManager({
         .replace(/^-|-$/g, '') ||
       `piece-${Date.now()}`;
 
+    const frontUrl = form.frontImage.trim();
+    const rawSide = form.sideImage.trim();
+    const effectiveSide = rawSide || frontUrl;
+    const hasDistinctSide = Boolean(rawSide && rawSide !== frontUrl);
+
     const allImages = [
-      { url: form.frontImage.trim(), alt_text: `${form.title.trim()} Front`, focal_x: 50, focal_y: 15 },
-      { url: form.sideImage.trim(), alt_text: `${form.title.trim()} Side`, focal_x: 50, focal_y: 15 },
-      ...form.extraImages.filter(Boolean).map((u, idx) => ({
-        url: u,
-        alt_text: `${form.title.trim()} Photo ${idx + 3}`,
-        focal_x: 50,
-        focal_y: 15,
-      })),
+      { url: frontUrl, alt_text: `${form.title.trim()} Front`, focal_x: 50, focal_y: 15 },
+      ...(hasDistinctSide
+        ? [{ url: rawSide, alt_text: `${form.title.trim()} Side`, focal_x: 50, focal_y: 15 }]
+        : []),
+      ...form.extraImages
+        .filter((u) => u && u !== frontUrl && u !== rawSide)
+        .map((u, idx) => ({
+          url: u,
+          alt_text: `${form.title.trim()} Photo ${idx + (hasDistinctSide ? 3 : 2)}`,
+          focal_x: 50,
+          focal_y: 15,
+        })),
     ];
 
     const baseSku =
@@ -617,8 +623,8 @@ export function AdminProductsManager({
       status: form.status,
       fabric: form.fabric.trim(),
       colors: form.colors,
-      side_image: form.sideImage.trim(),
-      back_image: form.sideImage.trim(),
+      side_image: effectiveSide,
+      back_image: effectiveSide,
       show_in_showcase: form.showInShowcase,
       fit_note: form.fitNote.trim(),
       care_instructions: form.careInstructions.trim(),
@@ -1120,10 +1126,10 @@ export function AdminProductsManager({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-[#1F2937]">
-                    Garment Photos (Side &amp; Front Required)
+                    Garment Photos (Front Required, Side Optional)
                   </h4>
                   <p className="text-[11px] text-[#6B7280] mt-0.5">
-                    Side image shows normally on the hanging rail. Front image shows when tapped or selected with the arrow.
+                    Side image shows normally on the hanging rail. If left empty, the Front image is used automatically.
                   </p>
                 </div>
               </div>
@@ -1133,7 +1139,7 @@ export function AdminProductsManager({
                 <div className="rounded-xl border border-[#E8E8E8] bg-white p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[#1F2937]">
-                      SIDE Image <span className="text-[#DC2626]">*</span>
+                      SIDE Image <span className="text-[#6B7280] font-normal">(Optional)</span>
                     </span>
                     {form.sideImage && (
                       <button
@@ -1148,7 +1154,7 @@ export function AdminProductsManager({
                       </button>
                     )}
                   </div>
-                  <p className="text-[10px] text-[#6B7280] -mt-1">Shown normally on the rail</p>
+                  <p className="text-[10px] text-[#6B7280] -mt-1">Optional — uses Front image if left empty</p>
                   <div
                     onClick={() => sideFileRef.current?.click()}
                     className="aspect-[3/4] w-full rounded-lg border border-dashed border-[#D1D5DB] bg-[#F7F7F8] flex flex-col items-center justify-center overflow-hidden cursor-pointer hover:border-[#1F2937] transition-colors relative"
@@ -1161,7 +1167,7 @@ export function AdminProductsManager({
                         <p className="text-xs font-medium text-[#1F2937]">
                           {uploadingSlot === 'side' ? 'Compressing WebP...' : 'Upload Side Photo'}
                         </p>
-                        <p className="text-[11px] text-[#6B7280]">PNG / WebP / JPG</p>
+                        <p className="text-[11px] text-[#6B7280]">Optional · PNG / WebP / JPG</p>
                       </div>
                     )}
                   </div>
