@@ -479,4 +479,5 @@ export interface ShowcaseConfig {
   rotateEffectsEnabled?: boolean;
   showDressShowcase?: boolean;
   showShoeShowcase?: boolean;
+  showRotateShowcase?: boolean;
 }

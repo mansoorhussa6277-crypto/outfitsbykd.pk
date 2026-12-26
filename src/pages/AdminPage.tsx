@@ -2101,11 +2101,13 @@ export function AdminPage() {
                 </AdminCard>
               </form>
 
-              {/* Rotate Cards Showcase Controls (Change Name + Design Effects Toggle) */}
+              {/* The Collection / Rotate Cards Showcase Controls (Display + Change Name + Design Effects) */}
               <AdminCard className="p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E8E8E8] pb-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#1F2937]">Rotate Cards Showcase</h3>
+                    <h3 className="text-sm font-semibold text-[#1F2937]">
+                      {showcaseConfig?.rotateHeading || 'The Collection.'} Showcase
+                    </h3>
                     <p className="text-xs text-[#6B7280]">
                       Current name:{' '}
                       <span className="font-medium text-[#1F2937]">
@@ -2130,11 +2132,63 @@ export function AdminPage() {
                     Change Showcase Name
                   </AdminButton>
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1F2937]">
+                      {showcaseConfig?.rotateHeading || 'The Collection.'} Display Status
+                    </p>
+                    <p className="text-[11px] text-[#6B7280]">
+                      {showcaseConfig?.showRotateShowcase !== false
+                        ? 'Currently visible on your storefront.'
+                        : 'Currently hidden — customers will not see this showcase.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <AdminSwitch
+                      checked={showcaseConfig?.showRotateShowcase !== false}
+                      onChange={async (next) => {
+                        setSavingRotateConfig(true);
+                        try {
+                          const res = await apiFetch<{ ok: boolean; config?: ShowcaseConfig }>(
+                            '/api/admin/showcase/config',
+                            {
+                              method: 'PUT',
+                              authScope: 'admin',
+                              body: JSON.stringify({ showRotateShowcase: next }),
+                            }
+                          );
+                          if (res?.config) {
+                            setShowcaseConfig(res.config);
+                          } else {
+                            setShowcaseConfig((prev) =>
+                              prev ? { ...prev, showRotateShowcase: next } : prev
+                            );
+                          }
+                          window.dispatchEvent(new Event('obkd:showcase-updated'));
+                          showToast(
+                            `${showcaseConfig?.rotateHeading || 'The Collection.'} is now ${next ? 'displayed' : 'hidden'} on storefront`,
+                            'success'
+                          );
+                        } catch (err: any) {
+                          showToast(err?.message || 'Failed to update showcase visibility', 'error');
+                        } finally {
+                          setSavingRotateConfig(false);
+                        }
+                      }}
+                      disabled={savingRotateConfig}
+                      label="Display The Collection showcase on storefront"
+                    />
+                    <span className="text-xs font-medium text-[#1F2937] w-14">
+                      {showcaseConfig?.showRotateShowcase !== false ? 'Display' : 'Hidden'}
+                    </span>
+                  </div>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-[#1F2937]">Showcase Design Effects</p>
                     <p className="text-[11px] text-[#6B7280]">
-                      Controls scroll fan-out animation, 3D card perspective, and soft shadows in the Rotate Cards showcase.
+                      Controls scroll fan-out animation, 3D card perspective, and soft shadows in{' '}
+                      {showcaseConfig?.rotateHeading || 'The Collection.'}
                     </p>
                   </div>
                   <AdminSwitch
@@ -2177,7 +2231,7 @@ export function AdminPage() {
                 open={rotateNameModalOpen}
                 onClose={() => setRotateNameModalOpen(false)}
                 title="Change Showcase Name"
-                subtitle="Update the heading and labels displayed above the Rotate Cards showcase."
+                subtitle={`Update the heading and labels displayed above ${showcaseConfig?.rotateHeading || 'The Collection.'}.`}
                 maxWidth="max-w-md"
               >
                 <form

@@ -18,6 +18,7 @@ export interface ShowcaseConfig {
   rotateEffectsEnabled: boolean;
   showDressShowcase: boolean;
   showShoeShowcase: boolean;
+  showRotateShowcase: boolean;
 }
 
 export const DEFAULT_SHOWCASE_CONFIG: ShowcaseConfig = {
@@ -33,6 +34,7 @@ export const DEFAULT_SHOWCASE_CONFIG: ShowcaseConfig = {
   rotateEffectsEnabled: true,
   showDressShowcase: true,
   showShoeShowcase: true,
+  showRotateShowcase: true,
 };
 
 export const STARTER_SHOWCASE_SIDE_BY_KEY: Record<string, string> = {
@@ -268,6 +270,7 @@ export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
           : DEFAULT_SHOWCASE_CONFIG.rotateEffectsEnabled,
       showDressShowcase: typeof fromDb.showDressShowcase === 'boolean' ? fromDb.showDressShowcase : DEFAULT_SHOWCASE_CONFIG.showDressShowcase,
       showShoeShowcase: typeof fromDb.showShoeShowcase === 'boolean' ? fromDb.showShoeShowcase : DEFAULT_SHOWCASE_CONFIG.showShoeShowcase,
+      showRotateShowcase: typeof fromDb.showRotateShowcase === 'boolean' ? fromDb.showRotateShowcase : DEFAULT_SHOWCASE_CONFIG.showRotateShowcase,
     };
   }
   // Legacy fallback if older config.json exists in Storage
@@ -293,6 +296,7 @@ export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
               : DEFAULT_SHOWCASE_CONFIG.rotateEffectsEnabled,
           showDressShowcase: typeof parsed.showDressShowcase === 'boolean' ? parsed.showDressShowcase : DEFAULT_SHOWCASE_CONFIG.showDressShowcase,
           showShoeShowcase: typeof parsed.showShoeShowcase === 'boolean' ? parsed.showShoeShowcase : DEFAULT_SHOWCASE_CONFIG.showShoeShowcase,
+          showRotateShowcase: typeof parsed.showRotateShowcase === 'boolean' ? parsed.showRotateShowcase : DEFAULT_SHOWCASE_CONFIG.showRotateShowcase,
         };
       }
     }
@@ -318,6 +322,7 @@ export async function saveShowcaseConfig(env: Env, updates: Partial<ShowcaseConf
       typeof updates.rotateEffectsEnabled === 'boolean' ? updates.rotateEffectsEnabled : current.rotateEffectsEnabled,
     showDressShowcase: typeof updates.showDressShowcase === 'boolean' ? updates.showDressShowcase : current.showDressShowcase,
     showShoeShowcase: typeof updates.showShoeShowcase === 'boolean' ? updates.showShoeShowcase : current.showShoeShowcase,
+    showRotateShowcase: typeof updates.showRotateShowcase === 'boolean' ? updates.showRotateShowcase : current.showRotateShowcase,
   };
   if (!isSupabaseConfigured(env)) return next;
   await saveInternalConfigRow(env, 'showcase_config', 'Showcase Config', next, 999);

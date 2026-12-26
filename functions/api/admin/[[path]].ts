@@ -1483,6 +1483,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         typeof body.rotateEffectsEnabled === 'boolean' ? body.rotateEffectsEnabled : undefined,
       showDressShowcase: typeof body.showDressShowcase === 'boolean' ? body.showDressShowcase : undefined,
       showShoeShowcase: typeof body.showShoeShowcase === 'boolean' ? body.showShoeShowcase : undefined,
+      showRotateShowcase: typeof body.showRotateShowcase === 'boolean' ? body.showRotateShowcase : undefined,
     });
     await recordAudit(ctx.env, staff, 'update_showcase_config', 'showcase', 'config');
     return json({ ok: true, config }, 200, { 'Cache-Control': 'no-store' }, ctx.request);

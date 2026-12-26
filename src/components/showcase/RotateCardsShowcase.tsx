@@ -343,9 +343,9 @@ export function RotateCardsShowcase({
     if (activeIndex >= total && total > 0) setActiveIndex(0);
   }, [total, activeIndex]);
 
-  const resolvedEyebrow = eyebrow ?? liveConfig.rotateEyebrow ?? DEFAULT_ROTATE_EYEBROW;
-  const resolvedHeading = heading ?? liveConfig.rotateHeading ?? DEFAULT_ROTATE_HEADING;
-  const resolvedSubtitle = subtitle ?? liveConfig.rotateSubtitle ?? DEFAULT_ROTATE_SUBTITLE;
+  const resolvedEyebrow = (eyebrow !== undefined ? eyebrow : liveConfig.rotateEyebrow) || DEFAULT_ROTATE_EYEBROW;
+  const resolvedHeading = (heading !== undefined ? heading : liveConfig.rotateHeading) || DEFAULT_ROTATE_HEADING;
+  const resolvedSubtitle = (subtitle !== undefined ? subtitle : liveConfig.rotateSubtitle) || DEFAULT_ROTATE_SUBTITLE;
   const effectsEnabled =
     effectsProp !== undefined
       ? effectsProp
@@ -695,6 +695,7 @@ export function RotateCardsShowcase({
   const stageHeight = tier === 'mobile' ? 310 : tier === 'tablet' ? 426 : 518;
   const offsets = SLOT_OFFSET_BY_TIER[tier];
 
+  if (!previewMode && liveConfig.showRotateShowcase === false) return null;
   if (total === 0) return null;
 
   return (

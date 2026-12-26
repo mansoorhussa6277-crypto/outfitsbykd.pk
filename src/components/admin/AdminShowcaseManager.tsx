@@ -74,6 +74,7 @@ const DEFAULT_CONFIG: ShowcaseConfig = {
   rotateEffectsEnabled: true,
   showDressShowcase: true,
   showShoeShowcase: true,
+  showRotateShowcase: true,
 };
 
 const DRESS_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -352,9 +353,19 @@ export function AdminShowcaseManager({
     }
   };
 
-  const handleToggleShowcaseVisibility = async (target: 'dress' | 'shoe', nextVisible: boolean) => {
-    const key = target === 'shoe' ? 'showShoeShowcase' : 'showDressShowcase';
-    const label = target === 'shoe' ? 'Shoes Showcase' : 'Collection Showcase';
+  const handleToggleShowcaseVisibility = async (target: 'dress' | 'shoe' | 'rotate', nextVisible: boolean) => {
+    const key =
+      target === 'shoe'
+        ? 'showShoeShowcase'
+        : target === 'rotate'
+          ? 'showRotateShowcase'
+          : 'showDressShowcase';
+    const label =
+      target === 'shoe'
+        ? (config.shoeHeading || '').trim() || 'Shoes Showcase'
+        : target === 'rotate'
+          ? (config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING
+          : (config.dressHeading || '').trim() || 'Collection Showcase';
     const prevConfig = config;
     const nextConfig: ShowcaseConfig = { ...config, [key]: nextVisible };
     setConfig(nextConfig);
@@ -423,10 +434,10 @@ export function AdminShowcaseManager({
       window.dispatchEvent(new Event('obkd:showcase-updated'));
       showToast(
         isShoe
-          ? 'Added product to Shoes Showcase'
+          ? `Added product to ${(config.shoeHeading || '').trim() || 'Shoes Showcase'}`
           : isRotate
-            ? 'Added product to Rotate Cards'
-            : 'Added product to Collection Showcase',
+            ? `Added product to ${(config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING}`
+            : `Added product to ${(config.dressHeading || '').trim() || 'Collection Showcase'}`,
         'success'
       );
       await onRefresh();
@@ -575,7 +586,7 @@ export function AdminShowcaseManager({
       <AdminSectionHeader
         eyebrow="Manual Showcase Curation"
         title="Showcases & Headings"
-        subtitle="Pick any product from your collections to show in the Collection Showcase or Shoes Showcase, and edit live titles and subtitles."
+        subtitle="Pick any product from your collections for each showcase, toggle visibility, and edit live names, headings, and subtitles."
         actions={
           <>
             <AdminButton
@@ -668,7 +679,8 @@ export function AdminShowcaseManager({
             section === 'rotate' ? 'bg-[#1F2937] text-white' : 'text-[#6B7280] hover:text-[#1F2937]'
           }`}
         >
-          Rotate Cards ({items.filter((i) => isRotateItem(i)).length})
+          {(config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING} ({items.filter((i) => isRotateItem(i)).length})
+          {config.showRotateShowcase === false ? ' · Hidden' : ''}
         </button>
       </div>
 
@@ -681,10 +693,10 @@ export function AdminShowcaseManager({
               <div>
                 <h3 className="text-sm font-semibold text-[#1F2937]">
                   {isShoe
-                    ? 'Shoes Showcase Title & Text'
+                    ? `${(config.shoeHeading || '').trim() || 'Shoes Showcase'} Title & Text`
                     : isRotate
-                      ? 'Rotate Cards Title, Name & Effects'
-                      : 'Collection Showcase Title & Text'}
+                      ? `${(config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING} Title, Name & Effects`
+                      : `${(config.dressHeading || '').trim() || 'Collection Showcase'} Title & Text`}
                 </h3>
                 <p className="text-xs text-[#6B7280]">Changes appear directly on the storefront display.</p>
               </div>
@@ -694,31 +706,48 @@ export function AdminShowcaseManager({
               <span>{savingConfig ? 'Saving...' : 'Save Text'}</span>
             </AdminButton>
           </div>
-          {!isRotate && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5">
-              <div>
-                <p className="text-xs font-semibold text-[#1F2937]">
-                  {isShoe ? 'Shoes Showcase Display Status' : 'Collection Showcase Display Status'}
-                </p>
-                <p className="text-[11px] text-[#6B7280]">
-                  {(isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false)
-                    ? 'Currently visible on your storefront.'
-                    : 'Currently hidden — customers will not see this showcase.'}
-                </p>
+          {(() => {
+            const currentVisible = isShoe
+              ? config.showShoeShowcase !== false
+              : isRotate
+                ? config.showRotateShowcase !== false
+                : config.showDressShowcase !== false;
+            const currentLabel = isShoe
+              ? (config.shoeHeading || '').trim() || 'Shoes Showcase'
+              : isRotate
+                ? (config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING
+                : (config.dressHeading || '').trim() || 'Collection Showcase';
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3.5 py-2.5">
+                <div>
+                  <p className="text-xs font-semibold text-[#1F2937]">
+                    {currentLabel} Display Status
+                  </p>
+                  <p className="text-[11px] text-[#6B7280]">
+                    {currentVisible
+                      ? 'Currently visible on your storefront.'
+                      : 'Currently hidden — customers will not see this showcase.'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <AdminSwitch
+                    checked={currentVisible}
+                    onChange={(next) =>
+                      handleToggleShowcaseVisibility(
+                        isShoe ? 'shoe' : isRotate ? 'rotate' : 'dress',
+                        next
+                      )
+                    }
+                    disabled={savingConfig}
+                    label={`Display ${currentLabel} on storefront`}
+                  />
+                  <span className="text-xs font-medium text-[#1F2937] w-14">
+                    {currentVisible ? 'Display' : 'Hidden'}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <AdminSwitch
-                  checked={isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false}
-                  onChange={(next) => handleToggleShowcaseVisibility(isShoe ? 'shoe' : 'dress', next)}
-                  disabled={savingConfig}
-                  label={isShoe ? 'Display Shoes Showcase on storefront' : 'Display Collection Showcase on storefront'}
-                />
-                <span className="text-xs font-medium text-[#1F2937] w-14">
-                  {(isShoe ? config.showShoeShowcase !== false : config.showDressShowcase !== false) ? 'Display' : 'Hidden'}
-                </span>
-              </div>
-            </div>
-          )}
+            );
+          })()}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <AdminInput
               label="Small Top Label (Eyebrow)"
@@ -824,10 +853,10 @@ export function AdminShowcaseManager({
           <div>
             <h3 className="text-sm font-semibold text-[#1F2937]">
               {isShoe
-                ? 'Shoes Showcase Lineup'
+                ? `${(config.shoeHeading || '').trim() || 'Shoes Showcase'} Lineup`
                 : isRotate
-                  ? 'Rotate Cards Lineup'
-                  : 'Collection Showcase Lineup'}
+                  ? `${(config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING} Lineup`
+                  : `${(config.dressHeading || '').trim() || 'Collection Showcase'} Lineup`}
             </h3>
             <p className="text-xs text-[#6B7280]">
               {isRotate
@@ -843,7 +872,13 @@ export function AdminShowcaseManager({
         {sectionItems.length === 0 ? (
           <div className="p-8 text-center space-y-3">
             <p className="text-sm font-medium text-[#1F2937]">
-              No items in {isShoe ? 'Shoes Showcase' : isRotate ? 'Rotate Cards' : 'Collection Showcase'} yet.
+              No items in{' '}
+              {isShoe
+                ? (config.shoeHeading || '').trim() || 'Shoes Showcase'
+                : isRotate
+                  ? (config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING
+                  : (config.dressHeading || '').trim() || 'Collection Showcase'}{' '}
+              yet.
             </p>
             <p className="text-xs text-[#6B7280]">
               Pick any product from your collections or upload a custom item.
@@ -890,22 +925,32 @@ export function AdminShowcaseManager({
                       {idx + 1}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="relative h-14 w-11 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden" title="Side view (shown first on rail)">
-                        {item.side_image || item.front_image ? (
-                          <img src={item.side_image || item.front_image} alt={`${item.title} side`} className="h-full w-full object-contain" />
-                        ) : (
-                          <span className="text-[9px] text-[#6B7280]">Side</span>
-                        )}
-                        <span className="absolute bottom-0.5 right-0.5 rounded bg-white/90 px-1 text-[8px] font-semibold text-[#374151] leading-tight">S</span>
-                      </div>
-                      {!isShoe && (
-                        <div className="relative h-14 w-11 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden" title="Front view (shown on hover / tap)">
-                          {item.front_image ? (
-                            <img src={item.front_image} alt={`${item.title} front`} className="h-full w-full object-contain" />
+                      {!isShoe && !isRotate ? (
+                        <>
+                          <div className="relative h-14 w-11 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden" title="Side view (shown first on rail)">
+                            {item.side_image || item.front_image ? (
+                              <img src={item.side_image || item.front_image} alt={`${item.title} side`} className="h-full w-full object-contain" />
+                            ) : (
+                              <span className="text-[9px] text-[#6B7280]">Side</span>
+                            )}
+                            <span className="absolute bottom-0.5 right-0.5 rounded bg-white/90 px-1 text-[8px] font-semibold text-[#374151] leading-tight">S</span>
+                          </div>
+                          <div className="relative h-14 w-11 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden" title="Front view (shown on hover / tap)">
+                            {item.front_image ? (
+                              <img src={item.front_image} alt={`${item.title} front`} className="h-full w-full object-contain" />
+                            ) : (
+                              <span className="text-[9px] text-[#6B7280]">Front</span>
+                            )}
+                            <span className="absolute bottom-0.5 right-0.5 rounded bg-white/90 px-1 text-[8px] font-semibold text-[#374151] leading-tight">F</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="relative h-14 w-11 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-1 flex items-center justify-center overflow-hidden" title="Main showcase image">
+                          {item.front_image || item.side_image ? (
+                            <img src={item.front_image || item.side_image} alt={`${item.title}`} className="h-full w-full object-contain" />
                           ) : (
-                            <span className="text-[9px] text-[#6B7280]">Front</span>
+                            <span className="text-[9px] text-[#6B7280]">Img</span>
                           )}
-                          <span className="absolute bottom-0.5 right-0.5 rounded bg-white/90 px-1 text-[8px] font-semibold text-[#374151] leading-tight">F</span>
                         </div>
                       )}
                     </div>
@@ -914,7 +959,7 @@ export function AdminShowcaseManager({
                         <h4 className="font-semibold text-sm text-[#1F2937] truncate">{item.title}</h4>
                         {!isShoe && isCenter && <AdminBadge tone="dark">Default Center</AdminBadge>}
                         {item.product_id && <AdminBadge tone="neutral">Catalog Linked</AdminBadge>}
-                        {!isShoe && item.front_image && (!item.side_image || item.side_image === item.front_image) && (
+                        {!isShoe && !isRotate && item.front_image && (!item.side_image || item.side_image === item.front_image) && (
                           <AdminBadge tone="neutral">Add Side Photo</AdminBadge>
                         )}
                       </div>
@@ -1007,9 +1052,19 @@ export function AdminShowcaseManager({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-semibold text-[#1F2937]">
-                Live {isShoe ? 'Shoes Showcase' : 'Collection Showcase'} Preview
+                Live{' '}
+                {isShoe
+                  ? (config.shoeHeading || '').trim() || 'Shoes Showcase'
+                  : isRotate
+                    ? (config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING
+                    : (config.dressHeading || '').trim() || 'Collection Showcase'}{' '}
+                Preview
               </h3>
-              {(isShoe ? config.showShoeShowcase === false : config.showDressShowcase === false) && (
+              {(isShoe
+                ? config.showShoeShowcase === false
+                : isRotate
+                  ? config.showRotateShowcase === false
+                  : config.showDressShowcase === false) && (
                 <AdminBadge tone="danger">Hidden on Storefront</AdminBadge>
               )}
             </div>
@@ -1083,10 +1138,10 @@ export function AdminShowcaseManager({
         onClose={() => setPickerOpen(false)}
         title={
           isShoe
-            ? 'Add Product to Shoes Showcase'
+            ? `Add Product to ${(config.shoeHeading || '').trim() || 'Shoes Showcase'}`
             : isRotate
-              ? 'Add Product to Rotate Cards'
-              : 'Add Product to Collection Showcase'
+              ? `Add Product to ${(config.rotateHeading || '').trim() || DEFAULT_ROTATE_HEADING}`
+              : `Add Product to ${(config.dressHeading || '').trim() || 'Collection Showcase'}`
         }
         subtitle="Filter by collection or search to pick exactly which products appear in this showcase."
         maxWidth="max-w-xl"
