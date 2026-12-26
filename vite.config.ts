@@ -17,7 +17,18 @@ function copyShowcaseAssetsPlugin(): Plugin {
       const outDir = path.resolve(import.meta.dirname, 'dist/src/assets/images');
       if (!fs.existsSync(srcDir)) return;
       fs.mkdirSync(outDir, { recursive: true });
-      for (const entry of fs.readdirSync(srcDir)) {
+      const entries = fs.readdirSync(srcDir);
+      const webpBases = new Set(
+        entries
+          .filter((name) => name.toLowerCase().endsWith('.webp'))
+          .map((name) => name.slice(0, -5).toLowerCase())
+      );
+      for (const entry of entries) {
+        const lower = entry.toLowerCase();
+        if (lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png')) {
+          const base = entry.slice(0, entry.lastIndexOf('.')).toLowerCase();
+          if (webpBases.has(base)) continue;
+        }
         const from = path.join(srcDir, entry);
         const to = path.join(outDir, entry);
         if (fs.statSync(from).isFile()) {
