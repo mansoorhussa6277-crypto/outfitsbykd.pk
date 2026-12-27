@@ -10,3 +10,8 @@ SESSION_SECRET=replace_with_a_random_32_char_secret
 ADMIN_PASSCODE=
 MY_GEMINI_KEY=
 APP_URL=https://outfitsbykd-pk.workers.dev
+
+# Member Invitation Email Delivery (Resend — recommended)
+RESEND_API_KEY=
+EMAIL_FROM=Outfits By KD <noreply@yourdomain.com>
+EMAIL_REPLY_TO=

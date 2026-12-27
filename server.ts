@@ -49,6 +49,9 @@ function buildWorkerEnv(): Env {
     GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
     GOOGLE_GENAI_API_KEY: process.env.GOOGLE_GENAI_API_KEY,
     AI_MONTHLY_BUDGET_USD: process.env.AI_MONTHLY_BUDGET_USD,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
   };
 }
 
