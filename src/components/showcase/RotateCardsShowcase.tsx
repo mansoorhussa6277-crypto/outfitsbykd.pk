@@ -872,7 +872,7 @@ export function RotateCardsShowcase({
               const ty = tuckedBehind ? 4 : targetY;
               const tz = isFront ? 0 : -absDelta * 40;
               const tuckedScale = absDelta === 1 ? 0.84 : 0.74;
-              const tuckedOp = 0;
+              const tuckedOp = absDelta <= 2 ? (absDelta === 1 ? 0.96 : 0.82) : 0;
               const scale = tuckedBehind
                 ? tuckedScale
                 : useEffects && !hasEntered && isFront
@@ -880,43 +880,6 @@ export function RotateCardsShowcase({
                   : targetScale;
               const rotateY = tuckedBehind ? 0 : targetRotateY;
               const opacity = tuckedBehind ? tuckedOp : targetOpacity;
-
-              // Mask away the inner/back portion of side cards tucked behind the card in front of them
-              // so transparent garments never show the back card bleeding through, while keeping the
-              // outer part visibly emerging from behind the front card.
-              let backEdgeMask: string | undefined;
-              if (!isFront && isVisibleSlot && !tuckedBehind) {
-                const safeScale = Math.max(0.4, scale);
-                const scaledHalfW = (cardDims.w * safeScale) / 2;
-                const innerScale = tier === 'mobile' ? 0.8 : 0.81;
-                const frontDragShift = dragOffset * 0.85;
-                const innerDragShift = dragOffset * 0.45;
-                if (delta > 0) {
-                  const blockerRight =
-                    absDelta === 1
-                      ? frontDragShift + cardDims.w * 0.5 * 0.94
-                      : offsets.inner + innerDragShift + cardDims.w * innerScale * 0.5 * 0.94;
-                  const screenLeft = tx - scaledHalfW;
-                  const overlapScreenPx = Math.max(0, blockerRight - screenLeft);
-                  const hideLocalPx = Math.min(cardDims.w * 0.82, overlapScreenPx / safeScale);
-                  if (hideLocalPx > 0.5) {
-                    const fadeEndPx = Math.min(cardDims.w, hideLocalPx + 10);
-                    backEdgeMask = `linear-gradient(to right, transparent 0px, transparent ${hideLocalPx.toFixed(1)}px, #000 ${fadeEndPx.toFixed(1)}px, #000 100%)`;
-                  }
-                } else {
-                  const blockerLeft =
-                    absDelta === 1
-                      ? frontDragShift - cardDims.w * 0.5 * 0.94
-                      : -offsets.inner + innerDragShift - cardDims.w * innerScale * 0.5 * 0.94;
-                  const screenRight = tx + scaledHalfW;
-                  const overlapScreenPx = Math.max(0, screenRight - blockerLeft);
-                  const hideLocalPx = Math.min(cardDims.w * 0.82, overlapScreenPx / safeScale);
-                  if (hideLocalPx > 0.5) {
-                    const fadeEndPx = Math.min(cardDims.w, hideLocalPx + 10);
-                    backEdgeMask = `linear-gradient(to left, transparent 0px, transparent ${hideLocalPx.toFixed(1)}px, #000 ${fadeEndPx.toFixed(1)}px, #000 100%)`;
-                  }
-                }
-              }
 
               const cardShadow = useEffects
                 ? tier === 'mobile'
@@ -952,7 +915,6 @@ export function RotateCardsShowcase({
                 borderWidth: `${cardDims.border}px`,
                 zIndex,
                 opacity: isVisibleSlot ? opacity : 0,
-                visibility: isVisibleSlot && !tuckedBehind ? 'visible' : 'hidden',
                 transform: useEffects
                   ? `translate3d(${tx}px, ${ty}px, ${tz}px) rotateY(${rotateY}deg) scale(${scale})`
                   : `translate3d(${tx}px, 0, 0) scale(${scale})`,
@@ -962,7 +924,6 @@ export function RotateCardsShowcase({
                 willChange: 'transform, opacity',
                 pointerEvents: isVisibleSlot ? 'auto' : 'none',
                 backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
                 '--rc-tx': `${targetX}px`,
                 '--rc-ty': `${targetY}px`,
                 '--rc-tz': `${tz}px`,
@@ -970,7 +931,7 @@ export function RotateCardsShowcase({
                 '--rc-scale': targetScale,
                 '--rc-scale-start': tuckedScale,
                 '--rc-op': targetOpacity,
-                '--rc-op-start': 0,
+                '--rc-op-start': tuckedOp,
                 '--rc-dir': delta >= 0 ? 1 : -1,
               };
 
@@ -1028,14 +989,6 @@ export function RotateCardsShowcase({
                         borderRadius: `${cardDims.radius}px`,
                         borderWidth: 0,
                         pointerEvents: isVisibleSlot ? 'auto' : 'none',
-                        backfaceVisibility: 'hidden',
-                        WebkitBackfaceVisibility: 'hidden',
-                        ...(backEdgeMask
-                          ? {
-                              maskImage: backEdgeMask,
-                              WebkitMaskImage: backEdgeMask,
-                            }
-                          : {}),
                       }}
                       className="h-full w-full overflow-hidden bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2937] focus-visible:ring-offset-2"
                     >
