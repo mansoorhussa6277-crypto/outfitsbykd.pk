@@ -394,12 +394,12 @@ export function CollectionShowcase({
           );
           setLoadError(false);
         } else if (!getCachedShowcasePayload()) {
-          setLiveDresses(SEED_SHOWCASE_DRESSES.slice(0, 7));
+          setLiveDresses((prev) => (prev.length > 0 ? prev : SEED_SHOWCASE_DRESSES.slice(0, 7)));
           setLoadError(false);
         }
       } catch {
         if (!cancelled && !getCachedShowcasePayload()) {
-          setLiveDresses(SEED_SHOWCASE_DRESSES.slice(0, 7));
+          setLiveDresses((prev) => (prev.length > 0 ? prev : SEED_SHOWCASE_DRESSES.slice(0, 7)));
           setLoadError(false);
         }
       } finally {

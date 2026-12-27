@@ -4,6 +4,7 @@ import { trackAnalyticsEvent, TRANSLATIONS } from '../utils/format';
 import { isDummyHeroImageUrl } from '../utils/themeDefaults';
 import {
   SEED_COLLECTIONS,
+  SEED_HOMEPAGE_SECTIONS,
   SEED_MENUS,
   SEED_SETTINGS,
   SEED_SHIPPING_ZONES,
@@ -210,27 +211,6 @@ function sanitizeHomepageSections(rawList: unknown): HomepageSection[] {
     });
 }
 
-function hasDummyHeroInCache(rawList: unknown): boolean {
-  if (!Array.isArray(rawList)) return false;
-  return rawList.some((s: any) => {
-    if (!isPlainObject(s) || s.type !== 'hero' || !isPlainObject(s.content)) return false;
-    if (isDummyHeroImageUrl(s.content.heroBannerDesktop) || isDummyHeroImageUrl(s.content.heroBannerMobile)) {
-      return true;
-    }
-    if (Array.isArray(s.content.slides)) {
-      return s.content.slides.some(
-        (sl: any) =>
-          isPlainObject(sl) &&
-          (isDummyHeroImageUrl(sl.heroBannerDesktop) ||
-            isDummyHeroImageUrl(sl.heroBannerMobile) ||
-            isDummyHeroImageUrl(sl.desktopImage) ||
-            isDummyHeroImageUrl(sl.mobileImage))
-      );
-    }
-    return false;
-  });
-}
-
 function readBootstrapCache(): CachedBootstrapSnapshot | null {
   try {
     const raw = window.localStorage.getItem(BOOTSTRAP_CACHE_KEY);
@@ -246,10 +226,7 @@ function readBootstrapCache(): CachedBootstrapSnapshot | null {
       Array.isArray(rawMenus.footerShop) && rawMenus.footerShop.length > 0 ? rawMenus.footerShop : SEED_MENUS.footerShop;
     const footerHelp =
       Array.isArray(rawMenus.footerHelp) && rawMenus.footerHelp.length > 0 ? rawMenus.footerHelp : SEED_MENUS.footerHelp;
-    const poisonedWithDummyHero = hasDummyHeroInCache(parsed.homepageSections);
-    const homepageSections = poisonedWithDummyHero
-      ? []
-      : sanitizeHomepageSections(parsed.homepageSections);
+    const homepageSections = sanitizeHomepageSections(parsed.homepageSections);
     const collections =
       Array.isArray(parsed.collections) && parsed.collections.length > 0
         ? parsed.collections.filter(isPlainObject)
@@ -523,8 +500,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setMenus(nextMenus);
           if (rawSections.length > 0) {
             setHomepageSections(rawSections);
-          } else if (!isFallback) {
-            setHomepageSections([]);
+          } else if (isFallback) {
+            setHomepageSections((prev) => (prev.length > 0 ? prev : SEED_HOMEPAGE_SECTIONS));
           }
           setCollections(nextCollections);
           setShippingZones(nextZones);
@@ -570,6 +547,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     setSettings((prev) => prev || SEED_SETTINGS);
     setMenus((prev) => (prev.header.length > 0 ? prev : SEED_MENUS));
+    setHomepageSections((prev) => (prev.length > 0 ? prev : SEED_HOMEPAGE_SECTIONS));
     setCollections((prev) => (prev.length > 0 ? prev : SEED_COLLECTIONS));
     setShippingZones((prev) => (prev.length > 0 ? prev : SEED_SHIPPING_ZONES));
     setLoadingBootstrap(false);

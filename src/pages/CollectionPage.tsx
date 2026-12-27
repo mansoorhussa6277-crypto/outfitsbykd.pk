@@ -471,9 +471,9 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
           if (inStock) list = list.filter((p) => (p.variants || []).some((v) => Number(v.stock_quantity || 0) > 0));
           if (priceMax) list = list.filter((p) => getProductPrice(p) <= Number(priceMax));
           if (rating) list = list.filter((p) => Number(p.avg_rating || 0) >= Number(rating));
-          if (sort === 'price_asc') list.sort((a, b) => getProductPrice(a) - getProductPrice(b));
-          if (sort === 'price_desc') list.sort((a, b) => getProductPrice(b) - getProductPrice(a));
-          if (sort === 'az') list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+          if (sort === 'price_asc') list.sort((a, b) => getProductPrice(a) - getProductPrice(b) || Number(b.id || 0) - Number(a.id || 0));
+          if (sort === 'price_desc') list.sort((a, b) => getProductPrice(b) - getProductPrice(a) || Number(b.id || 0) - Number(a.id || 0));
+          if (sort === 'az') list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')) || Number(b.id || 0) - Number(a.id || 0));
           const computedPages = Math.max(1, Math.ceil(list.length / ITEMS_PER_PAGE));
           const safePage = Math.min(Math.max(1, page), computedPages);
           const colObj: Collection = {

@@ -149,15 +149,15 @@ function sortAndFilter(products: any[], params: URLSearchParams, page: number, l
   }
 
   if (sort === 'price_asc') {
-    list.sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
+    list.sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b) || Number(b.id || 0) - Number(a.id || 0));
   } else if (sort === 'price_desc') {
-    list.sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
+    list.sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a) || Number(b.id || 0) - Number(a.id || 0));
   } else if (sort === 'best_selling') {
-    list.sort((a, b) => Number(b.sales_count || 0) - Number(a.sales_count || 0));
+    list.sort((a, b) => Number(b.sales_count || 0) - Number(a.sales_count || 0) || Number(b.id || 0) - Number(a.id || 0));
   } else if (sort === 'newest') {
     list.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
   } else if (sort === 'az') {
-    list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+    list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')) || Number(b.id || 0) - Number(a.id || 0));
   }
 
   const total = list.length;
@@ -186,11 +186,23 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext<{ slug: s
 
     if (slug === 'all') {
       collection = { id: 0, slug: 'all', title: 'All Pieces', description: 'Explore the complete Outfits By KD archive.' };
-      const res = await db.from('products').select('*').eq('status', 'active').is('deleted_at', null).order('id', { ascending: false });
+      const res = await db
+        .from('products')
+        .select('*')
+        .eq('status', 'active')
+        .is('deleted_at', null)
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: false });
       productRows = !res.error && Array.isArray(res.data) ? res.data : [];
     } else if (slug === 'new-arrivals') {
       collection = { id: 0, slug: 'new-arrivals', title: 'New Arrivals', description: 'Fresh seasonal silhouettes.' };
-      const res = await db.from('products').select('*').eq('status', 'active').is('deleted_at', null).eq('is_new', 1).order('id', { ascending: false });
+      const res = await db
+        .from('products')
+        .select('*')
+        .eq('status', 'active')
+        .is('deleted_at', null)
+        .eq('is_new', 1)
+        .order('id', { ascending: false });
       productRows = !res.error && Array.isArray(res.data) ? res.data : [];
     } else {
       collection = await mustMaybe<any>(db.from('collections').select('*').eq('slug', slug).maybeSingle());
@@ -199,11 +211,41 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext<{ slug: s
         if (!seed.collection) return errorJson('Collection not found.', 404, ctx.request);
         return json({ collection: seed.collection, ...sortAndFilter(seed.products, url.searchParams, page, limit) }, 200, {}, ctx.request);
       }
-      const linksRes = await db.from('collection_products').select('product_id').eq('collection_id', collection.id);
-      const ids = !linksRes.error && Array.isArray(linksRes.data) ? linksRes.data.map((l: any) => l.product_id) : [];
+      const linksRes = await db
+        .from('collection_products')
+        .select('product_id, position')
+        .eq('collection_id', collection.id)
+        .order('position', { ascending: true })
+        .order('product_id', { ascending: true });
+      const links = !linksRes.error && Array.isArray(linksRes.data) ? linksRes.data : [];
+      const positionByProductId = new Map<number, number>();
+      const ids: number[] = [];
+      for (const l of links as any[]) {
+        const pid = Number(l.product_id);
+        if (!Number.isFinite(pid) || pid <= 0 || positionByProductId.has(pid)) continue;
+        positionByProductId.set(pid, Number(l.position ?? 0));
+        ids.push(pid);
+      }
       if (ids.length > 0) {
-        const prodRes = await db.from('products').select('*').in('id', ids).eq('status', 'active').is('deleted_at', null);
-        productRows = !prodRes.error && Array.isArray(prodRes.data) ? prodRes.data : [];
+        const prodRes = await db
+          .from('products')
+          .select('*')
+          .in('id', ids)
+          .eq('status', 'active')
+          .is('deleted_at', null)
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: false });
+        const rawRows = !prodRes.error && Array.isArray(prodRes.data) ? prodRes.data : [];
+        const hasCustomLinkOrder = new Set(positionByProductId.values()).size > 1;
+        productRows = hasCustomLinkOrder
+          ? [...rawRows].sort(
+              (a, b) =>
+                (positionByProductId.get(Number(a.id)) ?? Number.MAX_SAFE_INTEGER) -
+                  (positionByProductId.get(Number(b.id)) ?? Number.MAX_SAFE_INTEGER) ||
+                Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) ||
+                Number(b.id || 0) - Number(a.id || 0)
+            )
+          : rawRows;
       }
     }
 

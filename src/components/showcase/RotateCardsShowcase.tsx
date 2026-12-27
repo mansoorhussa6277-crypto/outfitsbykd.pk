@@ -186,15 +186,14 @@ function mapApiRowToRotateCard(row: any, idx: number): RotateCardItem {
       ? Number(row.salePrice)
       : null;
   const sizesRaw = Array.isArray(row.sizes) ? row.sizes.map(String).filter(Boolean) : [];
-  const starterMatch = STARTER_ROTATE_CARDS[idx % STARTER_ROTATE_CARDS.length];
   return {
     id: String(row.id || `kd-rotate-${idx}`),
     productId: row.productId ?? null,
     productType: row.productType ? String(row.productType) : '',
     name: title,
-    image: String(row.frontImage || row.image || starterMatch.image),
-    price: rawSale ?? (rawPrice > 0 ? rawPrice : starterMatch.price),
-    compareAtPrice: rawSale !== null ? rawPrice : rawPrice > 0 ? null : starterMatch.compareAtPrice,
+    image: String(row.frontImage || row.image || ''),
+    price: rawSale ?? rawPrice,
+    compareAtPrice: rawSale !== null ? rawPrice : null,
     colorName: swatch.colorName,
     colorHex: swatch.colorHex,
     rating: 4.9,
@@ -363,8 +362,9 @@ export function RotateCardsShowcase({
   const cards = useMemo(() => {
     if (itemsProp && itemsProp.length > 0) return itemsProp;
     if (liveItems.length > 0) return liveItems;
-    return STARTER_ROTATE_CARDS;
-  }, [itemsProp, liveItems]);
+    if (!loaded && !previewMode) return [];
+    return previewMode ? STARTER_ROTATE_CARDS : [];
+  }, [itemsProp, liveItems, loaded, previewMode]);
 
   const total = cards.length;
 

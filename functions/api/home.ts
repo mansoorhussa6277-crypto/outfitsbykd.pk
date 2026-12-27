@@ -32,7 +32,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
   try {
     const db = getSupabaseAdmin(ctx.env);
     const [featuredRes, newRes, bestRes, reviewsRes, blogRes] = await Promise.all([
-      db.from('products').select('*').eq('status', 'active').is('deleted_at', null).eq('is_featured', 1).order('id', { ascending: false }).limit(8),
+      db.from('products').select('*').eq('status', 'active').is('deleted_at', null).eq('is_featured', 1).order('sort_order', { ascending: true }).order('id', { ascending: false }).limit(8),
       db.from('products').select('*').eq('status', 'active').is('deleted_at', null).eq('is_new', 1).order('id', { ascending: false }).limit(8),
       db.from('products').select('*').eq('status', 'active').is('deleted_at', null).order('sort_order', { ascending: true }).order('id', { ascending: false }).limit(12),
       db.from('reviews').select('*').eq('status', 'approved').order('id', { ascending: false }).limit(12),

@@ -397,8 +397,8 @@ export async function hydrateProducts(env: Env, products: any[]): Promise<any[]>
   const db = getSupabaseAdmin(env);
   const ids = products.map((p) => p.id);
   const [images, options, variants] = await Promise.all([
-    must<any[]>(db.from('product_images').select('*').in('product_id', ids).order('position', { ascending: true })),
-    must<any[]>(db.from('product_options').select('*').in('product_id', ids).order('position', { ascending: true })),
+    must<any[]>(db.from('product_images').select('*').in('product_id', ids).order('position', { ascending: true }).order('id', { ascending: true })),
+    must<any[]>(db.from('product_options').select('*').in('product_id', ids).order('position', { ascending: true }).order('id', { ascending: true })),
     must<any[]>(db.from('product_variants').select('*').in('product_id', ids).order('id', { ascending: true })),
   ]);
 
