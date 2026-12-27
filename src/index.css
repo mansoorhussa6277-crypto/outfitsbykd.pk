@@ -494,11 +494,14 @@
   }
 }
 
-/* Rotate Cards: smooth, standard-slow fan-out with ZERO shake or overshoot */
+/* Rotate Cards: smooth, standard-slow fan-out emerging cleanly from behind the front card */
 @keyframes rotateCardFanOut {
   0% {
-    opacity: var(--rc-op-start, 0.9);
+    opacity: 0;
     transform: translate3d(0px, 6px, -40px) rotateY(0deg) scale(var(--rc-scale-start, 0.82));
+  }
+  28% {
+    opacity: 0;
   }
   100% {
     opacity: var(--rc-op, 1);
