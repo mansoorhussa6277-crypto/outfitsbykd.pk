@@ -276,6 +276,53 @@ async function insertProductOptions(
   }
 }
 
+const DEMO_ORDER_NUMBERS = [
+  '#1001',
+  '#1002',
+  '1001',
+  '1002',
+  '#KD-1001',
+  '#KD-1002',
+  'KD-1001',
+  'KD-1002',
+  '#kd-1001',
+  '#kd-1002',
+  'kd-1001',
+  'kd-1002',
+];
+
+async function findDemoOrders(
+  db: ReturnType<typeof getSupabaseAdmin>
+): Promise<Array<{ id: number; order_number: string; email: string; total: number; order_status: string; created_at: string }>> {
+  const { data: exactRows, error: exactErr } = await db
+    .from('orders')
+    .select('id, order_number, email, total, order_status, created_at')
+    .in('order_number', DEMO_ORDER_NUMBERS)
+    .order('id', { ascending: true });
+  if (exactErr) {
+    throw new Error(exactErr.message || 'Unable to inspect demo orders.');
+  }
+
+  const byId = new Map<number, { id: number; order_number: string; email: string; total: number; order_status: string; created_at: string }>();
+  for (const row of exactRows || []) {
+    byId.set(Number(row.id), row);
+  }
+
+  try {
+    const { data: keyedRows } = await db
+      .from('orders')
+      .select('id, order_number, email, total, order_status, created_at')
+      .or('idempotency_key.ilike.demo%,idempotency_key.ilike.seed%');
+    for (const row of keyedRows || []) {
+      byId.set(Number(row.id), row);
+    }
+  } catch {
+    // Older schemas without idempotency_key fall back to exact order_number matching
+  }
+
+  return Array.from(byId.values()).sort((a, b) => Number(a.id) - Number(b.id));
+}
+
 export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: string[] }>) => {
   const parts = normalizePath(ctx.params.path);
   const sub = parts.join('/');
@@ -549,36 +596,188 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   // --- Staff Management (owner only) ---
   if (sub === 'staff' && method === 'POST') {
     if (staff.role !== 'owner') {
-      return errorJson('Only store owners can add staff accounts.', 403, ctx.request);
+      return errorJson('Only store owners can add manager or staff accounts.', 403, ctx.request);
     }
     const body = await readJsonBody<{ name?: string; email?: string; password?: string; role?: string }>(ctx.request);
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
-    const role = ALLOWED_STAFF_ROLES.has(String(body.role || '')) ? String(body.role) : 'staff';
-    if (!name || !email || !email.includes('@')) {
-      return errorJson('Valid name and email are required.', 400, ctx.request);
+    const requestedRole = String(body.role || 'staff').trim().toLowerCase();
+    const role = ALLOWED_STAFF_ROLES.has(requestedRole) ? requestedRole : 'staff';
+    if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return errorJson('Please enter a valid name and email address.', 400, ctx.request);
     }
     if (password.length < 8) {
       return errorJson('Password must be at least 8 characters.', 400, ctx.request);
     }
+
+    const existing = await mustMaybe<{ id: number; email: string; is_active: number }>(
+      db.from('staff_users').select('id, email, is_active').ilike('email', email).maybeSingle()
+    );
+    if (existing) {
+      return errorJson(
+        existing.is_active
+          ? 'A staff or manager account with this email already exists.'
+          : 'A deactivated account with this email already exists. Reactivate or delete it first.',
+        409,
+        ctx.request
+      );
+    }
+
     const passwordHash = await hashPassword(password);
-    const created = await must<any>(
+    const { data: created, error: insertError } = await db
+      .from('staff_users')
+      .insert({
+        name,
+        email,
+        password_hash: passwordHash,
+        role,
+        permissions: JSON.stringify(role === 'owner' ? ['*'] : []),
+        is_active: 1,
+        updated_at: new Date().toISOString(),
+      })
+      .select('id, name, email, role, is_active, created_at')
+      .single();
+
+    if (insertError) {
+      if (insertError.code === '23505' || /duplicate|unique/i.test(insertError.message || '')) {
+        return errorJson('A staff or manager account with this email already exists.', 409, ctx.request);
+      }
+      return errorJson(insertError.message || 'Failed to create staff account.', 500, ctx.request);
+    }
+
+    await recordAudit(ctx.env, staff, 'create_staff', 'staff', created.id, `${email} (${role})`);
+    return json({ ok: true, staff: created }, 201, {}, ctx.request);
+  }
+
+  if (parts[0] === 'staff' && parts[1] && (method === 'PATCH' || method === 'PUT')) {
+    if (staff.role !== 'owner') {
+      return errorJson('Only store owners can update manager or staff accounts.', 403, ctx.request);
+    }
+    const targetId = Number(parts[1]);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      return errorJson('Invalid staff account id.', 400, ctx.request);
+    }
+    const existing = await mustMaybe<{ id: number; name: string; email: string; role: string; is_active: number }>(
+      db.from('staff_users').select('id, name, email, role, is_active').eq('id', targetId).maybeSingle()
+    );
+    if (!existing) {
+      return errorJson('Staff account not found.', 404, ctx.request);
+    }
+
+    const body = await readJsonBody<{ name?: string; role?: string; is_active?: number | boolean; password?: string }>(
+      ctx.request
+    );
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+
+    if (body.name !== undefined) {
+      const nextName = String(body.name || '').trim();
+      if (!nextName) return errorJson('Name cannot be empty.', 400, ctx.request);
+      patch.name = nextName;
+    }
+
+    const nextRole =
+      body.role !== undefined ? String(body.role || '').trim().toLowerCase() : existing.role;
+    if (body.role !== undefined) {
+      if (!ALLOWED_STAFF_ROLES.has(nextRole)) {
+        return errorJson('Invalid role selected. Choose owner, manager, or staff.', 400, ctx.request);
+      }
+      if (targetId === staff.id && nextRole !== 'owner') {
+        return errorJson('You cannot remove your own owner role.', 400, ctx.request);
+      }
+      patch.role = nextRole;
+      patch.permissions = JSON.stringify(nextRole === 'owner' ? ['*'] : []);
+    }
+
+    const nextActive =
+      body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active;
+    if (body.is_active !== undefined) {
+      if (targetId === staff.id && !nextActive) {
+        return errorJson('You cannot deactivate your own account.', 400, ctx.request);
+      }
+      patch.is_active = nextActive;
+    }
+
+    if (existing.role === 'owner' && (nextRole !== 'owner' || !nextActive) && staff.id !== 0) {
+      const { count: ownerCount } = await db
+        .from('staff_users')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'owner')
+        .eq('is_active', 1);
+      if ((ownerCount || 0) <= 1) {
+        return errorJson('At least one active owner account is required.', 400, ctx.request);
+      }
+    }
+
+    if (body.password !== undefined && String(body.password) !== '') {
+      const nextPassword = String(body.password);
+      if (nextPassword.length < 8) {
+        return errorJson('Password must be at least 8 characters.', 400, ctx.request);
+      }
+      patch.password_hash = await hashPassword(nextPassword);
+    }
+
+    const updated = await must<any>(
       db
         .from('staff_users')
-        .insert({
-          name,
-          email,
-          password_hash: passwordHash,
-          role,
-          permissions: JSON.stringify(role === 'owner' ? ['*'] : []),
-          is_active: 1,
-        })
+        .update(patch)
+        .eq('id', targetId)
         .select('id, name, email, role, is_active, created_at')
         .single()
     );
-    await recordAudit(ctx.env, staff, 'create_staff', 'staff', created.id, email);
-    return json({ ok: true, staff: created }, 201, {}, ctx.request);
+    await recordAudit(ctx.env, staff, 'update_staff', 'staff', targetId, `${existing.email} -> ${nextRole} active=${nextActive}`);
+    return json({ ok: true, staff: updated }, 200, {}, ctx.request);
+  }
+
+  if (parts[0] === 'staff' && parts[1] && method === 'DELETE') {
+    if (staff.role !== 'owner') {
+      return errorJson('Only store owners can delete manager or staff accounts.', 403, ctx.request);
+    }
+    const targetId = Number(parts[1]);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      return errorJson('Invalid staff account id.', 400, ctx.request);
+    }
+    if (targetId === staff.id) {
+      return errorJson('You cannot delete your own currently signed-in account.', 400, ctx.request);
+    }
+    const existing = await mustMaybe<{ id: number; name: string; email: string; role: string; is_active: number }>(
+      db.from('staff_users').select('id, name, email, role, is_active').eq('id', targetId).maybeSingle()
+    );
+    if (!existing) {
+      return errorJson('Staff account not found.', 404, ctx.request);
+    }
+    if (existing.role === 'owner' && existing.is_active && staff.id !== 0) {
+      const { count: ownerCount } = await db
+        .from('staff_users')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'owner')
+        .eq('is_active', 1);
+      if ((ownerCount || 0) <= 1) {
+        return errorJson('At least one active owner account is required.', 400, ctx.request);
+      }
+    }
+
+    // Defensive cleanup if staff_invitations exists without cascade
+    try {
+      await db.from('staff_invitations').delete().eq('staff_id', targetId);
+    } catch {
+      // Optional table on older deployments
+    }
+
+    const { data: deletedRows, error: delError } = await db
+      .from('staff_users')
+      .delete()
+      .eq('id', targetId)
+      .select('id');
+    if (delError) {
+      return errorJson(delError.message || 'Failed to delete staff account.', 500, ctx.request);
+    }
+    if (!deletedRows || deletedRows.length === 0) {
+      return errorJson('Unable to remove that staff account. Please refresh and try again.', 404, ctx.request);
+    }
+
+    await recordAudit(ctx.env, staff, 'delete_staff', 'staff', targetId, `${existing.email} (${existing.role})`);
+    return json({ ok: true, deletedId: targetId }, 200, {}, ctx.request);
   }
 
   // --- Safe Idempotent Seed Endpoint ---
@@ -742,16 +941,56 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     if (staff.role !== 'owner') {
       return errorJson('Only store owners can run launch cleanup.', 403, ctx.request);
     }
-    const { data: demoOrders } = await db
-      .from('orders')
-      .select('id, order_number')
-      .in('order_number', ['#1001', '#1002', '1001', '1002']);
-    const ids = (demoOrders || []).map((o: any) => o.id);
+    const demoOrders = await findDemoOrders(db);
+    const ids = demoOrders.map((o) => Number(o.id)).filter((n) => Number.isFinite(n) && n > 0);
+    let deletedOrderNumbers: string[] = [];
+
     if (ids.length > 0) {
-      await mustExec(db.from('orders').delete().in('id', ids));
+      // Defensively clean up child rows in case older schemas omit ON DELETE CASCADE or optional tables
+      await db.from('order_items').delete().in('order_id', ids);
+      await db.from('order_events').delete().in('order_id', ids);
+      await db.from('returns').delete().in('order_id', ids);
+
+      const { data: deletedRows, error: deleteErr } = await db
+        .from('orders')
+        .delete()
+        .in('id', ids)
+        .select('id, order_number');
+      if (deleteErr) {
+        return errorJson(deleteErr.message || 'Failed to delete sample demo orders.', 500, ctx.request);
+      }
+      deletedOrderNumbers = (deletedRows || []).map((r: any) => String(r.order_number || r.id));
     }
-    await recordAudit(ctx.env, staff, 'launch_cleanup', 'orders', 'demo', `deleted=${ids.length}`);
-    return json({ ok: true, deletedOrders: ids.length }, 200, {}, ctx.request);
+
+    const remainingDemoOrders = await findDemoOrders(db);
+    if (ids.length > 0 && remainingDemoOrders.length > 0) {
+      return errorJson(
+        `Some demo orders could not be removed (${remainingDemoOrders.map((o) => o.order_number).join(', ')}).`,
+        500,
+        ctx.request
+      );
+    }
+
+    await recordAudit(
+      ctx.env,
+      staff,
+      'launch_cleanup',
+      'orders',
+      'demo',
+      `deleted=${deletedOrderNumbers.length} numbers=${deletedOrderNumbers.join(',')}`
+    );
+    return json(
+      {
+        ok: true,
+        deletedOrders: deletedOrderNumbers.length,
+        deletedOrderNumbers,
+        remainingDemoOrders: remainingDemoOrders.length,
+        demoOrders: remainingDemoOrders,
+      },
+      200,
+      {},
+      ctx.request
+    );
   }
 
   // --- Image / Media Upload (supports BOTH JSON dataUrl AND multipart/form-data) ---
@@ -2386,9 +2625,9 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     );
   }
 
-  // --- Settings (site_settings + shippingZones + safe staff + auditLogs) ---
+  // --- Settings (site_settings + shippingZones + safe staff + auditLogs + demoOrders) ---
   if (sub === 'settings' && method === 'GET') {
-    const [settingsRow, shippingZones, staffRows, auditLogs, customerRows] = await Promise.all([
+    const [settingsRow, shippingZones, staffRows, auditLogs, customerRows, demoOrders] = await Promise.all([
       getAllSettings(ctx.env),
       safeRows<any>(db.from('shipping_zones').select('*').order('id', { ascending: true })),
       safeRows<any>(db.from('staff_users').select('id, name, email, role, is_active, created_at').order('id', { ascending: true })),
@@ -2400,6 +2639,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
           .order('updated_at', { ascending: false })
           .limit(100)
       ),
+      findDemoOrders(db).catch(() => []),
     ]);
     const customerLoginLogs = auditLogs
       .filter((l: any) => l.entity_type === 'customer_login')
@@ -2426,6 +2666,8 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         auditLogs: auditLogs.filter((l: any) => l.entity_type !== 'visitor').slice(0, 50),
         customerAccounts,
         customerLoginLogs,
+        demoOrders,
+        demoOrdersCount: demoOrders.length,
       },
       200,
       {},

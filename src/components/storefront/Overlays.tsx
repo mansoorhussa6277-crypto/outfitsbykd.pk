@@ -478,18 +478,45 @@ export function QuickViewModal() {
   } = useStore();
   const [selectedOpt1, setSelectedOpt1] = useState<string>('');
   const [selectedOpt2, setSelectedOpt2] = useState<string>('');
+  const [opt1Prompt, setOpt1Prompt] = useState(false);
+  const [opt2Prompt, setOpt2Prompt] = useState(false);
   const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
   const [bagSnapshot, setBagSnapshot] = useState<BagDropSnapshot | null>(null);
   const viewerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!quickViewProduct) return;
-    const variants = Array.isArray(quickViewProduct.variants) ? quickViewProduct.variants : [];
-    const options = Array.isArray(quickViewProduct.options) ? quickViewProduct.options : [];
-    const firstAvail = variants.find((v) => v.stock_quantity > 0) || variants[0];
-    setSelectedOpt1(firstAvail?.option1 || options[0]?.values?.[0] || '');
-    setSelectedOpt2(firstAvail?.option2 || options[1]?.values?.[0] || '');
+    setSelectedOpt1('');
+    setSelectedOpt2('');
+    setOpt1Prompt(false);
+    setOpt2Prompt(false);
   }, [quickViewProduct]);
+
+  const openWhatsappTab = (url: string) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const validateQuickViewOptions = () => {
+    const opts = Array.isArray(quickViewProduct?.options) ? quickViewProduct.options : [];
+    const need1 = Boolean(opts[0]?.values?.length && !selectedOpt1);
+    const need2 = Boolean(opts[1]?.values?.length && !selectedOpt2);
+    setOpt1Prompt(need1);
+    setOpt2Prompt(need2);
+    if (need1 || need2) {
+      const missing: string[] = [];
+      if (need1) missing.push(String(opts[0].name || 'option').toLowerCase());
+      if (need2) missing.push(String(opts[1].name || 'option').toLowerCase());
+      showToast(`Please select ${missing.join(' and ')} first`, 'error');
+      return false;
+    }
+    return true;
+  };
 
   const activeVariant = useMemo(() => {
     if (!quickViewProduct) return null;
@@ -535,6 +562,7 @@ export function QuickViewModal() {
 
   const handleShopNow = () => {
     if (!quickViewProduct || !activeVariant || !inStock || bagSnapshot) return;
+    if (!validateQuickViewOptions()) return;
     const nextItem: ExpressCheckoutItem = {
       product_id: quickViewProduct.id,
       variant_id: activeVariant.id,
@@ -582,6 +610,7 @@ export function QuickViewModal() {
 
   const handleAddToCartOnly = async () => {
     if (!quickViewProduct || !activeVariant || !inStock) return;
+    if (!validateQuickViewOptions()) return;
     await addToCart(quickViewProduct, activeVariant, 1, false);
     apiFetch('/api/cart/sync', {
       method: 'POST',
@@ -662,9 +691,14 @@ export function QuickViewModal() {
               <div className="space-y-4">
                 {opt1 && (
                   <div className="space-y-2">
-                    <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                      Select {opt1.name} {selectedOpt1 ? `· ${selectedOpt1}` : ''}
-                    </span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                        Select {opt1.name} {selectedOpt1 ? `· ${selectedOpt1}` : ''}
+                      </span>
+                      {opt1Prompt && (
+                        <span className="text-[#DC2626] font-medium">Please select {opt1.name.toLowerCase()}</span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {opt1.values.map((val) => {
                         const active = selectedOpt1 === val;
@@ -672,10 +706,15 @@ export function QuickViewModal() {
                           <button
                             key={val}
                             type="button"
-                            onClick={() => setSelectedOpt1(val)}
+                            onClick={() => {
+                              setSelectedOpt1(val);
+                              setOpt1Prompt(false);
+                            }}
                             className={`min-w-[48px] min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                               active
                                 ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                                : opt1Prompt
+                                ? 'border-[#DC2626] bg-white text-[#1F2937]'
                                 : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                             }`}
                           >
@@ -689,9 +728,14 @@ export function QuickViewModal() {
 
                 {opt2 && (
                   <div className="space-y-2">
-                    <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                      Select {opt2.name} {selectedOpt2 ? `· ${selectedOpt2}` : ''}
-                    </span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                        Select {opt2.name} {selectedOpt2 ? `· ${selectedOpt2}` : ''}
+                      </span>
+                      {opt2Prompt && (
+                        <span className="text-[#DC2626] font-medium">Please select {opt2.name.toLowerCase()}</span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {opt2.values.map((val) => {
                         const active = selectedOpt2 === val;
@@ -700,10 +744,15 @@ export function QuickViewModal() {
                           <button
                             key={val}
                             type="button"
-                            onClick={() => setSelectedOpt2(val)}
+                            onClick={() => {
+                              setSelectedOpt2(val);
+                              setOpt2Prompt(false);
+                            }}
                             className={`inline-flex items-center gap-2 min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
                               active
                                 ? 'border-[#1F2937] bg-[#F3F4F6] text-[#1F2937] font-semibold'
+                                : opt2Prompt
+                                ? 'border-[#DC2626] bg-white text-[#1F2937]'
                                 : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                             }`}
                           >
@@ -721,7 +770,7 @@ export function QuickViewModal() {
               </div>
             )}
 
-            {/* Direct Action Buttons: Shop Now (in-page checkout, no bag animation) + Add to Cart, WhatsApp underneath */}
+            {/* Direct Action Buttons: Shop Now + Add to Cart, WhatsApp underneath */}
             <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -744,15 +793,17 @@ export function QuickViewModal() {
                 </button>
               </div>
 
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors"
+              <button
+                type="button"
+                onClick={() => {
+                  if (!validateQuickViewOptions()) return;
+                  openWhatsappTab(whatsappUrl);
+                }}
+                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
               >
                 <MessageCircle className="h-4 w-4 text-[#15803D]" />
                 <span>Order on WhatsApp</span>
-              </a>
+              </button>
 
               <button
                 type="button"

@@ -259,6 +259,10 @@ export function RotateCardsShowcase({
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [extraSelections, setExtraSelections] = useState<Record<string, string>>({});
+  const [sizePrompt, setSizePrompt] = useState(false);
+  const [colorPrompt, setColorPrompt] = useState(false);
+  const [extraPrompts, setExtraPrompts] = useState<Record<string, boolean>>({});
+  const [buyingCardId, setBuyingCardId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
   const [bagSnapshot, setBagSnapshot] = useState<BagDropSnapshot | null>(null);
@@ -414,29 +418,50 @@ export function RotateCardsShowcase({
   );
 
   useEffect(() => {
-    if (!activeCard) return;
-    setSelectedSize((prev) =>
-      activeOptionSet.sizes.length === 0
-        ? ''
-        : prev && activeOptionSet.sizes.includes(prev)
-          ? prev
-          : activeOptionSet.sizes[0]
-    );
-    setSelectedColor((prev) =>
-      activeOptionSet.colors.length === 0
-        ? ''
-        : prev && activeOptionSet.colors.includes(prev)
-          ? prev
-          : activeOptionSet.colors[0]
-    );
-    setExtraSelections((prev) => {
-      const next: Record<string, string> = {};
-      for (const opt of activeOptionSet.extraOptions) {
-        next[opt.name] = prev[opt.name] && opt.values.includes(prev[opt.name]) ? prev[opt.name] : opt.values[0];
+    setSelectedSize('');
+    setSelectedColor('');
+    setExtraSelections({});
+    setSizePrompt(false);
+    setColorPrompt(false);
+    setExtraPrompts({});
+  }, [activeCard?.id]);
+
+  const validateCardOptions = () => {
+    const needSize = activeOptionSet.sizes.length > 0 && !selectedSize;
+    const needColor = activeOptionSet.colors.length > 0 && !selectedColor;
+    const missingExtras: Record<string, boolean> = {};
+    let hasMissingExtra = false;
+    for (const opt of activeOptionSet.extraOptions) {
+      if (!extraSelections[opt.name]) {
+        missingExtras[opt.name] = true;
+        hasMissingExtra = true;
       }
-      return next;
-    });
-  }, [activeCard?.id, activeOptionSet]);
+    }
+    setSizePrompt(needSize);
+    setColorPrompt(needColor);
+    setExtraPrompts(missingExtras);
+    if (needSize || needColor || hasMissingExtra) {
+      const missing: string[] = [];
+      if (needSize) missing.push('size');
+      if (needColor) missing.push('color');
+      for (const opt of activeOptionSet.extraOptions) {
+        if (missingExtras[opt.name]) missing.push(opt.name.toLowerCase());
+      }
+      showToast(`Please select ${missing.join(' and ')} first`, 'error');
+      return false;
+    }
+    return true;
+  };
+
+  const openWhatsappTab = (url: string) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
 
   const matchedVariant = useMemo(() => {
     if (!activeCard) return null;
@@ -485,6 +510,12 @@ export function RotateCardsShowcase({
       return;
     }
     setActiveIndex(idx);
+    setSelectedSize('');
+    setSelectedColor('');
+    setExtraSelections({});
+    setSizePrompt(false);
+    setColorPrompt(false);
+    setExtraPrompts({});
     setDetailsOpen(true);
   };
 
@@ -493,6 +524,7 @@ export function RotateCardsShowcase({
 
   const handleAddToCart = async () => {
     if (!activeCard) return;
+    if (!validateCardOptions()) return;
     const summary = buildActiveSummary();
     const realProdId = activeCard.productId ? Number(activeCard.productId) : -hashRotateCardId(`${activeCard.id}-${summary}`);
     const realVariantId = matchedVariant?.id ?? -hashRotateCardId(`${activeCard.id}-${summary}`);
@@ -555,6 +587,7 @@ export function RotateCardsShowcase({
 
   const handleBuyNow = () => {
     if (!activeCard || bagSnapshot) return;
+    if (!validateCardOptions()) return;
     const summary = buildActiveSummary();
     const realProdId = activeCard.productId ? Number(activeCard.productId) : -hashRotateCardId(`${activeCard.id}-${summary}`);
     const realVariantId = matchedVariant?.id ?? -hashRotateCardId(`${activeCard.id}-${summary}`);
@@ -586,6 +619,7 @@ export function RotateCardsShowcase({
     const mVar = matchedVariant;
 
     setDetailsOpen(false);
+    setBuyingCardId(cardSnap.id);
     setBagSnapshot({
       runId: Date.now(),
       imageUrl: cardSnap.image,
@@ -636,6 +670,7 @@ export function RotateCardsShowcase({
         Promise.resolve(addToCart(syntheticProduct, syntheticVariant, 1, false)).catch(() => {});
       },
       onComplete: () => {
+        setBuyingCardId(null);
         setBagSnapshot(null);
         setCheckoutItem(expressItem);
       },
@@ -904,6 +939,8 @@ export function RotateCardsShowcase({
               const swayDuration = isFront ? 5.2 : absDelta === 1 ? 5.8 : 6.4;
               const swayDelay = -((idx * 1.15) % 5.2);
 
+              const isBuyingThis = buyingCardId === card.id;
+
               return (
                 <div
                   key={card.id}
@@ -913,6 +950,14 @@ export function RotateCardsShowcase({
                     background: 'transparent',
                     boxShadow: 'none',
                     overflow: 'visible',
+                    ...(isBuyingThis
+                      ? {
+                          opacity: 0,
+                          visibility: 'hidden',
+                          pointerEvents: 'none',
+                          transition: 'none',
+                        }
+                      : {}),
                   }}
                   className="absolute pointer-events-none"
                 >
@@ -1046,9 +1091,12 @@ export function RotateCardsShowcase({
 
             {activeOptionSet.colors.length > 0 && (
               <div className="space-y-2">
-                <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                  Color · {selectedColor}
-                </span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    Select Color{selectedColor ? ` · ${selectedColor}` : ''}
+                  </span>
+                  {colorPrompt && <span className="text-[#DC2626] font-medium">Please select a color</span>}
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {activeOptionSet.colors.map((colorName) => {
                     const active = selectedColor === colorName;
@@ -1058,10 +1106,15 @@ export function RotateCardsShowcase({
                       <button
                         key={colorName}
                         type="button"
-                        onClick={() => setSelectedColor(colorName)}
+                        onClick={() => {
+                          setSelectedColor(colorName);
+                          setColorPrompt(false);
+                        }}
                         className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors inline-flex items-center gap-2 cursor-pointer ${
                           active
                             ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            : colorPrompt
+                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
                             : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                         }`}
                       >
@@ -1083,9 +1136,12 @@ export function RotateCardsShowcase({
 
             {activeOptionSet.sizes.length > 0 && (
               <div className="space-y-2">
-                <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                  Size · {selectedSize}
-                </span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    Select Size{selectedSize ? ` · ${selectedSize}` : ''}
+                  </span>
+                  {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {activeOptionSet.sizes.map((size) => {
                     const active = selectedSize === size;
@@ -1093,10 +1149,15 @@ export function RotateCardsShowcase({
                       <button
                         key={size}
                         type="button"
-                        onClick={() => setSelectedSize(size)}
+                        onClick={() => {
+                          setSelectedSize(size);
+                          setSizePrompt(false);
+                        }}
                         className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold tabular-nums border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active
                             ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            : sizePrompt
+                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
                             : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                         }`}
                       >
@@ -1108,32 +1169,45 @@ export function RotateCardsShowcase({
               </div>
             )}
 
-            {activeOptionSet.extraOptions.map((opt) => (
-              <div key={opt.name} className="space-y-2">
-                <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                  {opt.name} · {extraSelections[opt.name] || ''}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {opt.values.map((val) => {
-                    const active = extraSelections[opt.name] === val;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setExtraSelections((prev) => ({ ...prev, [opt.name]: val }))}
-                        className={`min-h-[40px] rounded-lg px-3.5 py-2 text-xs font-medium border transition-colors cursor-pointer ${
-                          active
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
-                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
-                        }`}
-                      >
-                        {val}
-                      </button>
-                    );
-                  })}
+            {activeOptionSet.extraOptions.map((opt) => {
+              const showExtraPrompt = Boolean(extraPrompts[opt.name]);
+              return (
+                <div key={opt.name} className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                      Select {opt.name}{extraSelections[opt.name] ? ` · ${extraSelections[opt.name]}` : ''}
+                    </span>
+                    {showExtraPrompt && (
+                      <span className="text-[#DC2626] font-medium">Please select {opt.name.toLowerCase()}</span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {opt.values.map((val) => {
+                      const active = extraSelections[opt.name] === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => {
+                            setExtraSelections((prev) => ({ ...prev, [opt.name]: val }));
+                            setExtraPrompts((prev) => ({ ...prev, [opt.name]: false }));
+                          }}
+                          className={`min-h-[40px] rounded-lg px-3.5 py-2 text-xs font-medium border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                              : showExtraPrompt
+                              ? 'border-[#DC2626] bg-white text-[#1F2937]'
+                              : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                          }`}
+                        >
+                          {val}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
 
             <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
@@ -1157,15 +1231,17 @@ export function RotateCardsShowcase({
                 </button>
               </div>
 
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors"
+              <button
+                type="button"
+                onClick={() => {
+                  if (!validateCardOptions()) return;
+                  openWhatsappTab(whatsappUrl);
+                }}
+                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
               >
                 <MessageCircle className="h-4 w-4 text-[#15803D]" />
                 <span>Order on WhatsApp</span>
-              </a>
+              </button>
             </div>
 
             {activeCard.description && (

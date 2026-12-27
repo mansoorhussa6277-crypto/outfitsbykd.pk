@@ -343,6 +343,11 @@ export function AdminPage() {
     password: '',
     role: 'manager' as 'owner' | 'manager' | 'staff',
   });
+  const [addingStaff, setAddingStaff] = useState(false);
+  const [staffFormError, setStaffFormError] = useState<string | null>(null);
+  const [updatingStaffId, setUpdatingStaffId] = useState<number | null>(null);
+  const [deletingStaff, setDeletingStaff] = useState<StaffUser | null>(null);
+  const [deletingStaffBusy, setDeletingStaffBusy] = useState(false);
   const [confirmClearDemoOpen, setConfirmClearDemoOpen] = useState(false);
   const [clearingDemoOrders, setClearingDemoOrders] = useState(false);
 
@@ -2458,69 +2463,210 @@ export function AdminPage() {
               {/* Staff Accounts & Audit Log */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <AdminCard className="p-5 space-y-4">
-                  <h3 className="text-sm font-semibold text-[#1F2937]">Staff Accounts & Roles</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#1F2937]">Staff Accounts &amp; Roles</h3>
+                      <p className="text-[11px] text-[#6B7280] mt-0.5">
+                        Add, update role, or remove manager and staff accounts.
+                      </p>
+                    </div>
+                    <AdminBadge tone="neutral">
+                      {(settingsData.staff || []).length} member(s)
+                    </AdminBadge>
+                  </div>
                   {staff.role === 'owner' && (
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
-                        await apiFetch('/api/admin/staff', {
-                          method: 'POST',
-                          authScope: 'admin',
-                          body: JSON.stringify(newStaff),
-                        });
-                        setNewStaff({ name: '', email: '', password: '', role: 'manager' });
-                        showToast('Staff member added', 'success');
-                        await loadTab();
+                        setStaffFormError(null);
+                        const payload = {
+                          name: newStaff.name.trim(),
+                          email: newStaff.email.trim().toLowerCase(),
+                          password: newStaff.password,
+                          role: newStaff.role,
+                        };
+                        if (!payload.name || !payload.email) {
+                          setStaffFormError('Please enter both name and email address.');
+                          return;
+                        }
+                        if (payload.password.length < 8) {
+                          setStaffFormError('Password must be at least 8 characters.');
+                          return;
+                        }
+                        setAddingStaff(true);
+                        try {
+                          await apiFetch('/api/admin/staff', {
+                            method: 'POST',
+                            authScope: 'admin',
+                            body: JSON.stringify(payload),
+                          });
+                          setNewStaff({ name: '', email: '', password: '', role: 'manager' });
+                          showToast(`Added ${payload.name} as ${payload.role}`, 'success');
+                          await loadTab();
+                        } catch (err: any) {
+                          const msg = err?.message || 'Failed to add manager/staff account.';
+                          setStaffFormError(msg);
+                          showToast(msg, 'error');
+                        } finally {
+                          setAddingStaff(false);
+                        }
                       }}
-                      className="grid grid-cols-2 gap-2.5"
+                      className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3"
                     >
                       <input
-                        placeholder="Name"
+                        placeholder="Full Name"
                         required
                         value={newStaff.name}
-                        onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
+                        onChange={(e) => {
+                          setStaffFormError(null);
+                          setNewStaff({ ...newStaff, name: e.target.value });
+                        }}
                         className="min-h-[38px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs text-[#1F2937]"
                       />
                       <input
-                        placeholder="Email"
+                        placeholder="Email Address"
                         type="email"
                         required
                         value={newStaff.email}
-                        onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
+                        onChange={(e) => {
+                          setStaffFormError(null);
+                          setNewStaff({ ...newStaff, email: e.target.value });
+                        }}
                         className="min-h-[38px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs text-[#1F2937]"
                       />
                       <input
-                        placeholder="Password (8+)"
+                        placeholder="Password (min 8 chars)"
                         type="password"
                         required
                         minLength={8}
                         value={newStaff.password}
-                        onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
+                        onChange={(e) => {
+                          setStaffFormError(null);
+                          setNewStaff({ ...newStaff, password: e.target.value });
+                        }}
                         className="min-h-[38px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs text-[#1F2937]"
                       />
                       <select
                         value={newStaff.role}
-                        onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value as any })}
+                        onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value as 'owner' | 'manager' | 'staff' })}
                         className="min-h-[38px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs text-[#1F2937]"
+                        aria-label="Account role"
                       >
                         <option value="manager">Manager</option>
                         <option value="staff">Staff</option>
                         <option value="owner">Owner</option>
                       </select>
-                      <AdminButton type="submit" size="sm" className="col-span-2">
-                        Add Staff Member
+                      {staffFormError && (
+                        <div className="sm:col-span-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[11px] font-medium text-[#DC2626]">
+                          {staffFormError}
+                        </div>
+                      )}
+                      <AdminButton type="submit" size="sm" disabled={addingStaff} className="sm:col-span-2">
+                        <Plus className="h-3.5 w-3.5" />
+                        {addingStaff ? 'Adding Account...' : `Add ${newStaff.role === 'owner' ? 'Owner' : newStaff.role === 'manager' ? 'Manager' : 'Staff Member'}`}
                       </AdminButton>
                     </form>
                   )}
                   <div className="divide-y divide-[#E8E8E8] text-xs">
-                    {(settingsData.staff || []).map((st: StaffUser) => (
-                      <div key={st.id} className="py-2.5 flex justify-between items-center">
-                        <span className="text-[#1F2937] font-medium">
-                          {st.name} <span className="text-[#6B7280] font-normal">({st.email})</span>
-                        </span>
-                        <AdminBadge tone="neutral">{st.role}</AdminBadge>
-                      </div>
-                    ))}
+                    {(settingsData.staff || []).length === 0 ? (
+                      <p className="py-3 text-[#6B7280]">No staff or manager accounts added yet.</p>
+                    ) : (
+                      (settingsData.staff || []).map((st: StaffUser) => {
+                        const isSelf = st.id === staff.id;
+                        const isBusy = updatingStaffId === st.id;
+                        return (
+                          <div key={st.id} className="py-2.5 flex flex-wrap justify-between items-center gap-2">
+                            <div className="min-w-0">
+                              <p className="text-[#1F2937] font-medium truncate">
+                                {st.name}{' '}
+                                {isSelf && (
+                                  <span className="ml-1 text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                                    (You)
+                                  </span>
+                                )}
+                                {!st.is_active && (
+                                  <span className="ml-1.5 inline-flex items-center rounded border border-[#FECACA] bg-[#FEF2F2] px-1.5 py-0.5 text-[10px] font-medium text-[#DC2626]">
+                                    Inactive
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[#6B7280] font-normal truncate">{st.email}</p>
+                            </div>
+                            {staff.role === 'owner' ? (
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <select
+                                  value={st.role}
+                                  disabled={isSelf || isBusy}
+                                  aria-label={`Role for ${st.name}`}
+                                  onChange={async (e) => {
+                                    const nextRole = e.target.value as 'owner' | 'manager' | 'staff';
+                                    setUpdatingStaffId(st.id);
+                                    try {
+                                      await apiFetch(`/api/admin/staff/${st.id}`, {
+                                        method: 'PATCH',
+                                        authScope: 'admin',
+                                        body: JSON.stringify({ role: nextRole }),
+                                      });
+                                      showToast(`Updated ${st.name}'s role to ${nextRole}`, 'success');
+                                      await loadTab();
+                                    } catch (err: any) {
+                                      showToast(err?.message || 'Failed to update role', 'error');
+                                    } finally {
+                                      setUpdatingStaffId(null);
+                                    }
+                                  }}
+                                  className="h-7 rounded-md border border-[#E8E8E8] bg-white px-2 text-[11px] font-medium text-[#1F2937] disabled:opacity-60 disabled:cursor-not-allowed"
+                                >
+                                  <option value="manager">Manager</option>
+                                  <option value="staff">Staff</option>
+                                  <option value="owner">Owner</option>
+                                </select>
+                                {!isSelf && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={async () => {
+                                      setUpdatingStaffId(st.id);
+                                      try {
+                                        await apiFetch(`/api/admin/staff/${st.id}`, {
+                                          method: 'PATCH',
+                                          authScope: 'admin',
+                                          body: JSON.stringify({ is_active: st.is_active ? 0 : 1 }),
+                                        });
+                                        showToast(
+                                          st.is_active ? `Deactivated ${st.name}` : `Reactivated ${st.name}`,
+                                          'success'
+                                        );
+                                        await loadTab();
+                                      } catch (err: any) {
+                                        showToast(err?.message || 'Failed to update account status', 'error');
+                                      } finally {
+                                        setUpdatingStaffId(null);
+                                      }
+                                    }}
+                                    className="h-7 rounded-md border border-[#E8E8E8] bg-white px-2 text-[11px] font-medium text-[#4B5563] hover:bg-[#F7F7F8] disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {st.is_active ? 'Disable' : 'Enable'}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={isSelf || isBusy}
+                                  title={isSelf ? 'You cannot delete your own account' : `Delete ${st.name}`}
+                                  aria-label={`Delete ${st.name}`}
+                                  onClick={() => setDeletingStaff(st)}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#E8E8E8] text-[#6B7280] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#DC2626] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <AdminBadge tone="neutral">{st.role}</AdminBadge>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
                 </AdminCard>
 
@@ -2611,19 +2757,57 @@ export function AdminPage() {
                 )}
               </AdminCard>
 
-              {staff.role === 'owner' && (
-                <AdminCard className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-[#1F2937]">Launch Readiness — Sample Demo Orders</h3>
-                    <p className="text-xs text-[#6B7280]">
-                      Remove seeded sample orders (#1001 &amp; #1002) before going live with real customer orders.
-                    </p>
-                  </div>
-                  <AdminButton type="button" variant="outline" size="sm" onClick={() => setConfirmClearDemoOpen(true)}>
-                    Clear Demo Orders
-                  </AdminButton>
-                </AdminCard>
-              )}
+              {staff.role === 'owner' && (() => {
+                const demoOrdersList: Array<{ id: number; order_number: string }> = Array.isArray(settingsData.demoOrders)
+                  ? settingsData.demoOrders
+                  : [];
+                const demoCount = Number(settingsData.demoOrdersCount ?? demoOrdersList.length);
+                return (
+                  <AdminCard className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-semibold text-[#1F2937]">Launch Readiness — Sample Demo Orders</h3>
+                        <AdminBadge tone={demoCount > 0 ? 'warning' : 'success'}>
+                          {demoCount > 0 ? `${demoCount} found` : 'Store Clean'}
+                        </AdminBadge>
+                      </div>
+                      {demoCount > 0 ? (
+                        <p className="text-xs text-[#6B7280]">
+                          Found sample demo order(s):{' '}
+                          <span className="font-mono font-semibold text-[#1F2937]">
+                            {demoOrdersList.map((d) => d.order_number).join(', ')}
+                          </span>
+                          . Clear them before going live — real customer orders will not be touched.
+                        </p>
+                      ) : (
+                        <p className="text-xs text-[#6B7280]">
+                          No sample demo orders remaining. To remove any individual test order, open Orders and click its delete icon.
+                        </p>
+                      )}
+                    </div>
+                    {demoCount > 0 ? (
+                      <AdminButton
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setConfirmClearDemoOpen(true)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Clear Demo Orders ({demoCount})
+                      </AdminButton>
+                    ) : (
+                      <AdminButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => selectTab('orders')}
+                      >
+                        Open Orders
+                      </AdminButton>
+                    )}
+                  </AdminCard>
+                );
+              })()}
             </div>
           )}
 
@@ -3944,20 +4128,49 @@ export function AdminPage() {
       <AdminConfirmDialog
         open={confirmClearDemoOpen}
         title="Clear Sample Demo Orders"
-        message="Clear seeded sample orders (#1001 & #1002)? Real customer orders will not be touched."
+        message={
+          Array.isArray(settingsData?.demoOrders) && settingsData.demoOrders.length > 0
+            ? `Permanently delete sample demo order(s) (${settingsData.demoOrders.map((d: any) => d.order_number).join(', ')})? Real customer orders will not be touched.`
+            : 'Clear any seeded sample demo orders (#1001 & #1002)? Real customer orders will not be touched.'
+        }
         confirmLabel="Clear Demo Orders"
         tone="danger"
         loading={clearingDemoOrders}
         onConfirm={async () => {
           setClearingDemoOrders(true);
           try {
-            const res = await apiFetch<{ deletedOrders: number }>('/api/admin/launch-cleanup', {
+            const res = await apiFetch<{
+              deletedOrders: number;
+              deletedOrderNumbers?: string[];
+              remainingDemoOrders?: number;
+              demoOrders?: Array<{ id: number; order_number: string }>;
+            }>('/api/admin/launch-cleanup', {
               method: 'POST',
               authScope: 'admin',
             });
             setConfirmClearDemoOpen(false);
+            setSettingsData((prev: any) =>
+              prev
+                ? {
+                    ...prev,
+                    demoOrders: res.demoOrders || [],
+                    demoOrdersCount: res.remainingDemoOrders ?? (res.demoOrders || []).length,
+                  }
+                : prev
+            );
+            // Reset cached views so navigating back pulls fresh server data
+            setOrders([]);
+            setPendingPayments([]);
+            setPendingCounts({ awaitingVerification: 0, pending: 0, failed: 0 });
+            setDashData(null);
+            const removedLabel =
+              res.deletedOrderNumbers && res.deletedOrderNumbers.length > 0
+                ? ` (${res.deletedOrderNumbers.join(', ')})`
+                : '';
             showToast(
-              res.deletedOrders > 0 ? `Removed ${res.deletedOrders} sample demo order(s)` : 'No sample demo orders remaining',
+              res.deletedOrders > 0
+                ? `Removed ${res.deletedOrders} sample demo order(s)${removedLabel}`
+                : 'No sample demo orders remaining',
               'success'
             );
             await loadTab();
@@ -4196,6 +4409,36 @@ export function AdminPage() {
             showToast(err?.message || 'Failed to delete gift card', 'error');
           } finally {
             setDeletingGiftCardBusy(false);
+          }
+        }}
+      />
+
+      {/* DELETE STAFF / MANAGER CONFIRMATION */}
+      <AdminConfirmDialog
+        open={Boolean(deletingStaff)}
+        onCancel={() => {
+          if (!deletingStaffBusy) setDeletingStaff(null);
+        }}
+        title={`Remove ${deletingStaff?.role || 'staff'} "${deletingStaff?.name || ''}"?`}
+        message={`This permanently removes ${deletingStaff?.email || 'this account'} and immediately revokes their admin access.`}
+        confirmLabel="Delete Account"
+        tone="danger"
+        loading={deletingStaffBusy}
+        onConfirm={async () => {
+          if (!deletingStaff) return;
+          setDeletingStaffBusy(true);
+          try {
+            await apiFetch(`/api/admin/staff/${deletingStaff.id}`, {
+              method: 'DELETE',
+              authScope: 'admin',
+            });
+            showToast(`Removed ${deletingStaff.name} (${deletingStaff.role})`, 'success');
+            setDeletingStaff(null);
+            await loadTab();
+          } catch (err: any) {
+            showToast(err?.message || 'Failed to delete staff account', 'error');
+          } finally {
+            setDeletingStaffBusy(false);
           }
         }}
       />

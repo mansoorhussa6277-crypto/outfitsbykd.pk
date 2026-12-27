@@ -202,6 +202,10 @@ export function ShoeShowcase3D({
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [extraSelections, setExtraSelections] = useState<Record<string, string>>({});
+  const [sizePrompt, setSizePrompt] = useState(false);
+  const [colorPrompt, setColorPrompt] = useState(false);
+  const [extraPrompts, setExtraPrompts] = useState<Record<string, boolean>>({});
+  const [buyingShoeId, setBuyingShoeId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [checkoutItem, setCheckoutItem] = useState<ExpressCheckoutItem | null>(null);
   const [bagSnapshot, setBagSnapshot] = useState<BagDropSnapshot | null>(null);
@@ -387,23 +391,52 @@ export function ShoeShowcase3D({
     [activeShoe]
   );
 
-  // Keep selected size, color & any extra options synced dynamically with the active item
+  // Reset selections when switching items so customers explicitly pick their size, color & options
   useEffect(() => {
-    if (!activeShoe) return;
-    setSelectedSize((prev) =>
-      activeOptions.sizes.includes(prev) ? prev : activeOptions.sizes[0] || ''
-    );
-    setSelectedColor((prev) =>
-      activeOptions.colors.includes(prev) ? prev : activeOptions.colors[0] || ''
-    );
-    setExtraSelections((prev) => {
-      const next: Record<string, string> = {};
-      for (const opt of activeOptions.extraOptions) {
-        next[opt.name] = opt.values.includes(prev[opt.name]) ? prev[opt.name] : opt.values[0] || '';
+    setSelectedSize('');
+    setSelectedColor('');
+    setExtraSelections({});
+    setSizePrompt(false);
+    setColorPrompt(false);
+    setExtraPrompts({});
+  }, [activeShoe?.id]);
+
+  const validateShoeOptions = () => {
+    const needSize = activeOptions.sizes.length > 0 && !selectedSize;
+    const needColor = activeOptions.colors.length > 0 && !selectedColor;
+    const missingExtras: Record<string, boolean> = {};
+    let hasMissingExtra = false;
+    for (const opt of activeOptions.extraOptions) {
+      if (!extraSelections[opt.name]) {
+        missingExtras[opt.name] = true;
+        hasMissingExtra = true;
       }
-      return next;
-    });
-  }, [activeShoe, activeOptions]);
+    }
+    setSizePrompt(needSize);
+    setColorPrompt(needColor);
+    setExtraPrompts(missingExtras);
+    if (needSize || needColor || hasMissingExtra) {
+      const missing: string[] = [];
+      if (needSize) missing.push('size');
+      if (needColor) missing.push('color');
+      for (const opt of activeOptions.extraOptions) {
+        if (missingExtras[opt.name]) missing.push(opt.name.toLowerCase());
+      }
+      showToast(`Please select ${missing.join(' and ')} first`, 'error');
+      return false;
+    }
+    return true;
+  };
+
+  const openWhatsappTab = (url: string) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
 
   // Track viewport visibility to pause/resume rAF loop cleanly offscreen
   useEffect(() => {
@@ -790,6 +823,12 @@ export function ShoeShowcase3D({
     const shoe = shoes[idx];
     if (!shoe) return;
     setActiveIndex(idx);
+    setSelectedSize('');
+    setSelectedColor('');
+    setExtraSelections({});
+    setSizePrompt(false);
+    setColorPrompt(false);
+    setExtraPrompts({});
     if (onViewDetails) onViewDetails(shoe);
     setDetailsOpen(true);
   };
@@ -829,6 +868,7 @@ export function ShoeShowcase3D({
 
   const handleAddToCart = async () => {
     if (!activeShoe) return;
+    if (!validateShoeOptions()) return;
     if (onAddToCart) onAddToCart(activeShoe, selectedSize, selectedColor || undefined);
 
     const hasRealVariant = Boolean(activeShoe.productId && matchedVariant && matchedVariant.id > 0);
@@ -903,6 +943,7 @@ export function ShoeShowcase3D({
 
   const handleBuyNow = () => {
     if (!activeShoe || bagSnapshot) return;
+    if (!validateShoeOptions()) return;
     const hasRealVariant = Boolean(activeShoe.productId && matchedVariant && matchedVariant.id > 0);
     const productId = hasRealVariant ? Number(activeShoe.productId) : -hashShoeId(`${activeShoe.id}-${activeVariantLabel}`);
     const variantId = hasRealVariant ? Number(matchedVariant!.id) : productId;
@@ -937,6 +978,7 @@ export function ShoeShowcase3D({
     const extrasList = activeOptions.extraOptions;
 
     setDetailsOpen(false);
+    setBuyingShoeId(shoeSnap.id);
     setBagSnapshot({
       runId: Date.now(),
       imageUrl: shoeSnap.image,
@@ -998,6 +1040,7 @@ export function ShoeShowcase3D({
         Promise.resolve(addToCart(syntheticProduct, resolvedVariant, 1, false)).catch(() => {});
       },
       onComplete: () => {
+        setBuyingShoeId(null);
         setBagSnapshot(null);
         setCheckoutItem(expressItem);
       },
@@ -1139,6 +1182,8 @@ export function ShoeShowcase3D({
                     '--femme-rise-s': riseScale,
                   };
 
+          const isBuyingThis = buyingShoeId === shoe.id;
+
           return (
             <div
               key={shoe.id}
@@ -1168,7 +1213,11 @@ export function ShoeShowcase3D({
               }}
             >
               <div
-                style={revealStyle}
+                style={
+                  isBuyingThis
+                    ? { ...revealStyle, opacity: 0, visibility: 'hidden', pointerEvents: 'none', transition: 'none' }
+                    : revealStyle
+                }
                 className={`flex h-full w-full flex-col items-center justify-end ${isEntranceActive ? 'femme-slot-rise' : ''}`}
               >
                 <div
@@ -1334,10 +1383,13 @@ export function ShoeShowcase3D({
             {/* Dynamic Sizes (shoes OR clothes OR custom) */}
             {activeOptions.sizes.length > 0 && (
               <div className="space-y-2">
-                <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                  {activeOptions.isFootwearSizing ? 'Select Size (EU)' : 'Select Size'}
-                  {selectedSize ? ` · ${formatShowcaseSize(selectedSize, activeOptions.isFootwearSizing)}` : ''}
-                </span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    {activeOptions.isFootwearSizing ? 'Select Size (EU)' : 'Select Size'}
+                    {selectedSize ? ` · ${formatShowcaseSize(selectedSize, activeOptions.isFootwearSizing)}` : ''}
+                  </span>
+                  {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {activeOptions.sizes.map((size) => {
                     const active = selectedSize === size;
@@ -1345,10 +1397,15 @@ export function ShoeShowcase3D({
                       <button
                         key={size}
                         type="button"
-                        onClick={() => setSelectedSize(size)}
+                        onClick={() => {
+                          setSelectedSize(size);
+                          setSizePrompt(false);
+                        }}
                         className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold tabular-nums border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active
                             ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            : sizePrompt
+                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
                             : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                         }`}
                       >
@@ -1363,9 +1420,12 @@ export function ShoeShowcase3D({
             {/* Dynamic Colors */}
             {activeOptions.colors.length > 0 && (
               <div className="space-y-2">
-                <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                  Select Color{selectedColor ? ` · ${selectedColor}` : ''}
-                </span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    Select Color{selectedColor ? ` · ${selectedColor}` : ''}
+                  </span>
+                  {colorPrompt && <span className="text-[#DC2626] font-medium">Please select a color</span>}
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {activeOptions.colors.map((colorName) => {
                     const active = selectedColor === colorName;
@@ -1375,10 +1435,15 @@ export function ShoeShowcase3D({
                       <button
                         key={colorName}
                         type="button"
-                        onClick={() => setSelectedColor(colorName)}
+                        onClick={() => {
+                          setSelectedColor(colorName);
+                          setColorPrompt(false);
+                        }}
                         className={`min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer ${
                           active
                             ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            : colorPrompt
+                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
                             : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                         }`}
                       >
@@ -1402,11 +1467,17 @@ export function ShoeShowcase3D({
             {/* Any Extra Product Options */}
             {activeOptions.extraOptions.map((opt) => {
               const selectedVal = extraSelections[opt.name] || '';
+              const showExtraPrompt = Boolean(extraPrompts[opt.name]);
               return (
                 <div key={opt.name} className="space-y-2">
-                  <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                    Select {opt.name}{selectedVal ? ` · ${selectedVal}` : ''}
-                  </span>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                      Select {opt.name}{selectedVal ? ` · ${selectedVal}` : ''}
+                    </span>
+                    {showExtraPrompt && (
+                      <span className="text-[#DC2626] font-medium">Please select {opt.name.toLowerCase()}</span>
+                    )}
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     {opt.values.map((val) => {
                       const active = selectedVal === val;
@@ -1414,10 +1485,15 @@ export function ShoeShowcase3D({
                         <button
                           key={val}
                           type="button"
-                          onClick={() => setExtraSelections((prev) => ({ ...prev, [opt.name]: val }))}
+                          onClick={() => {
+                            setExtraSelections((prev) => ({ ...prev, [opt.name]: val }));
+                            setExtraPrompts((prev) => ({ ...prev, [opt.name]: false }));
+                          }}
                           className={`min-w-[50px] min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                             active
                               ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                              : showExtraPrompt
+                              ? 'border-[#DC2626] bg-white text-[#1F2937]'
                               : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                           }`}
                         >
@@ -1453,15 +1529,17 @@ export function ShoeShowcase3D({
                 </button>
               </div>
 
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors"
+              <button
+                type="button"
+                onClick={() => {
+                  if (!validateShoeOptions()) return;
+                  openWhatsappTab(whatsappUrl);
+                }}
+                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
               >
                 <MessageCircle className="h-4 w-4 text-[#15803D]" />
                 <span>Order on WhatsApp</span>
-              </a>
+              </button>
             </div>
 
             {/* Description (below action buttons) */}

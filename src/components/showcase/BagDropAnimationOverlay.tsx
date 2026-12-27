@@ -167,7 +167,7 @@ export function BagDropAnimationOverlay({ snapshot }: { snapshot: BagDropSnapsho
       itemEl.style.width = `${startW}px`;
       itemEl.style.height = `${startH}px`;
       itemEl.style.visibility = 'visible';
-      itemEl.style.opacity = '0';
+      itemEl.style.opacity = '1';
       itemEl.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
 
       // 1) Matte-black bag rises smoothly from bottom-right off-screen into view
@@ -187,10 +187,10 @@ export function BagDropAnimationOverlay({ snapshot }: { snapshot: BagDropSnapsho
         )
       );
 
-      // 2) Reveal flying item shortly after bag starts rising
+      // Keep flying item visible immediately so hiding the source slot creates a seamless lift-off
       const tReveal = window.setTimeout(() => {
         itemEl.style.opacity = '1';
-      }, 60);
+      }, 0);
 
       // 3) Smooth arc lift -> glide right -> shrink & drop inside the open bag mouth
       const targetBagX = bagCenterX - startCenterX;

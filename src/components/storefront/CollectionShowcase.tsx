@@ -334,6 +334,8 @@ export function CollectionShowcase({
   const [selectedColor, setSelectedColor] = useState('');
   const [extraSelections, setExtraSelections] = useState<Record<string, string>>({});
   const [sizePrompt, setSizePrompt] = useState(false);
+  const [colorPrompt, setColorPrompt] = useState(false);
+  const [extraPrompts, setExtraPrompts] = useState<Record<string, boolean>>({});
   const [buyAnimPhase, setBuyAnimPhase] = useState<BuyAnimPhase>('idle');
   const [buyingDressId, setBuyingDressId] = useState<string | null>(null);
   const [buyingSlotKey, setBuyingSlotKey] = useState<string | null>(null);
@@ -1603,6 +1605,8 @@ export function CollectionShowcase({
     setSelectedColor('');
     setExtraSelections({});
     setSizePrompt(false);
+    setColorPrompt(false);
+    setExtraPrompts({});
     setDetailsOpen(true);
   };
 
@@ -1622,20 +1626,42 @@ export function CollectionShowcase({
     [activeDress]
   );
 
-  // Auto-select first available color & extra options when switching or opening details
+  // Keep selections empty when switching items so customers explicitly pick their size & color
   useEffect(() => {
-    if (!activeDress) return;
-    setSelectedColor((prev) =>
-      activeDressOptions.colors.includes(prev) ? prev : activeDressOptions.colors[0] || ''
-    );
-    setExtraSelections((prev) => {
-      const next: Record<string, string> = {};
-      for (const opt of activeDressOptions.extraOptions) {
-        next[opt.name] = opt.values.includes(prev[opt.name]) ? prev[opt.name] : opt.values[0] || '';
+    setSelectedSize('');
+    setSelectedColor('');
+    setExtraSelections({});
+    setSizePrompt(false);
+    setColorPrompt(false);
+    setExtraPrompts({});
+  }, [activeDress?.id]);
+
+  const validateDressOptions = () => {
+    const needSize = activeDressOptions.sizes.length > 0 && !selectedSize;
+    const needColor = activeDressOptions.colors.length > 0 && !selectedColor;
+    const missingExtras: Record<string, boolean> = {};
+    let hasMissingExtra = false;
+    for (const opt of activeDressOptions.extraOptions) {
+      if (!extraSelections[opt.name]) {
+        missingExtras[opt.name] = true;
+        hasMissingExtra = true;
       }
-      return next;
-    });
-  }, [activeDress, activeDressOptions]);
+    }
+    setSizePrompt(needSize);
+    setColorPrompt(needColor);
+    setExtraPrompts(missingExtras);
+    if (needSize || needColor || hasMissingExtra) {
+      const missing: string[] = [];
+      if (needSize) missing.push('size');
+      if (needColor) missing.push('color');
+      for (const opt of activeDressOptions.extraOptions) {
+        if (missingExtras[opt.name]) missing.push(opt.name.toLowerCase());
+      }
+      showToast(`Please select ${missing.join(' and ')} first`, 'error');
+      return false;
+    }
+    return true;
+  };
 
   // WhatsApp & Cart helpers
   const whatsappNumber =
@@ -2124,10 +2150,7 @@ export function CollectionShowcase({
 
   const handleBuyNow = () => {
     if (!activeDress || buyAnimPhase !== 'idle' || isAnimatingRef.current) return;
-    if (activeDressOptions.sizes.length > 0 && !selectedSize) {
-      setSizePrompt(true);
-      return;
-    }
+    if (!validateDressOptions()) return;
 
     const matchedSlot =
       wheelSlots.find((s) => s.dress.id === activeDress.id) || wheelSlots[selectedIndex] || wheelSlots[0];
@@ -2158,6 +2181,8 @@ export function CollectionShowcase({
     // Immediately close the details dashboard before the hanger/bag animation runs!
     setDetailsOpen(false);
     setSizePrompt(false);
+    setColorPrompt(false);
+    setExtraPrompts({});
     setHasInteracted(true);
     setBuyingDressId(activeDress.id);
     setBuyingSlotKey(slotKey);
@@ -2560,9 +2585,12 @@ export function CollectionShowcase({
             {/* Dynamic Colors */}
             {activeDressOptions.colors.length > 0 && (
               <div className="space-y-2">
-                <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                  Select Color{selectedColor ? ` · ${selectedColor}` : ''}
-                </span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    Select Color{selectedColor ? ` · ${selectedColor}` : ''}
+                  </span>
+                  {colorPrompt && <span className="text-[#DC2626] font-medium">Please select a color</span>}
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {activeDressOptions.colors.map((colorName) => {
                     const active = selectedColor === colorName;
@@ -2572,10 +2600,15 @@ export function CollectionShowcase({
                       <button
                         key={colorName}
                         type="button"
-                        onClick={() => setSelectedColor(colorName)}
+                        onClick={() => {
+                          setSelectedColor(colorName);
+                          setColorPrompt(false);
+                        }}
                         className={`min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer ${
                           active
                             ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            : colorPrompt
+                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
                             : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                         }`}
                       >
@@ -2599,11 +2632,17 @@ export function CollectionShowcase({
             {/* Any Extra Product Options */}
             {activeDressOptions.extraOptions.map((opt) => {
               const selectedVal = extraSelections[opt.name] || '';
+              const showExtraPrompt = Boolean(extraPrompts[opt.name]);
               return (
                 <div key={opt.name} className="space-y-2">
-                  <span className="block text-xs uppercase tracking-[0.14em] text-[#6B7280]">
-                    Select {opt.name}{selectedVal ? ` · ${selectedVal}` : ''}
-                  </span>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                      Select {opt.name}{selectedVal ? ` · ${selectedVal}` : ''}
+                    </span>
+                    {showExtraPrompt && (
+                      <span className="text-[#DC2626] font-medium">Please select {opt.name.toLowerCase()}</span>
+                    )}
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     {opt.values.map((val) => {
                       const active = selectedVal === val;
@@ -2611,10 +2650,15 @@ export function CollectionShowcase({
                         <button
                           key={val}
                           type="button"
-                          onClick={() => setExtraSelections((prev) => ({ ...prev, [opt.name]: val }))}
+                          onClick={() => {
+                            setExtraSelections((prev) => ({ ...prev, [opt.name]: val }));
+                            setExtraPrompts((prev) => ({ ...prev, [opt.name]: false }));
+                          }}
                           className={`min-w-[50px] min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                             active
                               ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                              : showExtraPrompt
+                              ? 'border-[#DC2626] bg-white text-[#1F2937]'
                               : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
                           }`}
                         >
@@ -2643,10 +2687,7 @@ export function CollectionShowcase({
                   type="button"
                   disabled={buyAnimPhase !== 'idle'}
                   onClick={async () => {
-                    if (activeDressOptions.sizes.length > 0 && !selectedSize) {
-                      setSizePrompt(true);
-                      return;
-                    }
+                    if (!validateDressOptions()) return;
                     const d = activeDress;
                     const chosenSize = selectedSize;
                     const chosenColor = selectedColor;
@@ -2682,10 +2723,7 @@ export function CollectionShowcase({
               <button
                 type="button"
                 onClick={() => {
-                  if (activeDressOptions.sizes.length > 0 && !selectedSize) {
-                    setSizePrompt(true);
-                    return;
-                  }
+                  if (!validateDressOptions()) return;
                   openWhatsappTab(buildWhatsappUrl(activeDress, selectedSize, selectedColor, extraSelections));
                 }}
                 className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
