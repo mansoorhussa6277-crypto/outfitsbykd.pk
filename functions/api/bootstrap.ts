@@ -5,7 +5,6 @@ import { getSupabaseAdmin, isSupabaseConfigured } from '../_lib/supabase';
 import type { PagesContext } from '../_lib/types';
 import {
   SEED_COLLECTIONS,
-  SEED_HOMEPAGE_SECTIONS,
   SEED_MENUS,
   SEED_PRODUCTS,
   SEED_SETTINGS,
@@ -52,7 +51,7 @@ function buildSeedBootstrap(customer: unknown = null, configured = false, degrad
     degraded,
     settings: SEED_SETTINGS,
     announcementBar: null,
-    homepageSections: SEED_HOMEPAGE_SECTIONS,
+    homepageSections: [],
     menus: SEED_MENUS,
     collections: SEED_COLLECTIONS,
     shippingZones: SEED_SHIPPING_ZONES,
@@ -151,7 +150,7 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
             ...s,
             content: safeJsonParse<Record<string, unknown>>(s.content, {}),
           }))
-        : SEED_HOMEPAGE_SECTIONS;
+        : [];
 
     const collections = !collectionsRes.error && Array.isArray(collectionsRes.data) ? collectionsRes.data : [];
     const formattedCollections =
@@ -215,9 +214,8 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
     }
 
     const anyCoreError = Boolean(
-      siteSettingsRes.error &&
-      sectionsRes.error &&
-      collectionsRes.error
+      sectionsRes.error ||
+      (siteSettingsRes.error && collectionsRes.error)
     );
 
     return json(

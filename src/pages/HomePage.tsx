@@ -86,7 +86,9 @@ const HERO_SLIDE_DURATION_MS = 680;
 function HeroBannerSlider({ section, navigate }: { section: HomepageSection; navigate: (to: string) => void }) {
   const { slides, slider } = normalizeHeroConfig(section);
   const visibleSlides = slides.filter((s) => s.visible !== false);
-  const activeSlides = visibleSlides.length > 0 ? visibleSlides : slides;
+  const baseSlides = visibleSlides.length > 0 ? visibleSlides : slides;
+  const realImageSlides = baseSlides.filter((s) => !resolveHeroBannerSources(s).isBothEmpty);
+  const activeSlides = realImageSlides.length > 0 ? realImageSlides : baseSlides;
   const [slideState, setSlideState] = useState<{
     currentIdx: number;
     prevIdx: number | null;
@@ -98,6 +100,44 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
   const heroRef = useRef<HTMLElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tiltRafRef = useRef<number | null>(null);
+
+  const setHeroTilt = useCallback((nx: number, ny: number, active: boolean) => {
+    const el = heroRef.current;
+    if (!el) return;
+    if (tiltRafRef.current) cancelAnimationFrame(tiltRafRef.current);
+    tiltRafRef.current = requestAnimationFrame(() => {
+      el.style.setProperty('--hero-tx', nx.toFixed(4));
+      el.style.setProperty('--hero-ty', ny.toFixed(4));
+      el.classList.toggle('is-tilting', active);
+    });
+  }, []);
+
+  const updateHeroTiltFromPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = heroRef.current;
+      if (!el) return;
+      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height - 0.5) * 2));
+      setHeroTilt(nx, ny, true);
+    },
+    [setHeroTilt]
+  );
+
+  const resetHeroTilt = useCallback(() => {
+    setHeroTilt(0, 0, false);
+  }, [setHeroTilt]);
+
+  useEffect(() => {
+    return () => {
+      if (tiltRafRef.current) cancelAnimationFrame(tiltRafRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const el = heroRef.current;
@@ -205,11 +245,21 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           ['--hero-h-desktop' as any]: `${slider.heightDesktopVh}svh`,
         } as React.CSSProperties
       }
-      className="relative w-full overflow-hidden bg-[#F7F7F8] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[#E8E8E8]"
+      className="hero-3d-stage relative w-full overflow-hidden bg-[#F7F7F8] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[#E8E8E8]"
+      onMouseMove={(e) => updateHeroTiltFromPoint(e.clientX, e.clientY)}
+      onMouseLeave={resetHeroTilt}
       onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
+        const t = e.touches[0];
+        touchStartX.current = t?.clientX ?? null;
+        if (t) updateHeroTiltFromPoint(t.clientX, t.clientY);
       }}
+      onTouchMove={(e) => {
+        const t = e.touches[0];
+        if (t) updateHeroTiltFromPoint(t.clientX, t.clientY);
+      }}
+      onTouchCancel={resetHeroTilt}
       onTouchEnd={(e) => {
+        resetHeroTilt();
         if (touchStartX.current === null || activeSlides.length <= 1) return;
         const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
         const delta = endX - touchStartX.current;
@@ -271,6 +321,8 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
             aria-hidden={!isCurrent}
             className={`absolute inset-0 flex ${verticalClass} overflow-hidden ${slideMotionClass}`}
           >
+            {/* Background image depth plane */}
+            <div className="hero-3d-bg absolute inset-0 overflow-hidden">
             {/* Desktop / PC hero image ONLY with independent PC focal point */}
             {displayDesktop ? (
               <img
@@ -328,6 +380,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 aria-hidden="true"
               />
             )}
+            </div>
 
             {/* Optional Overlay Tint */}
             {slide.overlayOpacity > 0 && (
@@ -338,10 +391,10 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
               />
             )}
 
-            {/* Slide Content */}
-            <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
+            {/* Slide Content (floating depth plane) */}
+            <div className="hero-3d-plane relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
               <div
-                className="flex flex-col items-start text-left gap-4 sm:gap-5 max-w-2xl mr-auto ml-0"
+                className="hero-3d-content flex flex-col items-start text-left gap-4 sm:gap-5 max-w-2xl mr-auto ml-0"
                 style={{ color: effectiveTextColor }}
               >
                 {idx === 0 ? (

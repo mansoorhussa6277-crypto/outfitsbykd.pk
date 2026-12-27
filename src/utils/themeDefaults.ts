@@ -18,6 +18,17 @@ export function normalizeSocialUrl(raw: unknown, fallback: string): string {
   return `https://${value.replace(/^\/+/, '')}`;
 }
 
+const DUMMY_HERO_IMAGE_MARKERS = [
+  'hero_atelier_editorial_1796932376219.webp',
+  'artisanal_leather_shawl_craft_1796932377362.webp',
+];
+
+export function isDummyHeroImageUrl(url: unknown): boolean {
+  const raw = String(url || '').trim().toLowerCase();
+  if (!raw) return false;
+  return DUMMY_HERO_IMAGE_MARKERS.some((marker) => raw.includes(marker));
+}
+
 export function resolveHeroBannerSources(
   slide?: Partial<Pick<HeroSlide, 'heroBannerDesktop' | 'heroBannerMobile'>> | null
 ): {
@@ -29,8 +40,10 @@ export function resolveHeroBannerSources(
   hasMobileOwn: boolean;
   isBothEmpty: boolean;
 } {
-  const desktopRaw = String(slide?.heroBannerDesktop || '').trim();
-  const mobileRaw = String(slide?.heroBannerMobile || '').trim();
+  const rawDesktop = String(slide?.heroBannerDesktop || '').trim();
+  const rawMobile = String(slide?.heroBannerMobile || '').trim();
+  const desktopRaw = isDummyHeroImageUrl(rawDesktop) ? '' : rawDesktop;
+  const mobileRaw = isDummyHeroImageUrl(rawMobile) ? '' : rawMobile;
   const displayDesktop = desktopRaw;
   const displayMobile = mobileRaw;
   return {

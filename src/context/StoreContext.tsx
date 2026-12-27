@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { apiFetch, setCustomerMemoryToken } from '../utils/api';
 import { trackAnalyticsEvent, TRANSLATIONS } from '../utils/format';
+import { isDummyHeroImageUrl } from '../utils/themeDefaults';
 import {
   SEED_COLLECTIONS,
-  SEED_HOMEPAGE_SECTIONS,
   SEED_MENUS,
   SEED_SETTINGS,
   SEED_SHIPPING_ZONES,
@@ -166,6 +166,71 @@ function isPlainObject(value: unknown): value is Record<string, any> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function sanitizeHomepageSections(rawList: unknown): HomepageSection[] {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .filter(
+      (s: any) =>
+        isPlainObject(s) &&
+        s.type !== 'showcase_config' &&
+        s.type !== 'footer_brand' &&
+        s.type !== 'showcase_side_images'
+    )
+    .map((s: any) => {
+      if (s.type !== 'hero' || !isPlainObject(s.content)) return s as HomepageSection;
+      const content = { ...s.content } as Record<string, any>;
+      if (isDummyHeroImageUrl(content.heroBannerDesktop)) content.heroBannerDesktop = '';
+      if (isDummyHeroImageUrl(content.heroBannerMobile)) content.heroBannerMobile = '';
+      if (isDummyHeroImageUrl(content.image)) content.image = '';
+      if (Array.isArray(content.slides)) {
+        const cleanedSlides = content.slides
+          .filter(isPlainObject)
+          .map((sl: any) => {
+            const deskRaw = String(sl.heroBannerDesktop ?? sl.desktopImage ?? '').trim();
+            const mobRaw = String(sl.heroBannerMobile ?? sl.mobileImage ?? '').trim();
+            const hadDummy = isDummyHeroImageUrl(deskRaw) || isDummyHeroImageUrl(mobRaw);
+            if (!hadDummy) return sl;
+            return {
+              ...sl,
+              heroBannerDesktop: isDummyHeroImageUrl(deskRaw) ? '' : sl.heroBannerDesktop,
+              heroBannerMobile: isDummyHeroImageUrl(mobRaw) ? '' : sl.heroBannerMobile,
+              desktopImage: isDummyHeroImageUrl(sl.desktopImage) ? '' : sl.desktopImage,
+              mobileImage: isDummyHeroImageUrl(sl.mobileImage) ? '' : sl.mobileImage,
+              _wasDummy: true,
+            };
+          });
+        const realSlides = cleanedSlides.filter(
+          (sl: any) => !sl._wasDummy || Boolean(sl.heroBannerDesktop || sl.heroBannerMobile)
+        );
+        content.slides = (realSlides.length > 0 ? realSlides : cleanedSlides).map(
+          ({ _wasDummy, ...rest }: any) => rest
+        );
+      }
+      return { ...s, content } as HomepageSection;
+    });
+}
+
+function hasDummyHeroInCache(rawList: unknown): boolean {
+  if (!Array.isArray(rawList)) return false;
+  return rawList.some((s: any) => {
+    if (!isPlainObject(s) || s.type !== 'hero' || !isPlainObject(s.content)) return false;
+    if (isDummyHeroImageUrl(s.content.heroBannerDesktop) || isDummyHeroImageUrl(s.content.heroBannerMobile)) {
+      return true;
+    }
+    if (Array.isArray(s.content.slides)) {
+      return s.content.slides.some(
+        (sl: any) =>
+          isPlainObject(sl) &&
+          (isDummyHeroImageUrl(sl.heroBannerDesktop) ||
+            isDummyHeroImageUrl(sl.heroBannerMobile) ||
+            isDummyHeroImageUrl(sl.desktopImage) ||
+            isDummyHeroImageUrl(sl.mobileImage))
+      );
+    }
+    return false;
+  });
+}
+
 function readBootstrapCache(): CachedBootstrapSnapshot | null {
   try {
     const raw = window.localStorage.getItem(BOOTSTRAP_CACHE_KEY);
@@ -181,16 +246,10 @@ function readBootstrapCache(): CachedBootstrapSnapshot | null {
       Array.isArray(rawMenus.footerShop) && rawMenus.footerShop.length > 0 ? rawMenus.footerShop : SEED_MENUS.footerShop;
     const footerHelp =
       Array.isArray(rawMenus.footerHelp) && rawMenus.footerHelp.length > 0 ? rawMenus.footerHelp : SEED_MENUS.footerHelp;
-    const homepageSections =
-      Array.isArray(parsed.homepageSections) && parsed.homepageSections.length > 0
-        ? parsed.homepageSections.filter(
-            (s: any) =>
-              isPlainObject(s) &&
-              s.type !== 'showcase_config' &&
-              s.type !== 'footer_brand' &&
-              s.type !== 'showcase_side_images'
-          )
-        : SEED_HOMEPAGE_SECTIONS;
+    const poisonedWithDummyHero = hasDummyHeroInCache(parsed.homepageSections);
+    const homepageSections = poisonedWithDummyHero
+      ? []
+      : sanitizeHomepageSections(parsed.homepageSections);
     const collections =
       Array.isArray(parsed.collections) && parsed.collections.length > 0
         ? parsed.collections.filter(isPlainObject)
@@ -203,7 +262,7 @@ function readBootstrapCache(): CachedBootstrapSnapshot | null {
     return {
       settings: { ...SEED_SETTINGS, ...parsed.settings } as SiteSettings,
       menus: { header, footerShop, footerHelp },
-      homepageSections: homepageSections.length > 0 ? (homepageSections as HomepageSection[]) : SEED_HOMEPAGE_SECTIONS,
+      homepageSections,
       collections: collections.length > 0 ? (collections as Collection[]) : SEED_COLLECTIONS,
       shippingZones: shippingZones.length > 0 ? (shippingZones as ShippingZone[]) : SEED_SHIPPING_ZONES,
       saleHighlights: Array.isArray(parsed.saleHighlights) ? (parsed.saleHighlights.filter(isPlainObject) as SaleHighlight[]) : [],
@@ -246,7 +305,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   });
   const historyKeyRef = useRef<string>(getOrEnsureHistoryKey());
   const pendingScrollRef = useRef<PendingScrollAction>(null);
-  const [loadingBootstrap, setLoadingBootstrap] = useState(false);
+  const [loadingBootstrap, setLoadingBootstrap] = useState(
+    () => !(initialBootstrap?.homepageSections && initialBootstrap.homepageSections.length > 0)
+  );
   const [settings, setSettings] = useState<SiteSettings | null>(
     () => initialBootstrap?.settings || SEED_SETTINGS
   );
@@ -254,7 +315,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => (initialBootstrap?.menus?.header?.length ? initialBootstrap.menus : SEED_MENUS)
   );
   const [homepageSections, setHomepageSections] = useState<HomepageSection[]>(
-    () => (initialBootstrap?.homepageSections?.length ? initialBootstrap.homepageSections : SEED_HOMEPAGE_SECTIONS)
+    () => (initialBootstrap?.homepageSections?.length ? initialBootstrap.homepageSections : [])
   );
   const [collections, setCollections] = useState<Collection[]>(
     () => (initialBootstrap?.collections?.length ? initialBootstrap.collections : SEED_COLLECTIONS)
@@ -450,34 +511,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 ? rawMenus.footerHelp
                 : SEED_MENUS.footerHelp,
           };
-          const rawSections = Array.isArray(data.homepageSections)
-            ? data.homepageSections.filter(
-                (s: any) =>
-                  isPlainObject(s) &&
-                  s.type !== 'showcase_config' &&
-                  s.type !== 'footer_brand' &&
-                  s.type !== 'showcase_side_images'
-              )
-            : [];
+          const rawSections = sanitizeHomepageSections(data.homepageSections);
           const rawCollections = Array.isArray(data.collections) ? data.collections.filter(isPlainObject) : [];
           const rawZones = Array.isArray(data.shippingZones) ? data.shippingZones.filter(isPlainObject) : [];
           const rawSales = Array.isArray(data.saleHighlights) ? data.saleHighlights.filter(isPlainObject) : [];
-          const nextSections = rawSections.length > 0 ? (rawSections as HomepageSection[]) : SEED_HOMEPAGE_SECTIONS;
           const nextCollections = rawCollections.length > 0 ? (rawCollections as Collection[]) : SEED_COLLECTIONS;
           const nextZones = rawZones.length > 0 ? (rawZones as ShippingZone[]) : SEED_SHIPPING_ZONES;
           const nextSettings =
             Object.keys(data.settings).length > 0 ? ({ ...SEED_SETTINGS, ...data.settings } as SiteSettings) : SEED_SETTINGS;
           setSettings(nextSettings);
           setMenus(nextMenus);
-          setHomepageSections(nextSections);
+          if (rawSections.length > 0) {
+            setHomepageSections(rawSections);
+          } else if (!isFallback) {
+            setHomepageSections([]);
+          }
           setCollections(nextCollections);
           setShippingZones(nextZones);
           setSaleHighlights(rawSales as SaleHighlight[]);
-          if (!isFallback) {
+          if (!isFallback && rawSections.length > 0) {
             writeBootstrapCache({
               settings: nextSettings,
               menus: nextMenus,
-              homepageSections: nextSections,
+              homepageSections: rawSections,
               collections: nextCollections,
               shippingZones: nextZones,
               saleHighlights: rawSales as SaleHighlight[],
@@ -514,7 +570,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     setSettings((prev) => prev || SEED_SETTINGS);
     setMenus((prev) => (prev.header.length > 0 ? prev : SEED_MENUS));
-    setHomepageSections((prev) => (prev.length > 0 ? prev : SEED_HOMEPAGE_SECTIONS));
     setCollections((prev) => (prev.length > 0 ? prev : SEED_COLLECTIONS));
     setShippingZones((prev) => (prev.length > 0 ? prev : SEED_SHIPPING_ZONES));
     setLoadingBootstrap(false);
