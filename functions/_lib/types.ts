@@ -14,6 +14,9 @@ export interface Env {
   GOOGLE_API_KEY?: string;
   GOOGLE_GENAI_API_KEY?: string;
   AI_MONTHLY_BUDGET_USD?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  EMAIL_REPLY_TO?: string;
   ASSETS?: {
     fetch: (request: Request | string | URL) => Promise<Response>;
   };

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const BUILD_ID =
+  process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 12) ||
   process.env.CF_PAGES_COMMIT_SHA?.slice(0, 12) ||
   process.env.GITHUB_SHA?.slice(0, 12) ||
   `b${Date.now().toString(36)}`;

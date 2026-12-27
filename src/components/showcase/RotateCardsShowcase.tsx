@@ -920,7 +920,11 @@ export function RotateCardsShowcase({
                     style={
                       enableSway
                         ? {
-                            animation: `rotateCardGentleSway ${swayDuration}s ease-in-out ${swayDelay.toFixed(2)}s infinite`,
+                            animationName: 'rotateCardGentleSway',
+                            animationDuration: `${swayDuration}s`,
+                            animationTimingFunction: 'ease-in-out',
+                            animationDelay: `${swayDelay.toFixed(2)}s`,
+                            animationIterationCount: 'infinite',
                             animationPlayState: inView ? 'running' : 'paused',
                             willChange: 'transform',
                           }
@@ -1023,9 +1027,8 @@ export function RotateCardsShowcase({
               alt={activeCard.name}
               shadowFilter="none"
               surfaceClassName="border-0 bg-transparent"
-              paddingClassName="p-0"
-              imgClassName="object-cover object-top"
-              containerClassName="h-[260px] sm:h-[300px] max-w-[360px]"
+              paddingClassName="px-4 py-4"
+              containerClassName="h-[260px] sm:h-[300px] max-w-[400px]"
             />
 
             <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
