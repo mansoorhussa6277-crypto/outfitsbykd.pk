@@ -1094,7 +1094,7 @@ export function ShoeShowcase3D({
               ? 'opacity 680ms cubic-bezier(0.22, 1, 0.36, 1), transform 980ms cubic-bezier(0.22, 1, 0.36, 1)'
               : 'none',
           }}
-          className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]"
+          className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]"
         >
           {resolvedEyebrow}
         </p>

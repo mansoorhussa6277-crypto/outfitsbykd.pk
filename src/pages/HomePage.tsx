@@ -749,14 +749,14 @@ export function HomePage() {
                 <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-14">
                   {/* Intro Text Block Between Showcases and Collections */}
                   <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] pb-[24px] md:pb-[32px] lg:pb-[40px] text-center">
-                    <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
+                    <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
                       Outfits By KD Atelier
                     </p>
                     <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#1F2937] mt-2.5 [text-wrap:balance]">
                       {section.title || 'Tailored Silhouettes for Every Season'}
                     </h2>
                     <span className="block mx-auto my-3.5 h-[1px] w-[40px] bg-[#D1D5DB]" aria-hidden="true" />
-                    <p className="text-sm text-[#6B7280] max-w-xl mx-auto">
+                    <p className="font-subheading text-sm text-[#6B7280] max-w-xl mx-auto">
                       {section.subtitle || 'Quality fabrics crafted for comfort, quiet refinement, and everyday wear.'}
                     </p>
                   </div>
@@ -826,7 +826,7 @@ export function HomePage() {
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E4E8] pb-4">
                       <div>
                         <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                        <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                        <p className="font-subheading text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
                       </div>
                       <button
                         type="button"
@@ -858,9 +858,9 @@ export function HomePage() {
                 <section className="mx-auto max-w-[1440px] px-4 md:px-[24px]">
                   <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] px-6 py-10 sm:px-12 sm:py-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
                     <div className="space-y-2.5 max-w-xl">
-                      <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#6B7280]">Seasonal Archive · Code WELCOME10</p>
+                      <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.18em] text-[#6B7280]">Seasonal Archive · Code WELCOME10</p>
                       <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937] [text-wrap:balance]">{section.title}</h2>
-                      <p className="text-sm text-[#6B7280] leading-relaxed">{section.subtitle}</p>
+                      <p className="font-subheading text-sm text-[#6B7280] leading-relaxed">{section.subtitle}</p>
                     </div>
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
                       {section.content?.saleEndsAt && <CountdownClock targetIso={section.content.saleEndsAt} />}
@@ -885,7 +885,7 @@ export function HomePage() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E4E8] pb-4">
                       <div>
                         <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                        <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                        <p className="font-subheading text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
                       </div>
                       <Tabs
                         tabs={[
@@ -920,7 +920,7 @@ export function HomePage() {
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E4E8] pb-4">
                       <div>
                         <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                        <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                        <p className="font-subheading text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
                       </div>
                       <button
                         type="button"
@@ -957,7 +957,7 @@ export function HomePage() {
                     <div className="lg:col-span-7 space-y-5">
                       <div className="border-b border-[#E8E8E8] pb-3">
                         <h2 className="text-2xl font-semibold text-[#1F2937]">{section.title}</h2>
-                        <p className="text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                        <p className="font-subheading text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {data.reviews.slice(0, 4).map((rev) => (
@@ -984,7 +984,7 @@ export function HomePage() {
                       <div className="flex items-end justify-between border-b border-[#E8E8E8] pb-3">
                         <div>
                           <h2 className="text-2xl font-semibold text-[#1F2937]">Atelier Journal</h2>
-                          <p className="text-sm text-[#6B7280] mt-1.5">Material notes &amp; craft stories.</p>
+                          <p className="font-subheading text-sm text-[#6B7280] mt-1.5">Material notes &amp; craft stories.</p>
                         </div>
                         <button
                           type="button"

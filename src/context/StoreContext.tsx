@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { apiFetch, setCustomerMemoryToken } from '../utils/api';
 import { trackAnalyticsEvent, TRANSLATIONS } from '../utils/format';
 import { isDummyHeroImageUrl } from '../utils/themeDefaults';
+import { applyTypographyToDocument, DEFAULT_TYPOGRAPHY } from '../utils/typography';
 import {
   SEED_COLLECTIONS,
   SEED_HOMEPAGE_SECTIONS,
@@ -175,7 +176,8 @@ function sanitizeHomepageSections(rawList: unknown): HomepageSection[] {
         isPlainObject(s) &&
         s.type !== 'showcase_config' &&
         s.type !== 'footer_brand' &&
-        s.type !== 'showcase_side_images'
+        s.type !== 'showcase_side_images' &&
+        s.type !== 'typography_config'
     )
     .map((s: any) => {
       if (s.type !== 'hero' || !isPlainObject(s.content)) return s as HomepageSection;
@@ -563,6 +565,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('obkd:catalog-updated', onStoreUpdated);
     };
   }, [refreshBootstrap]);
+
+  // Apply dynamic storefront typography whenever settings load or change
+  useEffect(() => {
+    applyTypographyToDocument(settings?.typography || DEFAULT_TYPOGRAPHY);
+  }, [settings?.typography]);
 
   // Log one lightweight website visit per browser session after initial paint is idle
   useEffect(() => {

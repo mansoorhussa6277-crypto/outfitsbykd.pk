@@ -1,3 +1,7 @@
+import type { TypographySettings } from '../utils/typography';
+
+export type { TypographyRoleKey, TypographyRoleSetting, TypographySettings } from '../utils/typography';
+
 export type CurrencyCode = 'PKR' | 'USD';
 export type LangCode = 'en' | 'ur';
 
@@ -169,6 +173,7 @@ export interface SiteSettings {
   bg_image?: string;
   announcement_messages: string[];
   announcement_config?: AnnouncementConfig;
+  typography?: TypographySettings;
   contact_email: string;
   contact_phone: string;
   whatsapp_number: string;

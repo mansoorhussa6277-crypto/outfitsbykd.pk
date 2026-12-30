@@ -16,12 +16,14 @@ import {
   loadLinkedShowcaseProducts,
   loadShowcaseConfig,
   loadShowcaseSideMap,
+  loadTypographyConfig,
   resolveShowcaseSideImage,
   safeShowcaseInsert,
   safeShowcaseUpdate,
   saveFooterBrandMeta,
   saveShowcaseConfig,
   saveShowcaseSideMap,
+  saveTypographyConfig,
   selectShowcaseItems,
 } from '../../_lib/catalog';
 import { buildClearCookie, buildSetCookie, corsHeaders, errorJson, json, readJsonBody, safeJsonParse, slugify, withErrorHandling } from '../../_lib/http';
@@ -2516,6 +2518,19 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     return json({ ok: true }, 200, {}, ctx.request);
   }
 
+  if (sub === 'typography' && method === 'GET') {
+    const typography = await loadTypographyConfig(ctx.env);
+    return json({ ok: true, typography }, 200, {}, ctx.request);
+  }
+
+  if (sub === 'typography' && (method === 'PUT' || method === 'PATCH')) {
+    const body = await readJsonBody<Record<string, unknown>>(ctx.request);
+    const payload = body?.typography && typeof body.typography === 'object' ? body.typography : body;
+    const typography = await saveTypographyConfig(ctx.env, payload);
+    await recordAudit(ctx.env, staff, 'update_typography', 'site_settings', 'typography_config');
+    return json({ ok: true, typography }, 200, {}, ctx.request);
+  }
+
   if (parts[0] === 'menus' && parts[1] && parts[2] === 'items' && method === 'PUT') {
     const menuId = Number(parts[1]);
     if (!Number.isFinite(menuId) || menuId <= 0) {
@@ -2614,6 +2629,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         announcementConfig,
         announcementBar: { messages: announcementMessages, config: announcementConfig },
         bgImage: siteRow.bg_image || '',
+        typography: siteRow.typography || SEED_SETTINGS.typography,
         blogPosts,
         menus,
         menuItems,
@@ -2684,6 +2700,9 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         footer_logo_url: body.footer_logo_url !== undefined ? String(body.footer_logo_url ?? '') : undefined,
         footer_logo_text: body.footer_logo_text !== undefined ? String(body.footer_logo_text ?? '') : undefined,
       });
+    }
+    if (body.typography && typeof body.typography === 'object') {
+      await saveTypographyConfig(ctx.env, body.typography);
     }
     const freshSettings = await getAllSettings(ctx.env);
     await recordAudit(ctx.env, staff, 'update_settings', 'site_settings', '1');

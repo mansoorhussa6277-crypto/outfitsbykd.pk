@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-heading: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-subheading: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-primary: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-urdu: "Noto Nastaliq Urdu", serif;
 }
@@ -17,11 +20,23 @@
   --accent: #1F2937;
   --success: #15803D;
   --danger: #DC2626;
+  --font-primary: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-subheading: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
+  --primary-weight: 400;
+  --primary-tracking: 0em;
+  --primary-scale: 1;
+  --heading-weight: 600;
+  --heading-tracking: -0.015em;
+  --heading-scale: 1.08;
+  --subheading-weight: 500;
+  --subheading-tracking: 0.02em;
+  --subheading-scale: 1;
 }
 
 @layer base {
   html {
-    font-family: var(--font-sans);
+    font-family: var(--font-primary);
     scroll-behavior: auto;
     color-scheme: light;
     background-color: var(--bg);
@@ -31,19 +46,58 @@
   body {
     background-color: var(--bg);
     color: var(--text);
-    font-family: var(--font-sans);
-    letter-spacing: 0.005em;
+    font-family: var(--font-primary);
+    font-weight: var(--primary-weight);
+    letter-spacing: var(--primary-tracking);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
-  h1, h2, h3, .font-display {
-    font-family: var(--font-sans);
+  h1, h2, .font-display, .font-heading {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
+
+  h3, h4, h5, h6, .font-subheading {
+    font-family: var(--font-subheading);
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Storefront dynamic typography role rules (excluded from Admin Console so tables/forms stay crisp) */
+:where(body:not(:has(.admin-theme))) {
+  font-size: calc(16px * var(--primary-scale, 1));
+  --text-xs: calc(0.75rem * var(--primary-scale, 1));
+  --text-sm: calc(0.875rem * var(--primary-scale, 1));
+  --text-base: calc(1rem * var(--primary-scale, 1));
+  --text-lg: calc(1.125rem * var(--subheading-scale, 1));
+  --text-xl: calc(1.25rem * var(--subheading-scale, 1));
+  --text-2xl: calc(1.5rem * var(--heading-scale, 1));
+  --text-3xl: calc(1.875rem * var(--heading-scale, 1));
+  --text-4xl: calc(2.25rem * var(--heading-scale, 1));
+  --text-5xl: calc(3rem * var(--heading-scale, 1));
+  --text-6xl: calc(3.75rem * var(--heading-scale, 1));
+}
+
+:where(h1, h2, .font-display, .font-heading):not(:is(.admin-theme, .admin-theme *, .admin-theme-modal, .admin-theme-modal *, [data-typo-preview] *)) {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.1;
+}
+
+:where(h3, h4, h5, h6, .font-subheading):not(:is(.admin-theme, .admin-theme *, .admin-theme-modal, .admin-theme-modal *, [data-typo-preview] *)) {
+  font-family: var(--font-subheading);
+  font-weight: var(--subheading-weight);
+  letter-spacing: var(--subheading-tracking);
+}
+
+:where(body, .font-primary, .font-sans):not(:is(.admin-theme, .admin-theme *, .admin-theme-modal, .admin-theme-modal *, [data-typo-preview] *)) {
+  font-family: var(--font-primary);
+  letter-spacing: var(--primary-tracking);
 }
 
 .keep-round {
@@ -451,20 +505,53 @@
   color-scheme: light;
   background-color: #F7F7F8;
   color: #1F2937;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  --font-primary: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-subheading: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+  --text-6xl: 3.75rem;
 }
 
 .admin-theme-modal {
   color-scheme: light;
   color: #1F2937;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  --font-primary: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-subheading: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+  --text-6xl: 3.75rem;
 }
 
-:is(.admin-theme, .admin-theme-modal) h1,
-:is(.admin-theme, .admin-theme-modal) h2,
-:is(.admin-theme, .admin-theme-modal) h3,
-:is(.admin-theme, .admin-theme-modal) .font-display {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+:is(.admin-theme, .admin-theme-modal) h1:not([data-typo-preview] *),
+:is(.admin-theme, .admin-theme-modal) h2:not([data-typo-preview] *),
+:is(.admin-theme, .admin-theme-modal) h3:not([data-typo-preview] *),
+:is(.admin-theme, .admin-theme-modal) h4:not([data-typo-preview] *),
+:is(.admin-theme, .admin-theme-modal) .font-display:not([data-typo-preview] *) {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 :is(.admin-theme, .admin-theme-modal) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),

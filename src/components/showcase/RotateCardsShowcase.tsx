@@ -768,13 +768,13 @@ export function RotateCardsShowcase({
       className="relative w-full overflow-hidden bg-transparent text-[#1F2937] pt-8 md:pt-12 pb-12 md:pb-16 select-none focus:outline-none"
     >
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] text-center mb-4 md:mb-6">
-        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
+        <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
           {resolvedEyebrow}
         </p>
         <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937] [text-wrap:balance]">
           {resolvedHeading}
         </h2>
-        <p className="mt-1.5 text-xs text-[#6B7280]">{resolvedSubtitle}</p>
+        <p className="font-subheading mt-1.5 text-xs text-[#6B7280]">{resolvedSubtitle}</p>
       </div>
 
       <div className="relative z-10 w-full">

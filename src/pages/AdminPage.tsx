@@ -27,6 +27,7 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Type,
   Upload,
   Users,
   Warehouse,
@@ -129,6 +130,7 @@ type AdminTab =
   | 'discounts'
   | 'reviews'
   | 'marketing'
+  | 'typography'
   | 'theme'
   | 'ai-editor';
 
@@ -147,6 +149,7 @@ const ADMIN_TAB_SET = new Set<AdminTab>([
   'discounts',
   'reviews',
   'marketing',
+  'typography',
   'theme',
   'ai-editor',
 ]);
@@ -440,7 +443,7 @@ export function AdminPage() {
         ]);
         setOrders(oRes.orders || []);
         setReturnsList(rRes.returns || []);
-      } else if (tab === 'hero' || tab === 'theme') {
+      } else if (tab === 'hero' || tab === 'theme' || tab === 'typography') {
         setContentData(await apiFetch('/api/admin/content', { authScope: 'admin' }));
       } else if (tab === 'settings') {
         const [setRes, scRes] = await Promise.all([
@@ -731,6 +734,7 @@ export function AdminPage() {
     { id: 'discounts', label: 'Discounts', icon: Percent },
     { id: 'reviews', label: 'Reviews', icon: MessageSquare },
     { id: 'marketing', label: 'Marketing', icon: Mail },
+    { id: 'typography', label: 'Typography', icon: Type },
     { id: 'theme', label: 'Theme & Sections', icon: Palette },
     ...(staff.role === 'owner' || staff.role === 'manager'
       ? [{ id: 'ai-editor' as AdminTab, label: 'AI Website Editor', icon: BarChart3 }]
@@ -1413,9 +1417,9 @@ export function AdminPage() {
             />
           )}
 
-          {/* 6. HERO BANNER & 14. THEME & SECTIONS */}
-          {(tab === 'hero' || tab === 'theme') && !contentData && <PanelSkeleton />}
-          {(tab === 'hero' || tab === 'theme') && contentData && (
+          {/* 6. HERO BANNER, TYPOGRAPHY & 14. THEME & SECTIONS */}
+          {(tab === 'hero' || tab === 'theme' || tab === 'typography') && !contentData && <PanelSkeleton />}
+          {(tab === 'hero' || tab === 'theme' || tab === 'typography') && contentData && (
             <ThemeCustomizer
               contentData={contentData}
               setContentData={setContentData}
@@ -1425,7 +1429,7 @@ export function AdminPage() {
               refreshBootstrap={refreshBootstrap}
               loadTab={loadTab}
               showToast={showToast}
-              initialPanel={tab === 'hero' ? 'banner' : 'sections'}
+              initialPanel={tab === 'hero' ? 'banner' : tab === 'typography' ? 'typography' : 'sections'}
             />
           )}
 

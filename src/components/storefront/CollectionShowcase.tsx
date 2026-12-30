@@ -2279,14 +2279,14 @@ export function CollectionShowcase({
     >
 
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-8 md:pt-10 pb-2 text-center">
-        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
+        <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
           {eyebrow !== undefined ? eyebrow : (liveConfig.dressEyebrow || DEFAULT_DRESS_EYEBROW)}
         </p>
         <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]">
           {(heading !== undefined ? heading : liveConfig.dressHeading) || DEFAULT_DRESS_HEADING}
         </h2>
         <p
-          className={`mt-2 text-xs text-[#6B7280] transition-opacity duration-500 ${
+          className={`font-subheading mt-2 text-xs text-[#6B7280] transition-opacity duration-500 ${
             hasInteracted ? 'opacity-80' : 'opacity-100'
           }`}
         >

@@ -1,6 +1,7 @@
 import type { Env } from './types';
 import { getSupabaseAdmin, isSupabaseConfigured, must, STORAGE_BUCKET } from './supabase';
 import { safeJsonParse } from './http';
+import { DEFAULT_TYPOGRAPHY, normalizeTypography, type TypographySettings } from '../../src/utils/typography';
 
 const SIDE_MAP_OBJECT = 'showcase-meta/side-images.json';
 const SHOWCASE_CONFIG_OBJECT = 'showcase-meta/config.json';
@@ -47,7 +48,7 @@ export const STARTER_SHOWCASE_SIDE_BY_KEY: Record<string, string> = {
   'kd-sandstone-kaftan-06': '/src/assets/images/cutout_espresso_side.webp',
 };
 
-export const INTERNAL_SECTION_TYPES = new Set(['showcase_config', 'footer_brand', 'showcase_side_images']);
+export const INTERNAL_SECTION_TYPES = new Set(['showcase_config', 'footer_brand', 'showcase_side_images', 'typography_config']);
 
 export interface FooterBrandMeta {
   footer_logo_url: string;
@@ -246,6 +247,25 @@ export async function saveFooterBrandMeta(env: Env, updates: Partial<FooterBrand
       updates.footer_logo_text !== undefined ? String(updates.footer_logo_text || '').trim() : current.footer_logo_text,
   };
   await saveInternalConfigRow(env, 'footer_brand', 'Footer Brand Config', next, 998);
+  return next;
+}
+
+export async function loadTypographyConfig(env: Env): Promise<TypographySettings> {
+  const fromDb = await loadInternalConfigRow<TypographySettings>(env, 'typography_config');
+  if (!fromDb) return { ...DEFAULT_TYPOGRAPHY, heading: { ...DEFAULT_TYPOGRAPHY.heading }, subheading: { ...DEFAULT_TYPOGRAPHY.subheading }, primary: { ...DEFAULT_TYPOGRAPHY.primary } };
+  return normalizeTypography(fromDb);
+}
+
+export async function saveTypographyConfig(env: Env, updates: unknown): Promise<TypographySettings> {
+  const current = await loadTypographyConfig(env);
+  const raw = updates && typeof updates === 'object' ? (updates as Record<string, any>) : {};
+  const merged = {
+    heading: raw.heading ? { ...current.heading, ...raw.heading } : current.heading,
+    subheading: raw.subheading ? { ...current.subheading, ...raw.subheading } : current.subheading,
+    primary: raw.primary ? { ...current.primary, ...raw.primary } : current.primary,
+  };
+  const next = normalizeTypography(merged);
+  await saveInternalConfigRow(env, 'typography_config', 'Storefront Typography Config', next, 996);
   return next;
 }
 
@@ -535,14 +555,16 @@ export async function loadLinkedShowcaseProducts(env: Env, rows: any[]): Promise
 export async function getAllSettings(env: Env): Promise<Record<string, any>> {
   if (!isSupabaseConfigured(env)) return {};
   try {
-    const [{ data, error }, footerMeta] = await Promise.all([
+    const [{ data, error }, footerMeta, typography] = await Promise.all([
       getSupabaseAdmin(env).from('site_settings').select('*').eq('id', 1).maybeSingle(),
       loadFooterBrandMeta(env),
+      loadTypographyConfig(env),
     ]);
     if (error || !data) {
       return {
         footer_logo_url: footerMeta.footer_logo_url,
         footer_logo_text: footerMeta.footer_logo_text,
+        typography,
       };
     }
     const row = data as Record<string, any>;
@@ -565,6 +587,7 @@ export async function getAllSettings(env: Env): Promise<Record<string, any>> {
       bank_details: safeJsonParse<Record<string, any>>(row.bank_details, {}),
       footer_logo_url: footerMeta.footer_logo_url,
       footer_logo_text: footerMeta.footer_logo_text,
+      typography,
     };
   } catch {
     return {};

@@ -9,6 +9,7 @@ import type {
   ShowcaseDress,
   SiteSettings,
 } from '../types/store';
+import { DEFAULT_TYPOGRAPHY } from '../utils/typography';
 
 const SEED_ISO = '2026-01-15T10:00:00.000Z';
 
@@ -31,6 +32,7 @@ export const SEED_SETTINGS: SiteSettings = {
     bg_color: '#18181B',
     text_color: '#FAF9F6',
   },
+  typography: DEFAULT_TYPOGRAPHY,
   contact_email: 'mansoorbalti112@gmail.com',
   contact_phone: '+923709317114',
   whatsapp_number: '923709317114',

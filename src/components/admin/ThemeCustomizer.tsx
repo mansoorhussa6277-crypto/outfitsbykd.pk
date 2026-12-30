@@ -27,8 +27,10 @@ import {
   normalizeHeroConfig,
   resolveHeroBannerSources,
 } from '../../utils/themeDefaults';
+import { applyTypographyToDocument, normalizeTypography, type TypographySettings } from '../../utils/typography';
 import type { AnnouncementConfig, HeroSlide, HeroSliderSettings } from '../../types/store';
 import { AdminBadge, AdminButton, AdminCard, AdminConfirmDialog, AdminInput, AdminSectionHeader } from './AdminUI';
+import { TypographyPanel } from './TypographyPanel';
 
 interface ThemeCustomizerProps {
   contentData: {
@@ -39,6 +41,7 @@ interface ThemeCustomizerProps {
     menuItems: any[];
     announcementMessages?: string[];
     announcementConfig?: AnnouncementConfig;
+    typography?: TypographySettings;
     bgImage?: string;
   };
   setContentData: React.Dispatch<React.SetStateAction<any>>;
@@ -51,7 +54,7 @@ interface ThemeCustomizerProps {
   refreshBootstrap: () => Promise<void>;
   loadTab: () => void;
   showToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
-  initialPanel?: 'banner' | 'sections' | 'announcement' | 'footer';
+  initialPanel?: 'banner' | 'sections' | 'typography' | 'announcement' | 'footer';
 }
 
 const SECTION_LABELS: Record<string, string> = {
@@ -85,7 +88,11 @@ export function ThemeCustomizer({
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [previewSlideIdx, setPreviewSlideIdx] = useState(0);
-  const [activePanel, setActivePanel] = useState<'banner' | 'sections' | 'announcement' | 'footer'>(initialPanel);
+  const [activePanel, setActivePanel] = useState<'banner' | 'sections' | 'typography' | 'announcement' | 'footer'>(initialPanel);
+  const [typographyLocal, setTypographyLocal] = useState<TypographySettings>(() =>
+    normalizeTypography(contentData.typography || settings?.typography)
+  );
+  const [savingTypography, setSavingTypography] = useState(false);
 
   useEffect(() => {
     setActivePanel(initialPanel);
@@ -129,6 +136,7 @@ export function ThemeCustomizer({
     setMenuItemsLocal(contentData.menuItems || []);
     if (contentData.announcementMessages) setAnnMessages(contentData.announcementMessages);
     if (contentData.announcementConfig) setAnnConfig(contentData.announcementConfig);
+    if (contentData.typography) setTypographyLocal(normalizeTypography(contentData.typography));
   }, [contentData]);
 
   useEffect(() => {
@@ -314,6 +322,12 @@ export function ThemeCustomizer({
         }),
       });
 
+      const typoRes = await apiFetch<{ ok: boolean; typography?: TypographySettings }>('/api/admin/typography', {
+        method: 'PUT',
+        authScope: 'admin',
+        body: JSON.stringify({ typography: typographyLocal }),
+      });
+
       const footerShopMenu = findMenuByAliases(contentData.menus, ['footer_shop', 'footer-shop']);
       const footerHelpMenu = findMenuByAliases(contentData.menus, ['footer_help', 'footer-help']);
       let nextMenuItems = [...menuItemsLocal];
@@ -343,6 +357,11 @@ export function ThemeCustomizer({
       setMenuItemsLocal(nextMenuItems);
       if (Array.isArray(annRes?.announcementMessages)) setAnnMessages(annRes.announcementMessages);
       if (annRes?.announcementConfig) setAnnConfig(annRes.announcementConfig);
+      if (typoRes?.typography) {
+        const nextTypo = normalizeTypography(typoRes.typography);
+        setTypographyLocal(nextTypo);
+        applyTypographyToDocument(nextTypo);
+      }
 
       skipNextContentSyncRef.current = true;
       setContentData((prev: any) => ({
@@ -353,6 +372,7 @@ export function ThemeCustomizer({
           ? annRes.announcementMessages
           : prev?.announcementMessages,
         announcementConfig: annRes?.announcementConfig || prev?.announcementConfig,
+        typography: typoRes?.typography ? normalizeTypography(typoRes.typography) : prev?.typography,
       }));
 
       try {
@@ -368,6 +388,36 @@ export function ThemeCustomizer({
       showToast(err.message || 'Failed to save theme changes', 'error');
     } finally {
       setSavingAll(false);
+    }
+  };
+
+  const handleSaveTypographyOnly = async (nextOverride?: TypographySettings) => {
+    const payload = normalizeTypography(nextOverride || typographyLocal);
+    setSavingTypography(true);
+    try {
+      const res = await apiFetch<{ ok: boolean; typography?: TypographySettings }>('/api/admin/typography', {
+        method: 'PUT',
+        authScope: 'admin',
+        body: JSON.stringify({ typography: payload }),
+      });
+      const persisted = normalizeTypography(res?.typography || payload);
+      setTypographyLocal(persisted);
+      applyTypographyToDocument(persisted);
+      skipNextContentSyncRef.current = true;
+      setContentData((prev: any) => ({ ...prev, typography: persisted }));
+      try {
+        window.localStorage.removeItem('obkd_bootstrap_cache_v1');
+        window.localStorage.removeItem('obkd_home_cache_v1');
+      } catch {
+        // ignore storage errors
+      }
+      await refreshBootstrap();
+      window.dispatchEvent(new Event('obkd:catalog-updated'));
+      showToast('Typography saved and published live', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to save typography', 'error');
+    } finally {
+      setSavingTypography(false);
     }
   };
 
@@ -417,8 +467,18 @@ export function ThemeCustomizer({
     <div className="space-y-6 admin-fade-in">
       <AdminSectionHeader
         eyebrow="Storefront Visuals"
-        title={activePanel === 'banner' ? 'Hero Banner Manager' : 'Theme, Sections & Navigation'}
-        subtitle="Upload separate Desktop and Mobile hero banners, tune overlay framing, and configure homepage sections."
+        title={
+          activePanel === 'banner'
+            ? 'Hero Banner Manager'
+            : activePanel === 'typography'
+              ? 'Typography'
+              : 'Theme, Sections & Navigation'
+        }
+        subtitle={
+          activePanel === 'typography'
+            ? 'Customize Primary Text, Headings, and Subheadings independently with modern 2026 e-commerce font pairings.'
+            : 'Upload separate Desktop and Mobile hero banners, tune overlay framing, and configure homepage sections.'
+        }
         actions={
           <>
             <AdminButton type="button" size="sm" variant="outline" onClick={() => setResetConfirmOpen(true)}>
@@ -434,6 +494,7 @@ export function ThemeCustomizer({
       />
 
       {/* LIVE STOREFRONT PREVIEW */}
+      {activePanel !== 'typography' && (
       <AdminCard className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -621,11 +682,13 @@ export function ThemeCustomizer({
           </div>
         </div>
       </AdminCard>
+      )}
 
       {/* Sub-navigation pills */}
       <div className="flex flex-wrap gap-2">
         {[
           { id: 'banner', label: `Hero Banner Slides (${slides.length})` },
+          { id: 'typography', label: 'Typography' },
           { id: 'announcement', label: 'Announcement Bar & Backdrop' },
           { id: 'sections', label: 'Homepage Sections & Journal' },
           { id: 'footer', label: 'Footer Links' },
@@ -1708,6 +1771,16 @@ export function ThemeCustomizer({
             </div>
           )}
         </AdminCard>
+      )}
+
+      {/* PANEL: TYPOGRAPHY */}
+      {activePanel === 'typography' && (
+        <TypographyPanel
+          value={typographyLocal}
+          onChange={setTypographyLocal}
+          onSave={handleSaveTypographyOnly}
+          saving={savingTypography || savingAll}
+        />
       )}
 
       <AdminConfirmDialog
