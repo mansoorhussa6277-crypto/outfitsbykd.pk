@@ -765,16 +765,16 @@ export function RotateCardsShowcase({
       data-reveal-cycle={enterCycle}
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      className="relative w-full overflow-hidden bg-transparent text-[#1F2937] pt-8 md:pt-12 pb-12 md:pb-16 select-none focus:outline-none"
+      className="relative w-full overflow-hidden bg-transparent text-[var(--text)] store-section select-none focus:outline-none"
     >
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] text-center mb-4 md:mb-6">
-        <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
+        <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[var(--text-muted)]">
           {resolvedEyebrow}
         </p>
-        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937] [text-wrap:balance]">
+        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text)] [text-wrap:balance]">
           {resolvedHeading}
         </h2>
-        <p className="font-subheading mt-1.5 text-xs text-[#6B7280]">{resolvedSubtitle}</p>
+        <p className="font-subheading mt-1.5 text-xs text-[var(--text-muted)]">{resolvedSubtitle}</p>
       </div>
 
       <div className="relative z-10 w-full">
@@ -990,7 +990,7 @@ export function RotateCardsShowcase({
                         borderWidth: 0,
                         pointerEvents: isVisibleSlot ? 'auto' : 'none',
                       }}
-                      className="h-full w-full overflow-hidden bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F2937] focus-visible:ring-offset-2"
+                      className="h-full w-full overflow-hidden bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dark)] focus-visible:ring-offset-2"
                     >
                       {imgFailed ? (
                         <span
@@ -1027,11 +1027,11 @@ export function RotateCardsShowcase({
       {activeCard && (
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] mt-6 sm:mt-8 flex flex-col items-center gap-4">
           <div className="inline-flex items-baseline gap-2.5 tabular-nums">
-            <p className="text-lg sm:text-xl font-semibold text-[#1F2937]">
+            <p className="text-lg sm:text-xl font-semibold text-[var(--text)]">
               {formatMoney(activeEffectivePrice, currency)}
             </p>
             {activeComparePrice && (
-              <span className="text-xs sm:text-sm text-[#6B7280] line-through">
+              <span className="text-xs sm:text-sm text-[var(--text-muted)] line-through">
                 {formatMoney(activeComparePrice, currency)}
               </span>
             )}
@@ -1049,8 +1049,8 @@ export function RotateCardsShowcase({
                   onClick={() => rotateTo(idx)}
                   className={`h-1.5 rounded-full transition-[transform,opacity,background-color] duration-300 cursor-pointer ${
                     idx === activeIndex
-                      ? 'w-7 bg-[#1F2937]'
-                      : 'w-2 bg-[#D1D5DB] hover:bg-[#6B7280]'
+                      ? 'w-7 bg-[var(--dark)]'
+                      : 'w-2 bg-[var(--border)] hover:bg-[var(--text-muted)]'
                   }`}
                 />
               ))}
@@ -1076,13 +1076,13 @@ export function RotateCardsShowcase({
               containerClassName="h-[260px] sm:h-[300px] max-w-[400px]"
             />
 
-            <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
+            <div className="flex items-baseline justify-between gap-4 border-b border-[var(--border)] pb-4">
               <div className="inline-flex items-baseline gap-2.5 tabular-nums">
-                <span className="text-2xl font-semibold text-[#1F2937]">
+                <span className="text-2xl font-semibold text-[var(--text)]">
                   {formatMoney(activeEffectivePrice, currency)}
                 </span>
                 {activeComparePrice && (
-                  <span className="text-sm text-[#6B7280] line-through">
+                  <span className="text-sm text-[var(--text-muted)] line-through">
                     {formatMoney(activeComparePrice, currency)}
                   </span>
                 )}
@@ -1092,10 +1092,10 @@ export function RotateCardsShowcase({
             {activeOptionSet.colors.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                  <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     Select Color{selectedColor ? ` · ${selectedColor}` : ''}
                   </span>
-                  {colorPrompt && <span className="text-[#DC2626] font-medium">Please select a color</span>}
+                  {colorPrompt && <span className="text-[var(--text)] font-medium underline">Please select a color</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {activeOptionSet.colors.map((colorName) => {
@@ -1110,12 +1110,12 @@ export function RotateCardsShowcase({
                           setSelectedColor(colorName);
                           setColorPrompt(false);
                         }}
-                        className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors inline-flex items-center gap-2 cursor-pointer ${
+                        className={`min-h-[40px] rounded-[var(--radius)] px-3 py-1.5 text-xs font-medium border transition-colors inline-flex items-center gap-2 cursor-pointer ${
                           active
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                             : colorPrompt
-                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                            ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                            : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                         }`}
                       >
                         {hex && (
@@ -1137,10 +1137,10 @@ export function RotateCardsShowcase({
             {activeOptionSet.sizes.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                  <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     Select Size{selectedSize ? ` · ${selectedSize}` : ''}
                   </span>
-                  {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
+                  {sizePrompt && <span className="text-[var(--text)] font-medium underline">Please select a size</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {activeOptionSet.sizes.map((size) => {
@@ -1153,12 +1153,12 @@ export function RotateCardsShowcase({
                           setSelectedSize(size);
                           setSizePrompt(false);
                         }}
-                        className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold tabular-nums border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`min-w-[50px] min-h-[44px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-semibold tabular-nums border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                             : sizePrompt
-                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                            ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                            : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                         }`}
                       >
                         {size}
@@ -1174,11 +1174,11 @@ export function RotateCardsShowcase({
               return (
                 <div key={opt.name} className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                       Select {opt.name}{extraSelections[opt.name] ? ` · ${extraSelections[opt.name]}` : ''}
                     </span>
                     {showExtraPrompt && (
-                      <span className="text-[#DC2626] font-medium">Please select {opt.name.toLowerCase()}</span>
+                      <span className="text-[var(--text)] font-medium underline">Please select {opt.name.toLowerCase()}</span>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1192,12 +1192,12 @@ export function RotateCardsShowcase({
                             setExtraSelections((prev) => ({ ...prev, [opt.name]: val }));
                             setExtraPrompts((prev) => ({ ...prev, [opt.name]: false }));
                           }}
-                          className={`min-h-[40px] rounded-lg px-3.5 py-2 text-xs font-medium border transition-colors cursor-pointer ${
+                          className={`min-h-[40px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-medium border transition-colors cursor-pointer ${
                             active
-                              ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                              ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                               : showExtraPrompt
-                              ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                              : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                              ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                              : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                           }`}
                         >
                           {val}
@@ -1209,13 +1209,13 @@ export function RotateCardsShowcase({
               );
             })}
 
-            <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
+            <div className="border-t border-[var(--border)] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={Boolean(bagSnapshot)}
                   onClick={handleBuyNow}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[var(--white)] hover:bg-[#2a2a2a] hover:border-[#2a2a2a] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {bagSnapshot ? 'Packing...' : 'Buy Now'}
                 </button>
@@ -1224,7 +1224,7 @@ export function RotateCardsShowcase({
                   type="button"
                   disabled={Boolean(bagSnapshot)}
                   onClick={handleAddToCart}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:bg-[var(--off-white)] inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                   <span>Add to Cart</span>
@@ -1237,15 +1237,15 @@ export function RotateCardsShowcase({
                   if (!validateCardOptions()) return;
                   openWhatsappTab(whatsappUrl);
                 }}
-                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
+                className="w-full min-h-[46px] rounded-[var(--radius)] inline-flex items-center justify-center gap-2 border border-[var(--dark)] bg-transparent px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text)] hover:bg-[var(--off-white)] transition-colors cursor-pointer"
               >
-                <MessageCircle className="h-4 w-4 text-[#15803D]" />
+                <MessageCircle className="h-4 w-4 text-[var(--dark)]" />
                 <span>Order on WhatsApp</span>
               </button>
             </div>
 
             {activeCard.description && (
-              <p className="border-t border-[#E8E8E8] pt-4 text-xs leading-relaxed text-[#6B7280]">
+              <p className="border-t border-[var(--border)] pt-4 text-xs leading-relaxed text-[var(--text-muted)]">
                 {activeCard.description}
               </p>
             )}

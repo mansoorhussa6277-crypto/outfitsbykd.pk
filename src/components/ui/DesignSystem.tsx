@@ -57,18 +57,18 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,border-color,color,opacity,transform] duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F2937] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer';
+    'inline-flex items-center justify-center gap-2 rounded-[var(--radius)] font-medium transition-[background-color,border-color,color,opacity,transform] duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dark)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer';
   const sizes = {
     sm: 'px-3.5 py-2 text-xs min-h-[36px]',
     md: 'px-5 py-2.5 text-xs sm:text-sm min-h-[42px]',
     lg: 'px-7 py-3.5 text-xs sm:text-sm min-h-[48px] tracking-[0.06em]',
   };
   const variants = {
-    primary: 'border border-[#1F2937] bg-[#1F2937] text-white hover:bg-[#374151] hover:border-[#374151]',
-    secondary: 'border border-[#E8E8E8] bg-[#F7F7F8] text-[#1F2937] hover:bg-[#EFEFEF] hover:border-[#D1D5DB]',
-    outline: 'border border-[#E8E8E8] bg-white text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB]',
-    ghost: 'border border-transparent bg-transparent text-[#6B7280] hover:bg-[#F7F7F8] hover:text-[#1F2937]',
-    danger: 'border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#FEE2E2]',
+    primary: 'border border-[var(--dark)] bg-[var(--dark)] text-[var(--white)] hover:opacity-90',
+    secondary: 'border border-[var(--dark)] bg-transparent text-[var(--text)] hover:bg-[var(--off-white)]',
+    outline: 'border border-[var(--dark)] bg-transparent text-[var(--text)] hover:bg-[var(--off-white)]',
+    ghost: 'border border-transparent bg-transparent text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)]',
+    danger: 'border border-[var(--border)] bg-[var(--beige)] text-[var(--text)] hover:bg-[var(--off-white)]',
   };
   return (
     <button className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} {...rest}>
@@ -88,18 +88,18 @@ export function Input({ label, error, className = '', labelClassName = '', id, .
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className={`block text-xs font-medium text-[#374151] ${labelClassName}`.trim()}>
+        <label htmlFor={inputId} className={`block text-xs font-medium text-[var(--text)] ${labelClassName}`.trim()}>
           {label}
         </label>
       )}
       <input
         id={inputId}
-        className={`w-full rounded-lg border border-[#E8E8E8] bg-white px-3.5 py-2.5 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none min-h-[42px] transition-colors ${
-          error ? 'border-[#DC2626]' : ''
+        className={`w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/65 focus:border-[var(--dark)] focus:outline-none min-h-[42px] transition-colors ${
+          error ? 'border-[var(--dark)]' : ''
         } ${className}`}
         {...rest}
       />
-      {error && <p className="text-xs text-[#DC2626]">{error}</p>}
+      {error && <p className="text-xs font-medium text-[var(--text)]">{error}</p>}
     </div>
   );
 }
@@ -112,14 +112,14 @@ export function Badge({
   tone?: 'neutral' | 'accent' | 'warning' | 'danger' | 'success';
 }) {
   const tones = {
-    neutral: 'text-[#4B5563] border-[#E5E7EB] bg-[#F3F4F6]',
-    accent: 'text-[#1F2937] border-[#D1D5DB] bg-[#F7F7F8]',
-    warning: 'text-[#4B5563] border-[#D1D5DB] bg-[#F3F4F6]',
-    danger: 'text-[#DC2626] border-[#FECACA] bg-[#FEF2F2]',
-    success: 'text-[#15803D] border-[#BBF7D0] bg-[#ECFDF5]',
+    neutral: 'text-[var(--text-muted)] border-[var(--border)] bg-[var(--off-white)]',
+    accent: 'text-[var(--white)] border-[var(--dark)] bg-[var(--dark)]',
+    warning: 'text-[var(--text)] border-[var(--border)] bg-[var(--beige)]',
+    danger: 'text-[var(--text)] border-[var(--dark)] bg-[var(--beige)]',
+    success: 'text-[var(--text)] border-[var(--border)] bg-[var(--off-white)]',
   };
   return (
-    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider border ${tones[tone]}`}>
+    <span className={`inline-flex items-center rounded-[calc(var(--radius)/2)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider border ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -127,18 +127,18 @@ export function Badge({
 
 export function RatingStars({ rating, count }: { rating: number; count?: number }) {
   return (
-    <div className="inline-flex items-center gap-1.5 text-xs text-[#6B7280]">
-      <div className="flex items-center gap-0.5 text-[#1F2937]" aria-label={`Rated ${rating} out of 5`}>
+    <div className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+      <div className="flex items-center gap-0.5 text-[var(--dark)]" aria-label={`Rated ${rating} out of 5`}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Star
             key={n}
-            className={`h-3.5 w-3.5 ${n <= Math.round(rating) ? 'fill-[#1F2937] text-[#1F2937]' : 'text-[#D1D5DB]'}`}
+            className={`h-3.5 w-3.5 ${n <= Math.round(rating) ? 'fill-[var(--dark)] text-[var(--dark)]' : 'text-[var(--border)]'}`}
             strokeWidth={1.5}
           />
         ))}
       </div>
-      <span className="tabular-nums font-medium text-[#1F2937]">{rating > 0 ? rating.toFixed(1) : 'New'}</span>
-      {count !== undefined && count > 0 && <span className="text-[#6B7280] tabular-nums">({count})</span>}
+      <span className="tabular-nums font-medium text-[var(--text)]">{rating > 0 ? rating.toFixed(1) : 'New'}</span>
+      {count !== undefined && count > 0 && <span className="text-[var(--text-muted)] tabular-nums">({count})</span>}
     </div>
   );
 }
@@ -161,14 +161,14 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 md:backdrop-blur-[2px]" role="dialog" aria-modal="true">
       <div className="fixed inset-0" onClick={onClose} />
-      <div className={`relative z-10 w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-2xl border border-[#E8E8E8] bg-white text-[#1F2937] shadow-xl`}>
-        <div className="flex items-center justify-between border-b border-[#E8E8E8] bg-white px-6 py-4 sticky top-0 z-10">
-          <h3 className="text-lg font-semibold text-[#1F2937]">{title || ''}</h3>
+      <div className={`relative z-10 w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-[var(--text)] shadow-[var(--shadow-hover)]`}>
+        <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--white)] px-6 py-4 sticky top-0 z-10">
+          <h3 className="text-lg font-semibold text-[var(--text)]">{title || ''}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-2 text-[#6B7280] hover:bg-[#F7F7F8] hover:text-[#1F2937] transition-colors cursor-pointer"
+            className="rounded-[var(--radius)] p-2 text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -197,17 +197,17 @@ export function Drawer({
     <div className="fixed inset-0 z-50 flex bg-black/35 md:backdrop-blur-[1px]" role="dialog" aria-modal="true">
       {side === 'right' && <div className="flex-1" onClick={onClose} />}
       <div
-        className={`relative w-full max-w-md bg-white text-[#1F2937] h-full flex flex-col border-[#E8E8E8] shadow-xl ${
+        className={`relative w-full max-w-md bg-[var(--white)] text-[var(--text)] h-full flex flex-col border-[var(--border)] shadow-[var(--shadow-hover)] ${
           side === 'right' ? 'border-l' : 'border-r'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-[#E8E8E8] bg-white px-6 py-4">
-          <h3 className="text-lg font-semibold text-[#1F2937]">{title}</h3>
+        <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--white)] px-6 py-4">
+          <h3 className="text-lg font-semibold text-[var(--text)]">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="rounded-lg p-2 text-[#6B7280] hover:bg-[#F7F7F8] hover:text-[#1F2937] transition-colors cursor-pointer"
+            className="rounded-[var(--radius)] p-2 text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" strokeWidth={1.75} />
           </button>
@@ -222,7 +222,7 @@ export function Drawer({
 export function Accordion({ items }: { items: Array<{ title: string; content: React.ReactNode }> }) {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   return (
-    <div className="divide-y divide-[#E8E8E8] border-y border-[#E8E8E8]">
+    <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
       {items.map((item, idx) => {
         const isOpen = openIdx === idx;
         return (
@@ -230,12 +230,12 @@ export function Accordion({ items }: { items: Array<{ title: string; content: Re
             <button
               type="button"
               onClick={() => setOpenIdx(isOpen ? null : idx)}
-              className="flex w-full items-center justify-between py-4 text-left text-sm font-medium text-[#1F2937] hover:text-[#4B5563] cursor-pointer transition-colors"
+              className="flex w-full items-center justify-between py-4 text-left text-sm font-medium text-[var(--text)] hover:text-[var(--text-muted)] cursor-pointer transition-colors"
             >
               <span>{item.title}</span>
-              <ChevronDown className={`h-4 w-4 text-[#6B7280] transition-transform duration-150 ${isOpen ? 'rotate-180 text-[#1F2937]' : ''}`} strokeWidth={1.75} />
+              <ChevronDown className={`h-4 w-4 text-[var(--text-muted)] transition-transform duration-150 ${isOpen ? 'rotate-180 text-[var(--text)]' : ''}`} strokeWidth={1.75} />
             </button>
-            {isOpen && <div className="pb-4 text-sm leading-relaxed text-[#6B7280]">{item.content}</div>}
+            {isOpen && <div className="pb-4 text-sm leading-relaxed text-[var(--text-muted)]">{item.content}</div>}
           </div>
         );
       })}
@@ -253,14 +253,14 @@ export function Tabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <div className="inline-flex items-center gap-1 rounded-lg p-1 bg-[#F7F7F8] border border-[#E8E8E8]">
+    <div className="inline-flex items-center gap-1 rounded-[var(--radius)] p-1 bg-[var(--off-white)] border border-[var(--border)]">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
           onClick={() => onChange(tab.id)}
-          className={`rounded-md px-4 py-1.5 text-xs font-medium transition-[background-color,color,opacity] whitespace-nowrap shrink-0 cursor-pointer ${
-            active === tab.id ? 'bg-[#1F2937] text-white shadow-xs' : 'text-[#6B7280] hover:text-[#1F2937]'
+          className={`rounded-[calc(var(--radius)-4px)] px-4 py-1.5 text-xs font-medium transition-[background-color,color,opacity] whitespace-nowrap shrink-0 cursor-pointer ${
+            active === tab.id ? 'bg-[var(--dark)] text-[var(--white)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
           {tab.label}
@@ -271,13 +271,13 @@ export function Tabs({
 }
 
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-lg bg-[#F3F4F6] ${className}`} aria-hidden="true" />;
+  return <div className={`animate-pulse rounded-[var(--radius)] bg-[var(--off-white)] ${className}`} aria-hidden="true" />;
 }
 
 export function ProductCardSkeleton() {
   return (
-    <div className="flex flex-col rounded-xl border border-[#E8E8E8] bg-white p-2.5" aria-hidden="true">
-      <Skeleton className="aspect-[3/4] w-full rounded-lg" />
+    <div className="store-card flex flex-col p-2.5" aria-hidden="true">
+      <Skeleton className="aspect-[3/4] w-full rounded-[calc(var(--radius)-2px)]" />
       <div className="mt-3 space-y-2 px-1 pb-1">
         <Skeleton className="h-3.5 w-3/4" />
         <Skeleton className="h-4 w-1/3" />
@@ -343,7 +343,7 @@ export function ProductImage({
       ? '/src/assets/images/garment_champagne_silk_1796932375685.webp'
       : '/src/assets/images/garment_charcoal_tunic_1796932376341.webp';
     return (
-      <div className={`relative overflow-hidden bg-[#F7F7F8] ${className}`}>
+      <div className={`relative overflow-hidden bg-[var(--off-white)] ${className}`}>
         <img
           src={fallbackPhoto}
           srcSet={buildImageSrcSet(fallbackPhoto)}
@@ -363,8 +363,8 @@ export function ProductImage({
 
   if (!resolvedSrc || failed) {
     return (
-      <div className={`flex flex-col items-center justify-center bg-[#F7F7F8] p-4 text-center ${className}`}>
-        <span className="text-xs font-medium text-[#6B7280]">{alt}</span>
+      <div className={`flex flex-col items-center justify-center bg-[var(--off-white)] p-4 text-center ${className}`}>
+        <span className="text-xs font-medium text-[var(--text-muted)]">{alt}</span>
       </div>
     );
   }
@@ -441,11 +441,11 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
 
   return (
     <article
-      className="group flex flex-col rounded-xl border border-[#E8E8E8] bg-white p-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-200 hover:border-[#D1D5DB] hover:shadow-[0_6px_18px_rgba(0,0,0,0.05)]"
+      className="store-card group flex flex-col p-2.5"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-transparent">
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[calc(var(--radius)-4px)] bg-transparent">
         <button
           type="button"
           onClick={() => setQuickViewProduct(product)}
@@ -467,11 +467,11 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
         </button>
 
         {/* Slide-up Order Now (opens showcase-style detail drawer) & WhatsApp strip on desktop hover */}
-        <div className="hidden md:grid grid-cols-2 absolute inset-x-0 bottom-0 z-10 translate-y-full group-hover:translate-y-0 transition-transform duration-200 ease-out border-t border-[#E8E8E8] bg-white/95 md:backdrop-blur-xs">
+        <div className="hidden md:grid grid-cols-2 absolute inset-x-0 bottom-0 z-10 translate-y-full group-hover:translate-y-0 transition-transform duration-200 ease-out border-t border-[var(--border)] bg-[var(--white)]/95 md:backdrop-blur-xs">
           <button
             type="button"
             onClick={() => setQuickViewProduct(product)}
-            className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[#1F2937] hover:bg-[#1F2937] hover:text-white border-r border-[#E8E8E8] transition-colors cursor-pointer"
+            className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--dark)] hover:text-[var(--white)] border-r border-[var(--border)] transition-colors cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>{inStock ? 'Order Now' : 'View Details'}</span>
@@ -480,7 +480,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
             href={whatsappUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[#15803D] hover:bg-[#ECFDF5] transition-colors"
+            className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--off-white)] transition-colors"
           >
             <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>WhatsApp</span>
@@ -493,7 +493,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
           <button
             type="button"
             onClick={() => setQuickViewProduct(product)}
-            className="flex-1 min-w-0 text-left text-xs font-medium text-[#1F2937] hover:text-[#4B5563] transition-colors line-clamp-1 cursor-pointer"
+            className="flex-1 min-w-0 text-left text-xs font-medium text-[var(--text)] hover:text-[var(--text-muted)] transition-colors line-clamp-1 cursor-pointer"
           >
             {product.title}
           </button>
@@ -501,26 +501,24 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
             type="button"
             onClick={() => toggleWishlist(product.id)}
             aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
-            className="keep-round shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-[#E8E8E8] bg-[#F9FAFB] text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors cursor-pointer"
+            className="keep-round shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--off-white)] text-[var(--text-muted)] hover:border-[var(--dark)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
-            <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#1F2937] text-[#1F2937]' : ''}`} strokeWidth={1.75} />
+            <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-[var(--dark)] text-[var(--dark)]' : ''}`} strokeWidth={1.75} />
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 tabular-nums">
           <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="text-sm font-semibold text-[#1F2937]">{formatMoney(price, currency)}</span>
+            <span className="text-sm font-bold text-[var(--text)]">{formatMoney(price, currency)}</span>
             {Boolean(compareAt && compareAt > price) && (
-              <span className="text-[11px] text-[#6B7280] line-through">{formatMoney(compareAt!, currency)}</span>
+              <span className="text-[11px] text-[var(--text-muted)] line-through">{formatMoney(compareAt!, currency)}</span>
             )}
           </div>
           {statusTag && (
             <span
               className={`shrink-0 text-[10px] font-semibold uppercase tracking-[0.06em] ${
                 statusTag === 'SALE'
-                  ? 'text-[#15803D]'
-                  : statusTag === 'SOLD OUT'
-                  ? 'text-[#DC2626]'
-                  : 'text-[#6B7280]'
+                  ? 'text-[var(--text)]'
+                  : 'text-[var(--text-muted)]'
               }`}
             >
               {statusTag === 'SALE' && discountPct > 0 ? `${discountPct}% OFF` : statusTag}

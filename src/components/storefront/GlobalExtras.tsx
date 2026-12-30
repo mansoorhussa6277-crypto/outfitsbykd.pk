@@ -142,16 +142,14 @@ export function GlobalExtras() {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs font-medium border shadow-md ${
+            className={`flex items-center justify-between gap-3 rounded-[var(--radius)] px-4 py-3 text-xs font-medium border shadow-[var(--shadow)] ${
               toast.tone === 'error'
-                ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
-                : toast.tone === 'success'
-                ? 'bg-white text-[#1F2937] border-[#BBF7D0]'
-                : 'bg-white text-[#1F2937] border-[#E8E8E8]'
+                ? 'bg-[var(--beige)] text-[var(--text)] border-[var(--dark)]'
+                : 'bg-[var(--white)] text-[var(--text)] border-[var(--border)]'
             }`}
           >
             <span className="flex items-center gap-2">
-              {toast.tone === 'success' && <Check className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />}
+              {toast.tone === 'success' && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--text)]" />}
               {toast.message}
             </span>
             <button type="button" onClick={() => dismissToast(toast.id)} className="opacity-70 hover:opacity-100 cursor-pointer">
@@ -169,7 +167,7 @@ export function GlobalExtras() {
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               aria-label="Back to top"
-              className="keep-round flex h-11 w-11 items-center justify-center border border-[#E8E8E8] bg-white text-[#1F2937] shadow-md hover:bg-[#F7F7F8] transition-colors cursor-pointer"
+              className="keep-round flex h-11 w-11 items-center justify-center border border-[var(--border)] bg-[var(--white)] text-[var(--text)] shadow-[var(--shadow)] hover:bg-[var(--off-white)] transition-colors cursor-pointer"
             >
               <ArrowUp className="h-4 w-4" strokeWidth={1.75} />
             </button>
@@ -180,7 +178,7 @@ export function GlobalExtras() {
             rel="noreferrer"
             aria-label="WhatsApp"
             title="Order Support on WhatsApp"
-            className="keep-round flex h-11 w-11 items-center justify-center border border-[#1F2937] bg-[#1F2937] text-white shadow-md hover:bg-[#374151] transition-colors"
+            className="keep-round flex h-11 w-11 items-center justify-center border border-[var(--dark)] bg-[var(--dark)] text-[var(--white)] shadow-[var(--shadow)] hover:opacity-90 transition-opacity"
           >
             <MessageCircle className="h-5 w-5" strokeWidth={1.75} />
           </a>
@@ -190,9 +188,9 @@ export function GlobalExtras() {
       {/* Cookie Consent Notice (Storefront Only) */}
       {!isAdminRoute && !cookieAccepted && (
         <div
-          className={`fixed ${isMobileProductSticky ? 'bottom-20 lg:bottom-5' : 'bottom-5'} left-4 right-20 sm:right-auto sm:max-w-sm z-40 rounded-xl border border-[#E8E8E8] bg-white p-4 shadow-lg no-print`}
+          className={`fixed ${isMobileProductSticky ? 'bottom-20 lg:bottom-5' : 'bottom-5'} left-4 right-20 sm:right-auto sm:max-w-sm z-40 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-4 shadow-[var(--shadow-hover)] no-print`}
         >
-          <p className="text-xs text-[#6B7280] leading-relaxed">
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
             We use essential session storage and cookies to preserve your shopping bag, wishlist, and checkout preferences.
           </p>
           <div className="mt-3 flex items-center gap-2">
@@ -213,10 +211,10 @@ export function GlobalExtras() {
       {!isAdminRoute && (
         <Modal open={popupOpen} onClose={handleClosePopup} title={settings?.popup_title || 'Unlock 10% Off'} maxWidth="max-w-md">
           <div className="space-y-4">
-            <p className="text-sm text-[#6B7280]">{settings?.popup_subtitle}</p>
-            <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] px-4 py-3 text-center">
-              <span className="text-xs text-[#6B7280] block">Use code at checkout</span>
-              <span className="font-mono text-base font-semibold tracking-wider text-[#1F2937]">
+            <p className="text-sm text-[var(--text-muted)]">{settings?.popup_subtitle}</p>
+            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] px-4 py-3 text-center">
+              <span className="text-xs text-[var(--text-muted)] block">Use code at checkout</span>
+              <span className="font-mono text-base font-bold tracking-wider text-[var(--text)]">
                 {settings?.popup_discount_code || 'WELCOME10'}
               </span>
             </div>
@@ -227,7 +225,7 @@ export function GlobalExtras() {
                 value={popupEmail}
                 onChange={(e) => setPopupEmail(e.target.value)}
                 placeholder="Enter your email address"
-                className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3.5 py-2.5 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
+                className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/65 focus:border-[var(--dark)] focus:outline-none"
               />
               <Button type="submit" className="w-full">
                 Claim 10% Dispatch Offer
@@ -250,7 +248,7 @@ export function GlobalExtras() {
             }
           }}
         >
-          <div className="relative w-full max-w-[360px] rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-2xl space-y-4">
+          <div className="relative w-full max-w-[360px] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-5 shadow-[var(--shadow-hover)] space-y-4">
             <button
               type="button"
               aria-label="Cancel"
@@ -258,20 +256,20 @@ export function GlobalExtras() {
                 markReturningOrderPopupHandled();
                 setReturningPromptOpen(false);
               }}
-              className="absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#E8E8E8] text-[#6B7280] hover:text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              className="keep-round absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
             <div className="flex flex-col items-center text-center gap-2">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E8E8E8] bg-[#F7F7F8]">
-                <Package className="h-5 w-5 text-[#1F2937]" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--off-white)]">
+                <Package className="h-5 w-5 text-[var(--text)]" />
               </div>
               <div>
-                <p className="text-[11px] uppercase tracking-[0.14em] text-[#6B7280]">Welcome Back</p>
-                <h2 className="mt-0.5 text-base font-semibold text-[#1F2937]">View Your Recent Order</h2>
-                <p className="mt-1 text-xs text-[#6B7280]">
+                <p className="text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Welcome Back</p>
+                <h2 className="mt-0.5 text-base font-semibold text-[var(--text)]">View Your Recent Order</h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
                   Check live payment status and tracking for order{' '}
-                  <span className="font-mono font-semibold text-[#1F2937]">{returningOrder.order_number}</span>
+                  <span className="font-mono font-semibold text-[var(--text)]">{returningOrder.order_number}</span>
                   {typeof returningOrder.total === 'number' && returningOrder.total > 0
                     ? ` (${formatMoney(returningOrder.total, currency)})`
                     : ''}
@@ -286,7 +284,7 @@ export function GlobalExtras() {
                   markReturningOrderPopupHandled();
                   setReturningPromptOpen(false);
                 }}
-                className="min-h-[40px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+                className="min-h-[40px] rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3 text-xs font-semibold text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -297,7 +295,7 @@ export function GlobalExtras() {
                   setReturningPromptOpen(false);
                   setReturningDetailsOpen(true);
                 }}
-                className="min-h-[40px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
+                className="min-h-[40px] rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3 text-xs font-semibold text-[var(--white)] hover:opacity-90 cursor-pointer"
               >
                 View Details
               </button>

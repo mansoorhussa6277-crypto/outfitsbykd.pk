@@ -136,14 +136,14 @@ const FilterPanel = React.memo(function FilterPanel({
   const showingAny = effectiveMaxValue >= sliderMax;
 
   return (
-    <div className="space-y-6 text-sm text-[#1F2937] rounded-xl border border-[#E8E8E8] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-      <div className="flex items-center justify-between border-b border-[#E8E8E8] pb-3">
-        <span className="font-semibold text-[#1F2937] flex items-center gap-2 uppercase text-xs tracking-[0.12em]">
-          <Filter className="h-4 w-4 text-[#1F2937]" />
+    <div className="space-y-6 text-sm text-[var(--text)] store-card p-5">
+      <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+        <span className="font-semibold text-[var(--text)] flex items-center gap-2 uppercase text-xs tracking-[0.12em]">
+          <Filter className="h-4 w-4 text-[var(--dark)]" />
           Filters
         </span>
         {hasActiveFilters && (
-          <button type="button" onClick={onClearFilters} className="text-xs font-medium text-[#1F2937] hover:underline cursor-pointer">
+          <button type="button" onClick={onClearFilters} className="text-xs font-medium text-[var(--text)] hover:underline cursor-pointer">
             Reset All
           </button>
         )}
@@ -155,16 +155,16 @@ const FilterPanel = React.memo(function FilterPanel({
           type="checkbox"
           checked={inStock}
           onChange={(e) => onUpdateParam('in_stock', e.target.checked ? 'true' : '')}
-          className="h-4 w-4 accent-[#1F2937]"
+          className="h-4 w-4 accent-[var(--dark)]"
         />
-        <span className="text-sm text-[#4B5563]">In Stock Only</span>
+        <span className="text-sm text-[var(--text-muted)]">In Stock Only</span>
       </label>
 
       {/* Price Ceiling Slider (smooth local drag, commits cleanly without jumping page) */}
       <div className="space-y-2">
-        <div className="flex justify-between text-xs font-medium text-[#6B7280]">
+        <div className="flex justify-between text-xs font-medium text-[var(--text-muted)]">
           <span>Max Price</span>
-          <span className="tabular-nums text-[#1F2937]">{showingAny ? 'Any' : formatMoney(effectiveMaxValue, currency)}</span>
+          <span className="tabular-nums text-[var(--text)] font-bold">{showingAny ? 'Any' : formatMoney(effectiveMaxValue, currency)}</span>
         </div>
         <input
           type="range"
@@ -177,9 +177,9 @@ const FilterPanel = React.memo(function FilterPanel({
           onMouseUp={(e) => onDraftPriceCommit(Number((e.target as HTMLInputElement).value))}
           onTouchEnd={(e) => onDraftPriceCommit(Number((e.target as HTMLInputElement).value))}
           onKeyUp={(e) => onDraftPriceCommit(Number((e.target as HTMLInputElement).value))}
-          className="w-full accent-[#1F2937] cursor-pointer"
+          className="w-full accent-[var(--dark)] cursor-pointer"
         />
-        <div className="flex justify-between text-[11px] tabular-nums text-[#6B7280]">
+        <div className="flex justify-between text-[11px] tabular-nums text-[var(--text-muted)]">
           <span>{formatMoney(sliderMin, currency)}</span>
           <span>{formatMoney(sliderMax, currency)}</span>
         </div>
@@ -188,15 +188,15 @@ const FilterPanel = React.memo(function FilterPanel({
       {/* Size Filter */}
       {Object.keys(facets?.sizes || {}).length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Size</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Size</p>
           <div className="flex flex-wrap gap-1.5">
             {Object.entries(facets?.sizes || {}).map(([s, cnt]) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => onUpdateParam('size', size === s ? '' : s)}
-                className={`rounded-lg px-2.5 py-1 text-xs border cursor-pointer tabular-nums transition-colors ${
-                  size === s ? 'border-[#1F2937] bg-[#1F2937] text-white font-medium' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                className={`rounded-[var(--radius)] px-2.5 py-1 text-xs border cursor-pointer tabular-nums transition-colors ${
+                  size === s ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)] font-medium' : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                 }`}
               >
                 {s} ({cnt})
@@ -209,19 +209,19 @@ const FilterPanel = React.memo(function FilterPanel({
       {/* Color Swatches */}
       {Object.keys(facets?.colors || {}).length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Color</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Color</p>
           <div className="space-y-1.5">
             {Object.entries(facets?.colors || {}).map(([c, cnt]) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => onUpdateParam('color', color === c ? '' : c)}
-                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs border cursor-pointer transition-colors ${
-                  color === c ? 'border-[#1F2937] bg-[#F7F7F8] font-medium text-[#1F2937]' : 'border-transparent hover:bg-[#F7F7F8] text-[#4B5563]'
+                className={`flex w-full items-center justify-between rounded-[var(--radius)] px-2.5 py-1.5 text-xs border cursor-pointer transition-colors ${
+                  color === c ? 'border-[var(--dark)] bg-[var(--off-white)] font-medium text-[var(--text)]' : 'border-transparent hover:bg-[var(--off-white)] text-[var(--text-muted)]'
                 }`}
               >
                 <span>{c}</span>
-                <span className="tabular-nums text-[#6B7280]">({cnt})</span>
+                <span className="tabular-nums text-[var(--text-muted)]">({cnt})</span>
               </button>
             ))}
           </div>
@@ -231,15 +231,15 @@ const FilterPanel = React.memo(function FilterPanel({
       {/* Brand */}
       {Object.keys(facets?.vendors || {}).length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Brand</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Brand</p>
           <div className="space-y-1">
             {Object.entries(facets?.vendors || {}).map(([v, cnt]) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => onUpdateParam('brand', brand === v ? '' : v)}
-                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${
-                  brand === v ? 'bg-[#1F2937] text-white font-medium' : 'text-[#4B5563] hover:bg-[#F7F7F8]'
+                className={`flex w-full items-center justify-between rounded-[var(--radius)] px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${
+                  brand === v ? 'bg-[var(--dark)] text-[var(--white)] font-medium' : 'text-[var(--text-muted)] hover:bg-[var(--off-white)]'
                 }`}
               >
                 <span>{v}</span>
@@ -252,15 +252,15 @@ const FilterPanel = React.memo(function FilterPanel({
 
       {/* Rating */}
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Minimum Rating</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Minimum Rating</p>
         <div className="flex gap-1.5">
           {['4', '3'].map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => onUpdateParam('rating', rating === r ? '' : r)}
-              className={`rounded-lg px-2.5 py-1 text-xs border cursor-pointer transition-colors ${
-                rating === r ? 'border-[#1F2937] bg-[#1F2937] text-white font-medium' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+              className={`rounded-[var(--radius)] px-2.5 py-1 text-xs border cursor-pointer transition-colors ${
+                rating === r ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)] font-medium' : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
               }`}
             >
               {r}★ &amp; up
@@ -272,15 +272,15 @@ const FilterPanel = React.memo(function FilterPanel({
       {/* Tags */}
       {Object.keys(facets?.tags || {}).length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Tags</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Tags</p>
           <div className="flex flex-wrap gap-1.5">
             {Object.entries(facets?.tags || {}).map(([tg]) => (
               <button
                 key={tg}
                 type="button"
                 onClick={() => onUpdateParam('tag', tag === tg ? '' : tg)}
-                className={`rounded-lg px-2.5 py-1 text-xs border cursor-pointer transition-colors ${
-                  tag === tg ? 'border-[#1F2937] bg-[#1F2937] text-white' : 'border-[#E8E8E8] bg-white text-[#4B5563] hover:border-[#1F2937]'
+                className={`rounded-[var(--radius)] px-2.5 py-1 text-xs border cursor-pointer transition-colors ${
+                  tag === tg ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]' : 'border-[var(--border)] bg-[var(--white)] text-[var(--text-muted)] hover:border-[var(--dark)]'
                 }`}
               >
                 {tg}
@@ -597,24 +597,24 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
   };
 
   return (
-    <div className="w-full bg-[#F4F5F7] min-h-[70vh]">
-      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] py-8 space-y-8">
+    <div className="w-full bg-[var(--off-white)] min-h-[70vh] border-b border-[var(--border)]">
+      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-8">
         {/* Collection Banner */}
         {loading && !collection ? (
-          <div className="rounded-2xl border border-[#E2E4E8] bg-[#EFEFF2] p-6 sm:p-10 space-y-3">
+          <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--beige)] p-6 sm:p-10 space-y-3">
             <Skeleton className="h-3 w-28" />
             <Skeleton className="h-8 w-64" />
             <Skeleton className="h-4 w-full max-w-xl" />
           </div>
         ) : (
           collection && (
-            <div className="rounded-2xl border border-[#E2E4E8] bg-[#EFEFF2] overflow-hidden grid grid-cols-1 md:grid-cols-12">
+            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--beige)] overflow-hidden grid grid-cols-1 md:grid-cols-12">
               <div className="md:col-span-8 p-6 sm:p-10 flex flex-col justify-center space-y-2">
-                <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
+                <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">
                   {collection.type === 'automatic' ? 'Curated Edit' : 'Atelier Collection'}
                 </p>
-                <h1 className="text-3xl sm:text-4xl font-semibold text-[#1F2937]">{collection.title}</h1>
-                <p className="text-sm text-[#6B7280] max-w-2xl leading-relaxed">{collection.description}</p>
+                <h1 className="text-3xl sm:text-4xl font-semibold text-[var(--text)]">{collection.title}</h1>
+                <p className="text-sm text-[var(--text-muted)] max-w-2xl leading-relaxed">{collection.description}</p>
               </div>
               {collection.image && (() => {
                 const cleanBannerImg = resolveCleanProductImageUrl(collection.image);
@@ -628,8 +628,8 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
                   isBagKeyword(cleanBannerImg);
                 const isContainedCol = isFootwearCol || isBagCol;
                 return (
-                  <div className="md:col-span-4 flex items-center justify-center p-4 sm:p-5 bg-[#EFEFF2]">
-                    <div className="relative aspect-[3/4] w-full max-w-[220px] sm:max-w-[240px] shrink-0 overflow-hidden rounded-xl bg-[#EFEFF2]">
+                  <div className="md:col-span-4 flex items-center justify-center p-4 sm:p-5 bg-[var(--beige)]">
+                    <div className="relative aspect-[3/4] w-full max-w-[220px] sm:max-w-[240px] shrink-0 overflow-hidden rounded-[var(--radius)] bg-[var(--beige)]">
                       <ProductImage
                         src={collection.image}
                         alt={collection.title}
@@ -648,28 +648,28 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
         )}
 
         {/* Toolbar: Count, Mobile Filter Button & Sorting */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E8E8E8] pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileFilterOpen(true)}
-              className="lg:hidden inline-flex items-center gap-2 rounded-lg border border-[#E8E8E8] bg-white px-3.5 py-2 text-xs font-medium text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              className="lg:hidden inline-flex items-center gap-2 rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3.5 py-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--white)] cursor-pointer transition-colors"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#1F2937]" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--dark)]" />
               <span>Filters</span>
             </button>
-            <span className="text-xs text-[#6B7280] tabular-nums">{totalCount} pieces</span>
+            <span className="text-xs text-[var(--text-muted)] tabular-nums">{totalCount} pieces</span>
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="sort-select" className="text-xs text-[#6B7280]">
+            <label htmlFor="sort-select" className="text-xs text-[var(--text-muted)]">
               Sort by:
             </label>
             <select
               id="sort-select"
               value={sort}
               onChange={(e) => updateParam('sort', e.target.value)}
-              className="rounded-lg border border-[#E8E8E8] bg-white px-3 py-1.5 text-xs font-medium text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+              className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-1.5 text-xs font-medium text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
             >
               <option value="featured">Featured</option>
               <option value="best_selling">Best Selling</option>
@@ -695,19 +695,19 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
                 ))}
               </div>
             ) : (products || []).length === 0 ? (
-              <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] p-12 text-center space-y-3">
+              <div className="store-card p-12 text-center space-y-3">
                 {hasActiveFilters || q ? (
                   <>
-                    <p className="text-xl font-semibold text-[#1F2937]">No pieces match those filters</p>
-                    <p className="text-sm text-[#6B7280]">Try adjusting your price range, size, or clearing active filters.</p>
+                    <p className="text-xl font-semibold text-[var(--text)]">No pieces match those filters</p>
+                    <p className="text-sm text-[var(--text-muted)]">Try adjusting your price range, size, or clearing active filters.</p>
                     <Button variant="outline" onClick={clearFilters}>
                       Clear Filters
                     </Button>
                   </>
                 ) : (
                   <>
-                    <p className="text-xl font-semibold text-[#1F2937]">Collection Coming Soon</p>
-                    <p className="text-sm text-[#6B7280]">New pieces are currently being added to this collection.</p>
+                    <p className="text-xl font-semibold text-[var(--text)]">Collection Coming Soon</p>
+                    <p className="text-sm text-[var(--text-muted)]">New pieces are currently being added to this collection.</p>
                   </>
                 )}
               </div>
@@ -727,8 +727,8 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
                     key={pNum}
                     type="button"
                     onClick={() => updateParam('page', String(pNum))}
-                    className={`h-9 min-w-[36px] rounded-lg px-3 border text-xs font-medium tabular-nums cursor-pointer transition-colors ${
-                      page === pNum ? 'border-[#1F2937] bg-[#1F2937] text-white' : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:bg-[#F7F7F8]'
+                    className={`h-9 min-w-[36px] rounded-[var(--radius)] px-3 border text-xs font-medium tabular-nums cursor-pointer transition-colors ${
+                      page === pNum ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]' : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                     }`}
                   >
                     {pNum}
@@ -743,7 +743,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
         <Drawer open={mobileFilterOpen} onClose={() => setMobileFilterOpen(false)} title="Filter Collection" side="left">
           <div className="p-6">
             <FilterPanel {...filterPanelProps} />
-            <div className="mt-6 pt-4 border-t border-[#E8E8E8]">
+            <div className="mt-6 pt-4 border-t border-[var(--border)]">
               <Button className="w-full" onClick={() => setMobileFilterOpen(false)}>
                 Show {totalCount} Pieces
               </Button>

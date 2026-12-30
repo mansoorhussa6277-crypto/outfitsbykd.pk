@@ -58,7 +58,7 @@ export function StoreFooter() {
           href={href}
           target={/^https?:\/\//i.test(href) ? '_blank' : undefined}
           rel={/^https?:\/\//i.test(href) ? 'noopener noreferrer' : undefined}
-          className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
+          className="text-[var(--footer-muted)] hover:text-[var(--footer-heading)] hover:underline underline-offset-4 cursor-pointer transition-colors"
         >
           {item.label}
         </a>
@@ -68,7 +68,7 @@ export function StoreFooter() {
       <button
         type="button"
         onClick={() => navigate(href)}
-        className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors text-left"
+        className="text-[var(--footer-muted)] hover:text-[var(--footer-heading)] hover:underline underline-offset-4 cursor-pointer transition-colors text-left"
       >
         {item.label}
       </button>
@@ -76,10 +76,10 @@ export function StoreFooter() {
   };
 
   return (
-    <footer className="border-t border-[#E8E8E8] bg-[#F7F7F8] text-[#1F2937] no-print">
-      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] py-14 space-y-12">
+    <footer className="border-t border-[rgba(247,245,242,0.14)] bg-[var(--dark)] text-[var(--footer-heading)] no-print">
+      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-12">
         {/* Top Brand & Dispatch Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 border-b border-[#E8E8E8] pb-10">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 border-b border-[rgba(247,245,242,0.14)] pb-10">
           <div className="space-y-3 max-w-md">
             <div className="flex items-center gap-3">
               {footerLogoUrl && !footerLogoError ? (
@@ -92,27 +92,27 @@ export function StoreFooter() {
                   decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setFooterLogoError(true)}
-                  className="h-10 w-auto max-w-[140px] shrink-0 rounded-md object-contain bg-transparent"
+                  className="h-10 w-auto max-w-[140px] shrink-0 rounded-[var(--radius)] object-contain bg-[var(--white)] p-1"
                 />
               ) : (
-                <span className="keep-round flex h-9 w-9 shrink-0 items-center justify-center bg-[#1F2937] text-xs font-semibold tracking-wider text-white">
+                <span className="keep-round flex h-9 w-9 shrink-0 items-center justify-center bg-[var(--footer-heading)] text-xs font-semibold tracking-wider text-[var(--dark)]">
                   KD
                 </span>
               )}
-              <h3 className="text-lg font-semibold tracking-[0.06em] text-[#1F2937]">
+              <h3 className="text-lg font-semibold tracking-[0.06em] text-[var(--footer-heading)]">
                 {footerLogoText}
               </h3>
             </div>
-            <p className="text-xs leading-relaxed text-[#6B7280]">
+            <p className="text-xs leading-relaxed text-[var(--footer-muted)]">
               Quality fabric, careful stitching, and a comfortable fit for every day. Delivery all over Pakistan.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <div className="inline-flex rounded-lg border border-[#E8E8E8] bg-white p-0.5 text-xs">
+              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(247,245,242,0.2)] bg-[#222222] p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setLang('en')}
-                  className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
-                    lang === 'en' ? 'bg-[#1F2937] text-white font-medium' : 'text-[#6B7280] hover:text-[#1F2937]'
+                  className={`rounded-[calc(var(--radius)-4px)] px-2.5 py-1 cursor-pointer transition-colors ${
+                    lang === 'en' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-medium' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
                   }`}
                 >
                   EN
@@ -120,19 +120,19 @@ export function StoreFooter() {
                 <button
                   type="button"
                   onClick={() => setLang('ur')}
-                  className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
-                    lang === 'ur' ? 'bg-[#1F2937] text-white font-medium' : 'text-[#6B7280] hover:text-[#1F2937]'
+                  className={`rounded-[calc(var(--radius)-4px)] px-2.5 py-1 cursor-pointer transition-colors ${
+                    lang === 'ur' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-medium' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
                   }`}
                 >
                   اردو
                 </button>
               </div>
-              <div className="inline-flex rounded-lg border border-[#E8E8E8] bg-white p-0.5 text-xs">
+              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(247,245,242,0.2)] bg-[#222222] p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setCurrency('PKR')}
-                  className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
-                    currency === 'PKR' ? 'bg-[#1F2937] text-white font-medium' : 'text-[#6B7280] hover:text-[#1F2937]'
+                  className={`rounded-[calc(var(--radius)-4px)] px-2.5 py-1 cursor-pointer transition-colors ${
+                    currency === 'PKR' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-medium' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
                   }`}
                 >
                   PKR
@@ -140,8 +140,8 @@ export function StoreFooter() {
                 <button
                   type="button"
                   onClick={() => setCurrency('USD')}
-                  className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
-                    currency === 'USD' ? 'bg-[#1F2937] text-white font-medium' : 'text-[#6B7280] hover:text-[#1F2937]'
+                  className={`rounded-[calc(var(--radius)-4px)] px-2.5 py-1 cursor-pointer transition-colors ${
+                    currency === 'USD' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-medium' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
                   }`}
                 >
                   USD
@@ -151,7 +151,7 @@ export function StoreFooter() {
           </div>
 
           <form onSubmit={handleSubscribe} className="w-full max-w-md space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7280]">Atelier Dispatch</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--footer-heading)]">Atelier Dispatch</p>
             <div className="flex gap-2">
               <input
                 type="email"
@@ -159,9 +159,14 @@ export function StoreFooter() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email for private releases"
-                className="flex-1 rounded-lg border border-[#E8E8E8] bg-white px-3.5 py-2.5 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
+                className="flex-1 rounded-[var(--radius)] border border-[rgba(247,245,242,0.24)] bg-[#222222] px-3.5 py-2.5 text-sm text-[var(--footer-heading)] placeholder:text-[var(--footer-muted)] focus:border-[var(--footer-heading)] focus:outline-none"
               />
-              <Button type="submit" size="md" disabled={submitting}>
+              <Button
+                type="submit"
+                size="md"
+                disabled={submitting}
+                className="!bg-[var(--footer-heading)] !text-[var(--dark)] !border-[var(--footer-heading)] hover:!bg-[var(--beige)]"
+              >
                 {submitting ? 'Joining...' : 'Subscribe'}
               </Button>
             </div>
@@ -171,7 +176,7 @@ export function StoreFooter() {
         {/* Clean 4-Column Navigation Grid: Shop | Help | Policies | Contact */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937]">Shop</h4>
+            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--footer-heading)]">Shop</h4>
             <ul className="space-y-2 text-sm">
               {menus.footerShop
                 .filter((item) => item.is_visible !== 0)
@@ -182,7 +187,7 @@ export function StoreFooter() {
           </div>
 
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937]">Help</h4>
+            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--footer-heading)]">Help</h4>
             <ul className="space-y-2 text-sm">
               {menus.footerHelp
                 .filter((item) => item.is_visible !== 0)
@@ -193,7 +198,7 @@ export function StoreFooter() {
                 <button
                   type="button"
                   onClick={() => navigate('/admin')}
-                  className="text-[#1F2937] font-medium hover:underline underline-offset-4 cursor-pointer"
+                  className="text-[var(--footer-heading)] font-medium hover:underline underline-offset-4 cursor-pointer"
                 >
                   {t('adminPortal')}
                 </button>
@@ -202,13 +207,13 @@ export function StoreFooter() {
           </div>
 
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937]">Policies</h4>
+            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--footer-heading)]">Policies</h4>
             <ul className="space-y-2 text-sm">
               <li>
                 <button
                   type="button"
                   onClick={() => navigate('/returns')}
-                  className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
+                  className="text-[var(--footer-muted)] hover:text-[var(--footer-heading)] hover:underline underline-offset-4 cursor-pointer transition-colors"
                 >
                   7-Day Return & Exchange
                 </button>
@@ -217,7 +222,7 @@ export function StoreFooter() {
                 <button
                   type="button"
                   onClick={() => navigate('/shipping')}
-                  className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
+                  className="text-[var(--footer-muted)] hover:text-[var(--footer-heading)] hover:underline underline-offset-4 cursor-pointer transition-colors"
                 >
                   Shipping Policy
                 </button>
@@ -226,7 +231,7 @@ export function StoreFooter() {
                 <button
                   type="button"
                   onClick={() => navigate('/pages/privacy-policy')}
-                  className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
+                  className="text-[var(--footer-muted)] hover:text-[var(--footer-heading)] hover:underline underline-offset-4 cursor-pointer transition-colors"
                 >
                   Privacy Policy
                 </button>
@@ -235,7 +240,7 @@ export function StoreFooter() {
                 <button
                   type="button"
                   onClick={() => navigate('/pages/terms')}
-                  className="text-[#6B7280] hover:text-[#1F2937] hover:underline underline-offset-4 cursor-pointer transition-colors"
+                  className="text-[var(--footer-muted)] hover:text-[var(--footer-heading)] hover:underline underline-offset-4 cursor-pointer transition-colors"
                 >
                   Terms of Service
                 </button>
@@ -244,8 +249,8 @@ export function StoreFooter() {
           </div>
 
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937]">Contact</h4>
-            <div className="space-y-2 text-xs text-[#6B7280] leading-relaxed">
+            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--footer-heading)]">Contact</h4>
+            <div className="space-y-2 text-xs text-[var(--footer-muted)] leading-relaxed">
               <p>{settings?.address || 'Malikpur, Main Chakri Road Rawalpindi, Pakistan'}</p>
               <p>{settings?.contact_phone || '+923709317114'}</p>
               <p className="break-all">{settings?.contact_email || 'mansoorbalti112@gmail.com'}</p>
@@ -256,7 +261,7 @@ export function StoreFooter() {
                 target="_blank"
                 rel="noreferrer"
                 aria-label="WhatsApp"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
               >
                 <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
               </a>
@@ -265,7 +270,7 @@ export function StoreFooter() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
                   <rect x="3" y="3" width="18" height="18" rx="4" />
@@ -278,7 +283,7 @@ export function StoreFooter() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
                   <path d="M15 3h-3a4 4 0 0 0-4 4v3H5v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
@@ -289,7 +294,7 @@ export function StoreFooter() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="TikTok"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E8E8] bg-white text-[#6B7280] hover:border-[#1F2937] hover:text-[#1F2937] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
@@ -299,7 +304,7 @@ export function StoreFooter() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#E8E8E8] pt-6 text-xs text-[#6B7280]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[rgba(247,245,242,0.14)] pt-6 text-xs text-[var(--footer-muted)]">
           <p>© {new Date().getFullYear()} {settings?.store_name || 'Outfits By KD'}. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-4">
             <span>JazzCash</span>
@@ -308,7 +313,7 @@ export function StoreFooter() {
             <span>·</span>
             <span>Bank Transfer</span>
             <span>·</span>
-            <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="hover:text-[#1F2937]">
+            <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="hover:text-[var(--footer-heading)]">
               Sitemap
             </a>
           </div>

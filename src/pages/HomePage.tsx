@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { ArrowRight, ChevronLeft, ChevronRight, MessageCircle, RotateCcw, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
-import { getHeroFocalPoint, hexToRgba, normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
+import { getHeroFocalPoint, normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
 import { getReturnDays } from '../utils/returnPolicy';
 import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isBagKeyword, isFootwearImageUrl, isFootwearKeyword, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
@@ -65,9 +65,9 @@ function CountdownClock({ targetIso }: { targetIso: string }) {
         { label: 'Min', val: pad(remaining.m) },
         { label: 'Sec', val: pad(remaining.s) },
       ].map((unit) => (
-        <div key={unit.label} className="flex flex-col items-center rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 min-w-[54px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <span className="text-lg font-semibold text-[#1F2937]">{unit.val}</span>
-          <span className="text-[10px] uppercase tracking-wider text-[#6B7280]">{unit.label}</span>
+        <div key={unit.label} className="flex flex-col items-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 min-w-[54px] shadow-[var(--shadow)]">
+          <span className="text-lg font-semibold text-[var(--text)]">{unit.val}</span>
+          <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{unit.label}</span>
         </div>
       ))}
     </div>
@@ -245,7 +245,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           ['--hero-h-desktop' as any]: `${slider.heightDesktopVh}svh`,
         } as React.CSSProperties
       }
-      className="hero-3d-stage relative w-full overflow-hidden bg-[#F7F7F8] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[#E8E8E8]"
+      className="hero-3d-stage relative w-full overflow-hidden bg-[var(--off-white)] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[var(--border)]"
       onMouseMove={(e) => updateHeroTiltFromPoint(e.clientX, e.clientY)}
       onMouseLeave={resetHeroTilt}
       onTouchStart={(e) => {
@@ -343,11 +343,11 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 }
                 className={`hidden md:block absolute inset-0 h-full w-full ${
                   isCurrent ? 'hero-slow-zoom ' : ''
-                }${slide.fit === 'contain' ? 'object-contain bg-[#F7F7F8]' : 'object-cover'}`}
+                }${slide.fit === 'contain' ? 'object-contain bg-[var(--off-white)]' : 'object-cover'}`}
               />
             ) : (
               <div
-                className="hidden md:block absolute inset-0 h-full w-full bg-gradient-to-br from-white via-[#F7F7F8] to-[#EFEFF1]"
+                className="hidden md:block absolute inset-0 h-full w-full bg-[var(--off-white)]"
                 aria-hidden="true"
               />
             )}
@@ -372,24 +372,15 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 }
                 className={`block md:hidden absolute inset-0 h-full w-full ${
                   isCurrent ? 'hero-slow-zoom ' : ''
-                }${slide.fit === 'contain' ? 'object-contain bg-[#F7F7F8]' : 'object-cover'}`}
+                }${slide.fit === 'contain' ? 'object-contain bg-[var(--off-white)]' : 'object-cover'}`}
               />
             ) : (
               <div
-                className="block md:hidden absolute inset-0 h-full w-full bg-gradient-to-br from-white via-[#F7F7F8] to-[#EFEFF1]"
+                className="block md:hidden absolute inset-0 h-full w-full bg-[var(--off-white)]"
                 aria-hidden="true"
               />
             )}
             </div>
-
-            {/* Optional Overlay Tint */}
-            {slide.overlayOpacity > 0 && (
-              <div
-                className="pointer-events-none absolute inset-0 z-[5]"
-                style={{ backgroundColor: hexToRgba(slide.overlayColor || '#000000', slide.overlayOpacity) }}
-                aria-hidden="true"
-              />
-            )}
 
             {/* Slide Content (floating depth plane) */}
             <div className="hero-3d-plane relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
@@ -402,7 +393,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                     className={`${HEADING_SIZE_CLASS[slide.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
                     style={{
                       color: effectiveTextColor,
-                      textShadow: isDefaultOrWhite ? '0 1px 10px rgba(0, 0, 0, 0.28)' : 'none',
+                      textShadow: isDefaultOrWhite ? '0 2px 14px rgba(0, 0, 0, 0.38)' : 'none',
                     }}
                   >
                     {slide.heading}
@@ -412,7 +403,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                     className={`${HEADING_SIZE_CLASS[slide.fontSize || 'lg']} font-semibold leading-[1.08] tracking-tight [text-wrap:balance]`}
                     style={{
                       color: effectiveTextColor,
-                      textShadow: isDefaultOrWhite ? '0 1px 10px rgba(0, 0, 0, 0.28)' : 'none',
+                      textShadow: isDefaultOrWhite ? '0 2px 14px rgba(0, 0, 0, 0.38)' : 'none',
                     }}
                   >
                     {slide.heading}
@@ -424,7 +415,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                       type="button"
                       tabIndex={isCurrent ? 0 : -1}
                       onClick={() => navigate(slide.buttonLink || '/shop')}
-                      className="inline-flex items-center gap-2.5 rounded-lg border border-[#1F2937] bg-[#1F2937] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#374151] hover:border-[#374151] shadow-sm transition-colors duration-200 cursor-pointer"
+                      className="inline-flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--white)] hover:opacity-90 transition-opacity duration-200 cursor-pointer"
                     >
                       <span>{slide.buttonText}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -444,7 +435,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
             type="button"
             aria-label="Previous banner slide"
             onClick={() => goToSlide(slideIdx - 1, 'prev')}
-            className="keep-round hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 h-10 w-10 items-center justify-center border border-[#E8E8E8] bg-white/95 text-[#1F2937] hover:border-[#1F2937] hover:bg-[#F7F7F8] shadow-xs transition-colors cursor-pointer"
+            className="keep-round hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 h-10 w-10 items-center justify-center border border-[var(--border)] bg-[var(--white)]/95 text-[var(--text)] hover:border-[var(--dark)] hover:bg-[var(--off-white)] shadow-[var(--shadow)] transition-colors cursor-pointer"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -452,7 +443,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
             type="button"
             aria-label="Next banner slide"
             onClick={() => goToSlide(slideIdx + 1, 'next')}
-            className="keep-round hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 h-10 w-10 items-center justify-center border border-[#E8E8E8] bg-white/95 text-[#1F2937] hover:border-[#1F2937] hover:bg-[#F7F7F8] shadow-xs transition-colors cursor-pointer"
+            className="keep-round hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 h-10 w-10 items-center justify-center border border-[var(--border)] bg-[var(--white)]/95 text-[var(--text)] hover:border-[var(--dark)] hover:bg-[var(--off-white)] shadow-[var(--shadow)] transition-colors cursor-pointer"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
@@ -469,7 +460,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
               aria-label={`Go to slide ${idx + 1}`}
               onClick={() => goToSlide(idx, idx > slideIdx ? 'next' : 'prev')}
               className={`h-1 w-8 rounded-full origin-center transition-[transform,opacity,background-color] duration-200 cursor-pointer ${
-                idx === slideIdx ? 'scale-x-100 bg-[#1F2937]' : 'scale-x-[0.375] bg-[#1F2937]/25 hover:bg-[#1F2937]/60'
+                idx === slideIdx ? 'scale-x-100 bg-[var(--dark)]' : 'scale-x-[0.375] bg-[var(--dark)]/25 hover:bg-[var(--dark)]/60'
               }`}
             />
           ))}
@@ -645,15 +636,15 @@ export function HomePage() {
   if (loading || (loadingBootstrap && homepageSections.length === 0)) {
     return (
       <div className="space-y-[40px] md:space-y-[56px] lg:space-y-[80px] pb-16">
-        <Skeleton className="min-h-[70svh] lg:min-h-[86svh] w-full rounded-none bg-[#F7F7F8] border-b border-[#E8E8E8]" />
+        <Skeleton className="min-h-[70svh] lg:min-h-[86svh] w-full rounded-none bg-[var(--off-white)] border-b border-[var(--border)]" />
         <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
           <div className="flex flex-col items-center gap-3">
             <Skeleton className="h-3 w-36" />
             <Skeleton className="h-8 w-64" />
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-[12px] md:gap-0 border-y border-[#E8E8E8]">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-[12px] md:gap-0 border-y border-[var(--border)]">
             {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="aspect-[3/4] w-full rounded-none border border-[#E8E8E8] md:border-y-0" />
+              <Skeleton key={i} className="aspect-[3/4] w-full rounded-none border border-[var(--border)] md:border-y-0" />
             ))}
           </div>
         </div>
@@ -675,11 +666,11 @@ export function HomePage() {
   const visibleSections = homepageSections.filter((s) => s.is_visible);
   if (visibleSections.length === 0) {
     return (
-      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] py-20">
-        <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] p-10 text-center space-y-4">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-[#6B7280]">Outfits By KD</p>
-          <h1 className="text-3xl font-semibold text-[#1F2937]">Crafted for Warm Days &amp; Quiet Evenings</h1>
-          <p className="text-sm text-[#6B7280] max-w-lg mx-auto">
+      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] store-section">
+        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-10 text-center space-y-4">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-[var(--text-muted)]">Outfits By KD</p>
+          <h1 className="text-3xl font-semibold text-[var(--text)]">Crafted for Warm Days &amp; Quiet Evenings</h1>
+          <p className="text-sm text-[var(--text-muted)] max-w-lg mx-auto">
             Explore our collection of tailored cotton kurtas, linen overshirts, handwoven shawls, and artisanal leather footwear.
           </p>
           <div className="pt-2">
@@ -690,8 +681,15 @@ export function HomePage() {
     );
   }
 
+  let sectionBandCursor = 0; // tracks alternation starting immediately after RotateCardsShowcase (white)
+  const nextBandBg = () => {
+    const bg = sectionBandCursor % 2 === 0 ? 'bg-[var(--off-white)]' : 'bg-[var(--white)]';
+    sectionBandCursor += 1;
+    return bg;
+  };
+
   return (
-    <div className="space-y-[40px] md:space-y-[56px] lg:space-y-[80px] pb-20">
+    <div className="w-full">
       {homepageSections.map((section) => {
         if (!section.is_visible) return null;
 
@@ -700,63 +698,64 @@ export function HomePage() {
             return (
               <div key={section.id} className="w-full">
                 <HeroBannerSlider section={section} navigate={navigate} />
-                <div className="w-full border-b border-[#E8E8E8] bg-[#F7F7F8]">
-                  <div className="mx-auto max-w-[1440px] px-2.5 sm:px-[24px] py-2.5 sm:py-3.5 flex flex-nowrap items-center justify-between sm:justify-center gap-1.5 sm:gap-8 md:gap-14">
+                <div className="w-full border-b border-[var(--border)] bg-[var(--beige)]">
+                  <div className="mx-auto max-w-[1440px] px-2.5 sm:px-[24px] py-3.5 sm:py-4 flex flex-nowrap items-center justify-between sm:justify-center gap-1.5 sm:gap-8 md:gap-14">
                     <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 whitespace-nowrap">
-                      <Truck className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px] shrink-0 text-[#1F2937]" strokeWidth={1.6} />
-                      <span className="text-[10px] sm:text-xs font-semibold normal-case sm:uppercase tracking-tight sm:tracking-[0.12em] text-[#1F2937]">
+                      <Truck className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px] shrink-0 text-[var(--text)]" strokeWidth={1.6} />
+                      <span className="text-[10px] sm:text-xs font-semibold normal-case sm:uppercase tracking-tight sm:tracking-[0.12em] text-[var(--text)]">
                         Delivery All Pakistan
                       </span>
                     </div>
-                    <span className="h-3.5 w-px shrink-0 bg-[#E0E0E2]" aria-hidden="true" />
+                    <span className="h-3.5 w-px shrink-0 bg-[var(--border)]" aria-hidden="true" />
                     <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 whitespace-nowrap">
-                      <RotateCcw className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px] shrink-0 text-[#1F2937]" strokeWidth={1.6} />
-                      <span className="text-[10px] sm:text-xs font-semibold normal-case sm:uppercase tracking-tight sm:tracking-[0.12em] text-[#1F2937]">
+                      <RotateCcw className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px] shrink-0 text-[var(--text)]" strokeWidth={1.6} />
+                      <span className="text-[10px] sm:text-xs font-semibold normal-case sm:uppercase tracking-tight sm:tracking-[0.12em] text-[var(--text)]">
                         {returnDays} Day Exchange
                       </span>
                     </div>
-                    <span className="h-3.5 w-px shrink-0 bg-[#E0E0E2]" aria-hidden="true" />
+                    <span className="h-3.5 w-px shrink-0 bg-[var(--border)]" aria-hidden="true" />
                     <a
                       href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent('Assalam-o-Alaikum, I want to confirm my order at Outfits By KD.')}`}
                       target="_blank"
                       rel="noreferrer"
                       className="flex items-center gap-1 sm:gap-2.5 shrink-0 whitespace-nowrap group"
                     >
-                      <MessageCircle className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px] shrink-0 text-[#15803D]" strokeWidth={1.6} />
-                      <span className="text-[10px] sm:text-xs font-semibold normal-case sm:uppercase tracking-tight sm:tracking-[0.12em] text-[#1F2937] group-hover:text-[#4B5563] transition-colors">
+                      <MessageCircle className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px] shrink-0 text-[var(--text)]" strokeWidth={1.6} />
+                      <span className="text-[10px] sm:text-xs font-semibold normal-case sm:uppercase tracking-tight sm:tracking-[0.12em] text-[var(--text)] group-hover:text-[var(--text-muted)] transition-colors">
                         Confirm on WhatsApp
                       </span>
                     </a>
                   </div>
                 </div>
                 <CollectionShowcase embedded />
-                <div className="mt-2 md:mt-4">
-                  <Suspense fallback={<div className="min-h-[360px] w-full bg-[#FFFFFF]" aria-hidden="true" />}>
-                    <LazyShoeShowcase3D />
+                <div className="w-full bg-[var(--off-white)] border-t border-[var(--border)]">
+                  <Suspense fallback={<div className="min-h-[360px] w-full bg-[var(--off-white)]" aria-hidden="true" />}>
+                    <LazyShoeShowcase3D background="var(--off-white)" />
                   </Suspense>
                 </div>
-                <div className="mt-2 md:mt-4">
-                  <Suspense fallback={<div className="min-h-[420px] w-full bg-[#FFFFFF]" aria-hidden="true" />}>
+                <div className="w-full bg-[var(--white)] border-t border-[var(--border)]">
+                  <Suspense fallback={<div className="min-h-[420px] w-full bg-[var(--white)]" aria-hidden="true" />}>
                     <LazyRotateCardsShowcase />
                   </Suspense>
                 </div>
               </div>
             );
 
-          case 'collections':
+          case 'collections': {
+            const bandBg = nextBandBg();
             return (
               <RevealSection key={section.id}>
-                <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-14">
+                <div className={`w-full ${bandBg} border-t border-[var(--border)] store-section`}>
                   {/* Intro Text Block Between Showcases and Collections */}
                   <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] pb-[24px] md:pb-[32px] lg:pb-[40px] text-center">
-                    <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">
+                    <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">
                       Outfits By KD Atelier
                     </p>
-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#1F2937] mt-2.5 [text-wrap:balance]">
+                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-[var(--text)] mt-2.5 [text-wrap:balance]">
                       {section.title || 'Tailored Silhouettes for Every Season'}
                     </h2>
-                    <span className="block mx-auto my-3.5 h-[1px] w-[40px] bg-[#D1D5DB]" aria-hidden="true" />
-                    <p className="font-subheading text-sm text-[#6B7280] max-w-xl mx-auto">
+                    <span className="block mx-auto my-3.5 h-[1px] w-[40px] bg-[var(--border)]" aria-hidden="true" />
+                    <p className="font-subheading text-sm text-[var(--text-muted)] max-w-xl mx-auto">
                       {section.subtitle || 'Quality fabrics crafted for comfort, quiet refinement, and everyday wear.'}
                     </p>
                   </div>
@@ -783,7 +782,7 @@ export function HomePage() {
                               key={col.id}
                               type="button"
                               onClick={() => navigate(`/collection/${encodeURIComponent(col.slug)}`)}
-                              className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E4E8] bg-white text-left cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#C7CBD1] hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)] transition-colors duration-200"
+                              className="store-card group flex flex-col overflow-hidden text-left cursor-pointer"
                             >
                               <div className="relative aspect-[3/4] w-full overflow-hidden bg-transparent">
                                 <ProductImage
@@ -801,11 +800,11 @@ export function HomePage() {
                                   }
                                 />
                               </div>
-                              <div className="flex flex-1 flex-col justify-between gap-1.5 border-t border-[#E6E7EB] bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
-                                <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.08em] text-[#1F2937] leading-snug line-clamp-2 break-words">
+                              <div className="flex flex-1 flex-col justify-between gap-1.5 border-t border-[var(--border)] bg-[var(--white)] px-3.5 py-3 sm:px-4 sm:py-3.5">
+                                <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.08em] text-[var(--text)] leading-snug line-clamp-2 break-words">
                                   {col.title}
                                 </p>
-                                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#6B7280] group-hover:text-[#1F2937] transition-colors">
+                                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors">
                                   Shop Now →
                                 </p>
                               </div>
@@ -817,27 +816,29 @@ export function HomePage() {
                 </div>
               </RevealSection>
             );
+          }
 
-          case 'featured_products':
+          case 'featured_products': {
+            const bandBg = nextBandBg();
             return (
               <RevealSection key={section.id}>
-                <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-12">
+                <div className={`w-full ${bandBg} border-t border-[var(--border)] store-section`}>
                   <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E4E8] pb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-4">
                       <div>
-                        <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                        <p className="font-subheading text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                        <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)]">{section.title}</h2>
+                        <p className="font-subheading text-sm text-[var(--text-muted)] mt-1.5">{section.subtitle}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => navigate('/shop')}
-                        className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:text-[#4B5563] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                        className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:text-[var(--text-muted)] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
                       >
                         Shop All Pieces →
                       </button>
                     </div>
                     {data.featuredProducts.length === 0 ? (
-                      <div className="rounded-xl border border-[#E2E4E8] bg-[#EFEFF2] p-8 text-center text-sm text-[#6B7280]">
+                      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-8 text-center text-sm text-[var(--text-muted)]">
                         New seasonal pieces are being added soon.
                       </div>
                     ) : (
@@ -851,41 +852,47 @@ export function HomePage() {
                 </div>
               </RevealSection>
             );
+          }
 
-          case 'sale_banner':
+          case 'sale_banner': {
+            const bandBg = nextBandBg();
             return (
               <RevealSection key={section.id}>
-                <section className="mx-auto max-w-[1440px] px-4 md:px-[24px]">
-                  <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] px-6 py-10 sm:px-12 sm:py-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
-                    <div className="space-y-2.5 max-w-xl">
-                      <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.18em] text-[#6B7280]">Seasonal Archive · Code WELCOME10</p>
-                      <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937] [text-wrap:balance]">{section.title}</h2>
-                      <p className="font-subheading text-sm text-[#6B7280] leading-relaxed">{section.subtitle}</p>
+                <div className={`w-full ${bandBg} border-t border-[var(--border)] store-section`}>
+                  <section className="mx-auto max-w-[1440px] px-4 md:px-[24px]">
+                    <div className="store-card px-6 py-10 sm:px-12 sm:py-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+                      <div className="space-y-2.5 max-w-xl">
+                        <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--text-muted)]">Seasonal Archive · Code WELCOME10</p>
+                        <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] [text-wrap:balance]">{section.title}</h2>
+                        <p className="font-subheading text-sm text-[var(--text-muted)] leading-relaxed">{section.subtitle}</p>
+                      </div>
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                        {section.content?.saleEndsAt && <CountdownClock targetIso={section.content.saleEndsAt} />}
+                        <Button
+                          variant="primary"
+                          size="lg"
+                          onClick={() => navigate(section.content?.ctaUrl || '/collection/under-8000')}
+                        >
+                          {section.content?.ctaText || 'Shop Seasonal Edit'}
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-                      {section.content?.saleEndsAt && <CountdownClock targetIso={section.content.saleEndsAt} />}
-                      <Button
-                        variant="primary"
-                        size="lg"
-                        onClick={() => navigate(section.content?.ctaUrl || '/collection/under-8000')}
-                      >
-                        {section.content?.ctaText || 'Shop Seasonal Edit'}
-                      </Button>
-                    </div>
-                  </div>
-                </section>
+                  </section>
+                </div>
               </RevealSection>
             );
+          }
 
-          case 'new_arrivals':
+          case 'new_arrivals': {
+            const bandBg = nextBandBg();
             return (
               <RevealSection key={section.id}>
-                <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-12">
+                <div className={`w-full ${bandBg} border-t border-[var(--border)] store-section`}>
                   <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E4E8] pb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
                       <div>
-                        <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                        <p className="font-subheading text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                        <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)]">{section.title}</h2>
+                        <p className="font-subheading text-sm text-[var(--text-muted)] mt-1.5">{section.subtitle}</p>
                       </div>
                       <Tabs
                         tabs={[
@@ -897,7 +904,7 @@ export function HomePage() {
                       />
                     </div>
                     {(catalogTab === 'new' ? data.newArrivals : data.bestSellers).length === 0 ? (
-                      <div className="rounded-xl border border-[#E2E4E8] bg-[#EFEFF2] p-8 text-center text-sm text-[#6B7280]">
+                      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-8 text-center text-sm text-[var(--text-muted)]">
                         No products available in this section yet.
                       </div>
                     ) : (
@@ -911,27 +918,29 @@ export function HomePage() {
                 </div>
               </RevealSection>
             );
+          }
 
-          case 'best_sellers':
+          case 'best_sellers': {
+            const bandBg = nextBandBg();
             return (
               <RevealSection key={section.id}>
-                <div className="w-full bg-[#F4F5F7] border-y border-[#E6E7EB] py-10 md:py-12">
+                <div className={`w-full ${bandBg} border-t border-[var(--border)] store-section`}>
                   <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E4E8] pb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-4">
                       <div>
-                        <h2 className="text-2xl sm:text-3xl font-semibold text-[#1F2937]">{section.title}</h2>
-                        <p className="font-subheading text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
+                        <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)]">{section.title}</h2>
+                        <p className="font-subheading text-sm text-[var(--text-muted)] mt-1.5">{section.subtitle}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => navigate('/shop?sort=best_selling')}
-                        className="text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:text-[#4B5563] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                        className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:text-[var(--text-muted)] hover:underline underline-offset-4 whitespace-nowrap cursor-pointer"
                       >
                         Shop Best Sellers →
                       </button>
                     </div>
                     {data.bestSellers.length === 0 ? (
-                      <div className="rounded-xl border border-[#E2E4E8] bg-[#EFEFF2] p-8 text-center text-sm text-[#6B7280]">
+                      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-8 text-center text-sm text-[var(--text-muted)]">
                         Best sellers will appear here as orders arrive.
                       </div>
                     ) : (
@@ -945,104 +954,115 @@ export function HomePage() {
                 </div>
               </RevealSection>
             );
+          }
 
           case 'trust_badges':
             return null;
 
-          case 'reviews':
+          case 'reviews': {
+            // Ensure Reviews always sits on pure white per design spec
+            sectionBandCursor = 1;
+            const bandBg = 'bg-[var(--white)]';
             return (
               <RevealSection key={section.id}>
-                <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-10">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-                    <div className="lg:col-span-7 space-y-5">
-                      <div className="border-b border-[#E8E8E8] pb-3">
-                        <h2 className="text-2xl font-semibold text-[#1F2937]">{section.title}</h2>
-                        <p className="font-subheading text-sm text-[#6B7280] mt-1.5">{section.subtitle}</p>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {data.reviews.slice(0, 4).map((rev) => (
-                          <div key={rev.id} className="rounded-xl border border-[#E8E8E8] bg-white p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                            <RatingStars rating={rev.rating} />
-                            <p className="text-sm font-semibold text-[#1F2937]">{rev.title || rev.product_title}</p>
-                            <p className="text-xs leading-relaxed text-[#6B7280]">{rev.body}</p>
-                            <div className="pt-1 flex items-center justify-between text-[11px] text-[#6B7280]">
-                              <span className="inline-flex items-center gap-2">
-                                <span className="keep-round flex h-6 w-6 items-center justify-center border border-[#E8E8E8] bg-[#F7F7F8] text-[10px] font-semibold uppercase text-[#1F2937]">
-                                  {(rev.author_name || 'P').slice(0, 1)}
-                                </span>
-                                <span>{rev.author_name}</span>
-                              </span>
-                              {rev.verified_purchase ? <span className="text-[#15803D] font-medium">Verified Buyer</span> : null}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Journal Highlights */}
-                    <div className="lg:col-span-5 space-y-5">
-                      <div className="flex items-end justify-between border-b border-[#E8E8E8] pb-3">
-                        <div>
-                          <h2 className="text-2xl font-semibold text-[#1F2937]">Atelier Journal</h2>
-                          <p className="font-subheading text-sm text-[#6B7280] mt-1.5">Material notes &amp; craft stories.</p>
+                <div className={`w-full ${bandBg} border-t border-[var(--border)] store-section`}>
+                  <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-10">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                      <div className="lg:col-span-7 space-y-5">
+                        <div className="border-b border-[var(--border)] pb-3">
+                          <h2 className="text-2xl font-semibold text-[var(--text)]">{section.title}</h2>
+                          <p className="font-subheading text-sm text-[var(--text-muted)] mt-1.5">{section.subtitle}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => navigate('/blog')}
-                          className="text-xs font-semibold uppercase tracking-[0.1em] text-[#1F2937] hover:underline cursor-pointer"
-                        >
-                          Read All →
-                        </button>
-                      </div>
-                      <div className="space-y-4">
-                        {data.blogPosts.slice(0, 2).map((post) => (
-                          <button
-                            key={post.id}
-                            type="button"
-                            onClick={() => navigate(`/blog/${post.slug}`)}
-                            className="group flex gap-4 rounded-xl border border-[#E8E8E8] bg-white p-3 text-left hover:border-[#D1D5DB] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-200 w-full cursor-pointer"
-                          >
-                            <ProductImage src={post.cover_image} alt={post.title} width={96} height={80} className="h-20 w-24 shrink-0 rounded-lg" />
-                            <div className="min-w-0 space-y-1">
-                              <p className="text-[11px] uppercase tracking-wider text-[#6B7280]">{post.author}</p>
-                              <h3 className="text-sm font-semibold text-[#1F2937] group-hover:text-[#4B5563] line-clamp-2 transition-colors">
-                                {post.title}
-                              </h3>
-                              <p className="text-xs text-[#6B7280] line-clamp-1">{post.excerpt}</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {data.reviews.slice(0, 4).map((rev) => (
+                            <div key={rev.id} className="store-card p-5 space-y-3">
+                              <RatingStars rating={rev.rating} />
+                              <p className="text-sm font-semibold text-[var(--text)]">{rev.title || rev.product_title}</p>
+                              <p className="text-xs leading-relaxed text-[var(--text-muted)]">{rev.body}</p>
+                              <div className="pt-1 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                                <span className="inline-flex items-center gap-2">
+                                  <span className="keep-round flex h-6 w-6 items-center justify-center border border-[var(--border)] bg-[var(--off-white)] text-[10px] font-semibold uppercase text-[var(--text)]">
+                                    {(rev.author_name || 'P').slice(0, 1)}
+                                  </span>
+                                  <span>{rev.author_name}</span>
+                                </span>
+                                {rev.verified_purchase ? <span className="text-[var(--text)] font-medium">Verified Buyer</span> : null}
+                              </div>
                             </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Journal Highlights */}
+                      <div className="lg:col-span-5 space-y-5">
+                        <div className="flex items-end justify-between border-b border-[var(--border)] pb-3">
+                          <div>
+                            <h2 className="text-2xl font-semibold text-[var(--text)]">Atelier Journal</h2>
+                            <p className="font-subheading text-sm text-[var(--text-muted)] mt-1.5">Material notes &amp; craft stories.</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => navigate('/blog')}
+                            className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--text)] hover:underline cursor-pointer"
+                          >
+                            Read All →
                           </button>
-                        ))}
+                        </div>
+                        <div className="space-y-4">
+                          {data.blogPosts.slice(0, 2).map((post) => (
+                            <button
+                              key={post.id}
+                              type="button"
+                              onClick={() => navigate(`/blog/${post.slug}`)}
+                              className="store-card group flex gap-4 p-3 text-left w-full cursor-pointer"
+                            >
+                              <ProductImage src={post.cover_image} alt={post.title} width={96} height={80} className="h-20 w-24 shrink-0 rounded-[var(--radius)]" />
+                              <div className="min-w-0 space-y-1">
+                                <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">{post.author}</p>
+                                <h3 className="text-sm font-semibold text-[var(--text)] group-hover:text-[var(--text-muted)] line-clamp-2 transition-colors">
+                                  {post.title}
+                                </h3>
+                                <p className="text-xs text-[var(--text-muted)] line-clamp-1">{post.excerpt}</p>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </section>
+                  </section>
+                </div>
               </RevealSection>
             );
+          }
 
-          case 'newsletter':
+          case 'newsletter': {
+            sectionBandCursor = 0;
             return (
               <RevealSection key={section.id}>
-                <section className="mx-auto max-w-[1440px] px-4 md:px-[24px]">
-                  <div className="rounded-2xl border border-[#E8E8E8] bg-[#F7F7F8] px-6 py-10 sm:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                    <div className="max-w-lg space-y-1.5">
-                      <h2 className="text-2xl font-semibold text-[#1F2937]">{section.title}</h2>
-                      <p className="text-sm text-[#6B7280]">{section.subtitle}</p>
+                <div className="w-full bg-[var(--off-white)] border-t border-[var(--border)] store-section">
+                  <section className="mx-auto max-w-[1440px] px-4 md:px-[24px]">
+                    <div className="store-card px-6 py-10 sm:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                      <div className="max-w-lg space-y-1.5">
+                        <h2 className="text-2xl font-semibold text-[var(--text)]">{section.title}</h2>
+                        <p className="text-sm text-[var(--text-muted)]">{section.subtitle}</p>
+                      </div>
+                      <form onSubmit={handleNewsletter} className="flex flex-col sm:flex-row w-full md:w-auto gap-2">
+                        <input
+                          type="email"
+                          required
+                          value={newsletterEmail}
+                          onChange={(e) => setNewsletterEmail(e.target.value)}
+                          placeholder="Enter your email"
+                          className="flex-1 md:w-72 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-4 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--dark)] focus:outline-none"
+                        />
+                        <Button type="submit">Join Dispatch</Button>
+                      </form>
                     </div>
-                    <form onSubmit={handleNewsletter} className="flex flex-col sm:flex-row w-full md:w-auto gap-2">
-                      <input
-                        type="email"
-                        required
-                        value={newsletterEmail}
-                        onChange={(e) => setNewsletterEmail(e.target.value)}
-                        placeholder="Enter your email"
-                        className="flex-1 md:w-72 rounded-lg border border-[#E8E8E8] bg-white px-4 py-2.5 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
-                      />
-                      <Button type="submit">Join Dispatch</Button>
-                    </form>
-                  </div>
-                </section>
+                  </section>
+                </div>
               </RevealSection>
             );
+          }
 
           default:
             return null;

@@ -1059,14 +1059,14 @@ export function ShoeShowcase3D({
 
   const { shoeW, shoeH } = layout;
   const stageHeight = tier === 'mobile' ? Math.max(270, shoeH + 74) : tier === 'tablet' ? Math.max(330, shoeH + 92) : Math.max(390, shoeH + 104);
-  const accentColor = activeShoe?.accentColor || '#FF4F87';
+  const accentColor = activeShoe?.accentColor || 'var(--dark)';
 
   if (!loaded) return null;
   if (!previewMode && liveConfig.showShoeShowcase === false) return null;
   if (total === 0) {
     if (previewMode) {
       return (
-        <div className="py-10 text-center text-xs text-[#6B7280] bg-white">
+        <div className="py-10 text-center text-xs text-[var(--text-muted)] bg-[var(--white)]">
           Add at least one active footwear item to preview the Shoes Showcase.
         </div>
       );
@@ -1082,7 +1082,7 @@ export function ShoeShowcase3D({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       style={{ background }}
-      className="relative w-full overflow-x-clip text-[#1F2937] border-b border-[#E8E8E8] pt-6 md:pt-8 pb-10 md:pb-12 select-none focus:outline-none"
+      className="relative w-full overflow-x-clip text-[var(--text)] store-section select-none focus:outline-none"
     >
       {/* Section Heading — crisp, poised editorial reveal */}
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] text-center mb-6 md:mb-8">
@@ -1094,7 +1094,7 @@ export function ShoeShowcase3D({
               ? 'opacity 680ms cubic-bezier(0.22, 1, 0.36, 1), transform 980ms cubic-bezier(0.22, 1, 0.36, 1)'
               : 'none',
           }}
-          className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]"
+          className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[var(--text-muted)]"
         >
           {resolvedEyebrow}
         </p>
@@ -1106,7 +1106,7 @@ export function ShoeShowcase3D({
               ? 'opacity 760ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, transform 1100ms cubic-bezier(0.22, 1, 0.36, 1) 80ms'
               : 'none',
           }}
-          className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]"
+          className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text)]"
         >
           {resolvedHeading}
         </h2>
@@ -1119,7 +1119,7 @@ export function ShoeShowcase3D({
               ? 'transform 1050ms cubic-bezier(0.22, 1, 0.36, 1) 180ms, opacity 520ms ease-out 180ms'
               : 'none',
           }}
-          className="mx-auto mt-2.5 block h-px w-10 origin-center bg-[#D1D5DB]"
+          className="mx-auto mt-2.5 block h-px w-10 origin-center bg-[var(--border)]"
         />
         <p
           style={{
@@ -1129,13 +1129,13 @@ export function ShoeShowcase3D({
               ? 'opacity 740ms cubic-bezier(0.22, 1, 0.36, 1) 240ms, transform 1020ms cubic-bezier(0.22, 1, 0.36, 1) 240ms'
               : 'none',
           }}
-          className="mt-2 text-xs text-[#6B7280]"
+          className="mt-2 text-xs text-[var(--text-muted)]"
         >
           {resolvedSubtitle}
         </p>
       </div>
 
-      {/* 2.5D Floating Arc Carousel Stage — staggered center-out luxury runway reveal out of white */}
+      {/* 2.5D Floating Arc Carousel Stage — staggered center-out luxury runway reveal */}
       <div
         ref={stageRef}
         onPointerDown={handlePointerDown}
@@ -1144,7 +1144,7 @@ export function ShoeShowcase3D({
         onPointerCancel={(e) => finishDrag(e, true)}
         onWheel={handleWheel}
         style={{ height: `${stageHeight}px`, touchAction: 'pan-y' }}
-        className="relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-white"
+        className="relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-transparent"
       >
         <div className="relative h-full w-full flex items-center justify-center">
         {shoes.map((shoe, idx) => {
@@ -1234,7 +1234,7 @@ export function ShoeShowcase3D({
                     className="h-full w-full flex items-center justify-center"
                   >
                     {failed ? (
-                      <div className="flex h-full w-full items-center justify-center rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] text-xs text-[#6B7280]">
+                      <div className="flex h-full w-full items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-xs text-[var(--text-muted)]">
                         {shoe.name}
                       </div>
                     ) : (
@@ -1311,11 +1311,11 @@ export function ShoeShowcase3D({
           className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] mt-4 flex flex-col items-center gap-4"
         >
           <div className="flex items-baseline gap-2.5 tabular-nums">
-            <p className="text-lg sm:text-xl font-semibold text-[#1F2937]">
+            <p className="text-lg sm:text-xl font-semibold text-[var(--text)]">
               {formatMoney(activeEffectivePrice, currency)}
             </p>
             {activeHasSale && (
-              <p className="text-sm text-[#6B7280] line-through">
+              <p className="text-sm text-[var(--text-muted)] line-through">
                 {formatMoney(activeRegularPrice, currency)}
               </p>
             )}
@@ -1331,8 +1331,8 @@ export function ShoeShowcase3D({
                   onClick={() => goToIndex(idx)}
                   className={`h-1.5 rounded-full transition-[transform,opacity,background-color] duration-300 cursor-pointer ${
                     idx === activeIndex
-                      ? 'w-7 bg-[#1F2937]'
-                      : 'w-2 bg-[#D1D5DB] hover:bg-[#6B7280]'
+                      ? 'w-7 bg-[var(--dark)]'
+                      : 'w-2 bg-[var(--border)] hover:bg-[var(--text-muted)]'
                   }`}
                 />
               ))}
@@ -1362,19 +1362,19 @@ export function ShoeShowcase3D({
             />
 
             {/* Price & Fabric/Material */}
-            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#E8E8E8] pb-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--border)] pb-4">
               <div className="flex items-baseline gap-3 tabular-nums">
-                <span className="text-2xl font-semibold text-[#1F2937]">
+                <span className="text-2xl font-semibold text-[var(--text)]">
                   {formatMoney(activeEffectivePrice, currency)}
                 </span>
                 {activeHasSale && (
-                  <span className="text-sm text-[#6B7280] line-through">
+                  <span className="text-sm text-[var(--text-muted)] line-through">
                     {formatMoney(activeRegularPrice, currency)}
                   </span>
                 )}
               </div>
               {(activeShoe.fabric || activeShoe.tagline) && (
-                <span className="text-[11px] uppercase tracking-[0.14em] text-[#6B7280]">
+                <span className="text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
                   {activeShoe.fabric || activeShoe.tagline}
                 </span>
               )}
@@ -1384,11 +1384,11 @@ export function ShoeShowcase3D({
             {activeOptions.sizes.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                  <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     {activeOptions.isFootwearSizing ? 'Select Size (EU)' : 'Select Size'}
                     {selectedSize ? ` · ${formatShowcaseSize(selectedSize, activeOptions.isFootwearSizing)}` : ''}
                   </span>
-                  {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
+                  {sizePrompt && <span className="text-[var(--text)] font-medium underline">Please select a size</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {activeOptions.sizes.map((size) => {
@@ -1401,12 +1401,12 @@ export function ShoeShowcase3D({
                           setSelectedSize(size);
                           setSizePrompt(false);
                         }}
-                        className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold tabular-nums border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`min-w-[50px] min-h-[44px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-semibold tabular-nums border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                             : sizePrompt
-                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                            ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                            : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                         }`}
                       >
                         {size}
@@ -1421,10 +1421,10 @@ export function ShoeShowcase3D({
             {activeOptions.colors.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                  <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     Select Color{selectedColor ? ` · ${selectedColor}` : ''}
                   </span>
-                  {colorPrompt && <span className="text-[#DC2626] font-medium">Please select a color</span>}
+                  {colorPrompt && <span className="text-[var(--text)] font-medium underline">Please select a color</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {activeOptions.colors.map((colorName) => {
@@ -1439,18 +1439,18 @@ export function ShoeShowcase3D({
                           setSelectedColor(colorName);
                           setColorPrompt(false);
                         }}
-                        className={`min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer ${
+                        className={`min-h-[42px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer ${
                           active
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                             : colorPrompt
-                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                            ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                            : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                         }`}
                       >
                         {swatch && (
                           <span
                             className={`h-3.5 w-3.5 rounded-full shrink-0 border ${
-                              active ? 'border-white/70' : light ? 'border-[#9CA3AF]' : 'border-black/15'
+                              active ? 'border-white/70' : light ? 'border-[var(--border)]' : 'border-black/15'
                             }`}
                             style={{ backgroundColor: swatch }}
                             aria-hidden="true"
@@ -1471,11 +1471,11 @@ export function ShoeShowcase3D({
               return (
                 <div key={opt.name} className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                       Select {opt.name}{selectedVal ? ` · ${selectedVal}` : ''}
                     </span>
                     {showExtraPrompt && (
-                      <span className="text-[#DC2626] font-medium">Please select {opt.name.toLowerCase()}</span>
+                      <span className="text-[var(--text)] font-medium underline">Please select {opt.name.toLowerCase()}</span>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1489,12 +1489,12 @@ export function ShoeShowcase3D({
                             setExtraSelections((prev) => ({ ...prev, [opt.name]: val }));
                             setExtraPrompts((prev) => ({ ...prev, [opt.name]: false }));
                           }}
-                          className={`min-w-[50px] min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          className={`min-w-[50px] min-h-[42px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                             active
-                              ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                              ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                               : showExtraPrompt
-                              ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                              : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                              ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                              : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                           }`}
                         >
                           {val}
@@ -1507,13 +1507,13 @@ export function ShoeShowcase3D({
             })}
 
             {/* Action Buttons: compact Buy Now + Add to Cart side by side, WhatsApp underneath */}
-            <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
+            <div className="border-t border-[var(--border)] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={Boolean(bagSnapshot)}
                   onClick={handleBuyNow}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[var(--white)] hover:bg-[#2a2a2a] hover:border-[#2a2a2a] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {bagSnapshot ? 'Packing...' : 'Buy Now'}
                 </button>
@@ -1522,7 +1522,7 @@ export function ShoeShowcase3D({
                   type="button"
                   disabled={Boolean(bagSnapshot)}
                   onClick={handleAddToCart}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:bg-[var(--off-white)] inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                   <span>Add to Cart</span>
@@ -1535,16 +1535,16 @@ export function ShoeShowcase3D({
                   if (!validateShoeOptions()) return;
                   openWhatsappTab(whatsappUrl);
                 }}
-                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
+                className="w-full min-h-[46px] rounded-[var(--radius)] inline-flex items-center justify-center gap-2 border border-[var(--dark)] bg-transparent px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text)] hover:bg-[var(--off-white)] transition-colors cursor-pointer"
               >
-                <MessageCircle className="h-4 w-4 text-[#15803D]" />
+                <MessageCircle className="h-4 w-4 text-[var(--dark)]" />
                 <span>Order on WhatsApp</span>
               </button>
             </div>
 
             {/* Description (below action buttons) */}
             {activeShoe.description && activeShoe.description.trim() && (
-              <p className="border-t border-[#E8E8E8] pt-4 text-xs leading-relaxed text-[#4B5563]">
+              <p className="border-t border-[var(--border)] pt-4 text-xs leading-relaxed text-[var(--text-muted)]">
                 {activeShoe.description}
               </p>
             )}

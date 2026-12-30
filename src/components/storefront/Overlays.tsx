@@ -66,19 +66,19 @@ export function PredictiveSearchOverlay() {
   return (
     <div className="fixed inset-0 z-50 bg-black/35 md:backdrop-blur-[2px] flex items-start justify-center pt-16 px-4" role="dialog" aria-modal="true">
       <div className="fixed inset-0" onClick={() => setSearchOpen(false)} />
-      <div className="relative z-10 w-full max-w-2xl rounded-2xl bg-white border border-[#E8E8E8] text-[#1F2937] shadow-xl overflow-hidden">
-        <form onSubmit={submitSearch} className="flex items-center gap-3 border-b border-[#E8E8E8] px-5 py-3.5">
-          <Search className="h-5 w-5 text-[#1F2937] shrink-0" strokeWidth={1.75} />
+      <div className="relative z-10 w-full max-w-2xl rounded-[var(--radius)] bg-[var(--white)] border border-[var(--border)] text-[var(--text)] shadow-[var(--shadow-hover)] overflow-hidden">
+        <form onSubmit={submitSearch} className="flex items-center gap-3 border-b border-[var(--border)] px-5 py-3.5">
+          <Search className="h-5 w-5 text-[var(--text)] shrink-0" strokeWidth={1.75} />
           <input
             autoFocus
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
-            className="flex-1 bg-transparent text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/65 focus:outline-none border-0"
           />
           {query && (
-            <button type="button" onClick={() => setQuery('')} className="text-xs text-[#6B7280] hover:text-[#1F2937] cursor-pointer">
+            <button type="button" onClick={() => setQuery('')} className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer">
               Clear
             </button>
           )}
@@ -86,7 +86,7 @@ export function PredictiveSearchOverlay() {
             type="button"
             onClick={() => setSearchOpen(false)}
             aria-label="Close search"
-            className="rounded-lg p-1.5 text-[#6B7280] hover:bg-[#F7F7F8] hover:text-[#1F2937] cursor-pointer"
+            className="rounded-[var(--radius)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] cursor-pointer"
           >
             <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -94,17 +94,17 @@ export function PredictiveSearchOverlay() {
 
         <div className="max-h-[65vh] overflow-y-auto p-5 space-y-6">
           {loading ? (
-            <p className="text-xs text-[#6B7280]">Searching catalog...</p>
+            <p className="text-xs text-[var(--text-muted)]">Searching catalog...</p>
           ) : results.products.length === 0 && results.collections.length === 0 ? (
             <div className="py-6 text-center space-y-3">
-              <p className="text-sm text-[#6B7280]">No matching items found for "{query}".</p>
+              <p className="text-sm text-[var(--text-muted)]">No matching items found for "{query}".</p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {['Kurta', 'Linen', 'Chappal', 'Shawl'].map((term) => (
                   <button
                     key={term}
                     type="button"
                     onClick={() => setQuery(term)}
-                    className="rounded-lg px-3 py-1.5 border border-[#E8E8E8] bg-[#F7F7F8] text-xs font-medium text-[#1F2937] hover:border-[#1F2937] cursor-pointer"
+                    className="rounded-[var(--radius)] px-3 py-1.5 border border-[var(--border)] bg-[var(--off-white)] text-xs font-medium text-[var(--text)] hover:border-[var(--dark)] cursor-pointer"
                   >
                     Try "{term}"
                   </button>
@@ -115,7 +115,7 @@ export function PredictiveSearchOverlay() {
             <>
               {results.collections.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7280] mb-2">Collections</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">Collections</p>
                   <div className="flex flex-wrap gap-2">
                     {results.collections.slice(0, 4).map((c) => (
                       <button
@@ -125,7 +125,7 @@ export function PredictiveSearchOverlay() {
                           setSearchOpen(false);
                           navigate(`/collection/${encodeURIComponent(c.slug)}`);
                         }}
-                        className="rounded-lg px-3 py-1.5 border border-[#E8E8E8] bg-[#F7F7F8] text-xs font-medium text-[#1F2937] hover:border-[#1F2937] cursor-pointer"
+                        className="rounded-[var(--radius)] px-3 py-1.5 border border-[var(--border)] bg-[var(--off-white)] text-xs font-medium text-[var(--text)] hover:border-[var(--dark)] cursor-pointer"
                       >
                         {c.title}
                       </button>
@@ -136,7 +136,7 @@ export function PredictiveSearchOverlay() {
 
               {results.products.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7280] mb-3">Products</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)] mb-3">Products</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {results.products.slice(0, 6).map((p) => (
                       <button
@@ -146,12 +146,12 @@ export function PredictiveSearchOverlay() {
                           setSearchOpen(false);
                           navigate(`/product/${encodeURIComponent(p.slug)}`);
                         }}
-                        className="flex items-center gap-3 rounded-xl p-2 border border-[#E8E8E8] bg-white hover:border-[#1F2937] hover:bg-[#F7F7F8] text-left cursor-pointer transition-colors"
+                        className="flex items-center gap-3 rounded-[var(--radius)] p-2 border border-[var(--border)] bg-[var(--white)] hover:border-[var(--dark)] hover:bg-[var(--off-white)] text-left cursor-pointer transition-colors"
                       >
-                        <ProductImage src={p.images[0]?.url} alt={p.title} className="h-14 w-14 rounded-lg shrink-0" />
+                        <ProductImage src={p.images[0]?.url} alt={p.title} className="h-14 w-14 rounded-[calc(var(--radius)-4px)] bg-[var(--off-white)] shrink-0" />
                         <div className="min-w-0">
-                          <p className="text-xs font-medium text-[#1F2937] truncate">{p.title}</p>
-                          <p className="text-xs font-semibold text-[#6B7280] tabular-nums">{formatMoney(p.variants[0]?.price || 0, currency)}</p>
+                          <p className="text-xs font-medium text-[var(--text)] truncate">{p.title}</p>
+                          <p className="text-xs font-bold text-[var(--text-muted)] tabular-nums">{formatMoney(p.variants[0]?.price || 0, currency)}</p>
                         </div>
                       </button>
                     ))}
@@ -161,7 +161,7 @@ export function PredictiveSearchOverlay() {
 
               {results.articles.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7280] mb-2">Journal</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">Journal</p>
                   <div className="space-y-1.5">
                     {results.articles.slice(0, 2).map((a) => (
                       <button
@@ -171,7 +171,7 @@ export function PredictiveSearchOverlay() {
                           setSearchOpen(false);
                           navigate(`/blog/${a.slug}`);
                         }}
-                        className="block text-sm text-[#1F2937] hover:underline cursor-pointer"
+                        className="block text-sm text-[var(--text)] hover:underline cursor-pointer"
                       >
                         {a.title}
                       </button>
@@ -183,9 +183,9 @@ export function PredictiveSearchOverlay() {
           )}
         </div>
 
-        <div className="border-t border-[#E8E8E8] bg-[#F7F7F8] px-5 py-3 flex justify-between items-center text-xs">
-          <span className="text-[#6B7280]">Press Enter for full filtered results</span>
-          <button type="button" onClick={submitSearch} className="font-semibold text-[#1F2937] hover:underline cursor-pointer">
+        <div className="border-t border-[var(--border)] bg-[var(--off-white)] px-5 py-3 flex justify-between items-center text-xs">
+          <span className="text-[var(--text-muted)]">Press Enter for full filtered results</span>
+          <button type="button" onClick={submitSearch} className="font-semibold text-[var(--text)] hover:underline cursor-pointer">
             View all results →
           </button>
         </div>
@@ -255,15 +255,15 @@ export function CartSideDrawer() {
     <Drawer open={cartDrawerOpen} onClose={() => setCartDrawerOpen(false)} title={`${t('bagTitle')} (${cart.reduce((s, i) => s + i.quantity, 0)})`}>
       <div className="flex flex-col h-full">
         {/* Free Shipping Progress Bar */}
-        <div className="border-b border-[#E8E8E8] bg-[#F7F7F8] px-6 py-3.5">
-          <p className="text-xs font-medium text-[#1F2937]">
+        <div className="border-b border-[var(--border)] bg-[var(--off-white)] px-6 py-3.5">
+          <p className="text-xs font-medium text-[var(--text)]">
             {remainingForFree === 0
               ? 'Complimentary express delivery across Pakistan unlocked.'
               : `Add ${formatMoney(remainingForFree, currency)} more for complimentary delivery`}
           </p>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--border)]">
             <div
-              className="h-full w-full rounded-full bg-[#1F2937] origin-left transition-transform duration-300"
+              className="h-full w-full rounded-full bg-[var(--dark)] origin-left transition-transform duration-300"
               style={{ transform: `scaleX(${progressPct / 100})` }}
             />
           </div>
@@ -271,10 +271,10 @@ export function CartSideDrawer() {
 
         {cart.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
-            <ShoppingBag className="h-10 w-10 text-[#9CA3AF]" strokeWidth={1.5} />
+            <ShoppingBag className="h-10 w-10 text-[var(--text-muted)]" strokeWidth={1.5} />
             <div className="space-y-1">
-              <p className="text-lg font-semibold text-[#1F2937]">Your bag is empty</p>
-              <p className="text-xs text-[#6B7280]">Explore tailored cotton kurtas, linen overshirts, and leather footwear.</p>
+              <p className="text-lg font-semibold text-[var(--text)]">Your bag is empty</p>
+              <p className="text-xs text-[var(--text-muted)]">Explore tailored cotton kurtas, linen overshirts, and leather footwear.</p>
             </div>
             <Button
               onClick={() => {
@@ -289,8 +289,8 @@ export function CartSideDrawer() {
           <>
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
               {cart.map((item) => (
-                <div key={item.variant_id} className="flex gap-4 pb-4 border-b border-[#E8E8E8]">
-                  <ProductImage src={item.image} alt={item.title} className="h-20 w-20 rounded-lg border border-[#E8E8E8] shrink-0" />
+                <div key={item.variant_id} className="flex gap-4 pb-4 border-b border-[var(--border)]">
+                  <ProductImage src={item.image} alt={item.title} className="h-20 w-20 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <button
@@ -299,7 +299,7 @@ export function CartSideDrawer() {
                           setCartDrawerOpen(false);
                           navigate(`/product/${encodeURIComponent(item.slug)}`);
                         }}
-                        className="text-sm font-medium text-[#1F2937] text-left hover:underline truncate cursor-pointer"
+                        className="text-sm font-medium text-[var(--text)] text-left hover:underline truncate cursor-pointer"
                       >
                         {item.title}
                       </button>
@@ -307,33 +307,33 @@ export function CartSideDrawer() {
                         type="button"
                         onClick={() => removeFromCart(item.variant_id)}
                         aria-label="Remove item"
-                        className="text-[#6B7280] hover:text-[#DC2626] p-1 cursor-pointer transition-colors"
+                        className="text-[var(--text-muted)] hover:text-[var(--text)] p-1 cursor-pointer transition-colors"
                       >
                         <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                       </button>
                     </div>
-                    {item.variant_title && <p className="text-xs text-[#6B7280] mt-0.5">{item.variant_title}</p>}
+                    {item.variant_title && <p className="text-xs text-[var(--text-muted)] mt-0.5">{item.variant_title}</p>}
                     <div className="mt-2 flex items-center justify-between">
-                      <div className="inline-flex items-center rounded-lg border border-[#E8E8E8] bg-[#F7F7F8]">
+                      <div className="inline-flex items-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)]">
                         <button
                           type="button"
                           onClick={() => updateCartQuantity(item.variant_id, item.quantity - 1)}
                           aria-label="Decrease quantity"
-                          className="p-1.5 text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
+                          className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="px-2.5 text-xs font-medium tabular-nums text-[#1F2937]">{item.quantity}</span>
+                        <span className="px-2.5 text-xs font-medium tabular-nums text-[var(--text)]">{item.quantity}</span>
                         <button
                           type="button"
                           onClick={() => updateCartQuantity(item.variant_id, item.quantity + 1)}
                           aria-label="Increase quantity"
-                          className="p-1.5 text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
+                          className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
                       </div>
-                      <span className="text-sm font-semibold tabular-nums text-[#1F2937]">
+                      <span className="text-sm font-bold tabular-nums text-[var(--text)]">
                         {formatMoney(item.price * item.quantity, currency)}
                       </span>
                     </div>
@@ -344,48 +344,48 @@ export function CartSideDrawer() {
               {/* Discount Code Input */}
               <form onSubmit={applyCode} className="flex gap-2">
                 <div className="relative flex-1">
-                  <Tag className="h-3.5 w-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Tag className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={codeInput}
                     onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                     placeholder="Promo code (e.g. WELCOME10)"
-                    className="w-full rounded-lg border border-[#E8E8E8] bg-white pl-8 pr-3 py-2 text-xs text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
+                    className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] pl-8 pr-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]/65 focus:border-[var(--dark)] focus:outline-none"
                   />
                 </div>
                 <Button type="submit" variant="outline" size="sm">
                   Apply
                 </Button>
               </form>
-              {discountInfo && <p className="text-xs text-[#15803D] font-medium">{discountInfo.message}</p>}
+              {discountInfo && <p className="text-xs text-[var(--text)] font-medium">{discountInfo.message}</p>}
 
               {/* Order Note */}
               <div>
-                <label className="block text-xs font-medium text-[#374151] mb-1">Delivery / Gift Note</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1">Delivery / Gift Note</label>
                 <textarea
                   rows={2}
                   value={cartNote}
                   onChange={(e) => setCartNote(e.target.value)}
                   placeholder="Optional tailoring or courier instructions..."
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-xs text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#1F2937] focus:outline-none"
+                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]/65 focus:border-[var(--dark)] focus:outline-none"
                 />
               </div>
 
               {/* Upsell Suggestions */}
               {upsellProducts.length > 0 && (
-                <div className="pt-3 border-t border-[#E8E8E8]">
-                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#6B7280] mb-3">Complete the Look</p>
+                <div className="pt-3 border-t border-[var(--border)]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)] mb-3">Complete the Look</p>
                   <div className="space-y-2.5">
                     {upsellProducts.map((up) => {
                       const v = up.variants.find((vr) => vr.stock_quantity > 0) || up.variants[0];
                       if (!v) return null;
                       return (
-                        <div key={up.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-2.5">
+                        <div key={up.id} className="flex items-center justify-between gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <ProductImage src={up.images[0]?.url} alt={up.title} className="h-12 w-12 rounded-lg shrink-0" />
+                            <ProductImage src={up.images[0]?.url} alt={up.title} className="h-12 w-12 rounded-[calc(var(--radius)-4px)] shrink-0" />
                             <div className="min-w-0">
-                              <p className="text-xs font-medium text-[#1F2937] truncate">{up.title}</p>
-                              <p className="text-xs text-[#6B7280] tabular-nums">{formatMoney(v.price, currency)}</p>
+                              <p className="text-xs font-medium text-[var(--text)] truncate">{up.title}</p>
+                              <p className="text-xs font-bold text-[var(--text-muted)] tabular-nums">{formatMoney(v.price, currency)}</p>
                             </div>
                           </div>
                           <Button size="sm" variant="outline" onClick={() => addToCart(up, v, 1, false)}>
@@ -400,13 +400,13 @@ export function CartSideDrawer() {
             </div>
 
             {/* Footer Totals */}
-            <div className="border-t border-[#E8E8E8] bg-[#F7F7F8] p-6 space-y-3">
+            <div className="border-t border-[var(--border)] bg-[var(--off-white)] p-6 space-y-3">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-[#6B7280]">{t('subtotal')}</span>
-                <span className="font-semibold tabular-nums text-[#1F2937]">{formatMoney(cartSubtotal, currency)}</span>
+                <span className="text-[var(--text-muted)]">{t('subtotal')}</span>
+                <span className="font-bold tabular-nums text-[var(--text)]">{formatMoney(cartSubtotal, currency)}</span>
               </div>
               {discountInfo && discountInfo.discountAmount > 0 && (
-                <div className="flex items-center justify-between text-xs text-[#15803D] font-medium">
+                <div className="flex items-center justify-between text-xs text-[var(--text)] font-medium">
                   <span>Discount ({appliedDiscountCode})</span>
                   <span className="tabular-nums">-{formatMoney(discountInfo.discountAmount, currency)}</span>
                 </div>
@@ -646,8 +646,11 @@ export function QuickViewModal() {
       >
         {quickViewProduct && (
           <>
-            {/* Front-only zoomable studio view blended seamlessly without white box */}
-            <div ref={viewerRef}>
+            {/* Front-only zoomable studio view on warm off-white image stage */}
+            <div
+              ref={viewerRef}
+              className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-2 flex items-center justify-center"
+            >
               <ZoomableFrontImage
                 src={cleanImageUrl}
                 alt={quickViewProduct.title}
@@ -668,19 +671,19 @@ export function QuickViewModal() {
             </div>
 
             {/* Price */}
-            <div className="flex items-baseline justify-between gap-4 border-b border-[#E8E8E8] pb-4">
+            <div className="flex items-baseline justify-between gap-4 border-b border-[var(--border)] pb-4">
               <div className="flex items-baseline gap-3 tabular-nums">
-                <span className="text-2xl font-semibold text-[#1F2937]">
+                <span className="text-2xl font-bold text-[var(--text)]">
                   {formatMoney(price, currency)}
                 </span>
                 {hasSale && (
-                  <span className="text-sm text-[#6B7280] line-through">
+                  <span className="text-sm text-[var(--text-muted)] line-through">
                     {formatMoney(compareAt!, currency)}
                   </span>
                 )}
               </div>
               {!inStock && (
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#DC2626]">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Sold Out
                 </span>
               )}
@@ -692,11 +695,11 @@ export function QuickViewModal() {
                 {opt1 && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                      <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                         Select {opt1.name} {selectedOpt1 ? `· ${selectedOpt1}` : ''}
                       </span>
                       {opt1Prompt && (
-                        <span className="text-[#DC2626] font-medium">Please select {opt1.name.toLowerCase()}</span>
+                        <span className="text-[var(--text)] font-semibold">Please select {opt1.name.toLowerCase()}</span>
                       )}
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -710,12 +713,12 @@ export function QuickViewModal() {
                               setSelectedOpt1(val);
                               setOpt1Prompt(false);
                             }}
-                            className={`min-w-[48px] min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            className={`min-w-[48px] min-h-[42px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                               active
-                                ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                                ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                                 : opt1Prompt
-                                ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                                : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                                ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                                : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                             }`}
                           >
                             {val}
@@ -729,11 +732,11 @@ export function QuickViewModal() {
                 {opt2 && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                      <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                         Select {opt2.name} {selectedOpt2 ? `· ${selectedOpt2}` : ''}
                       </span>
                       {opt2Prompt && (
-                        <span className="text-[#DC2626] font-medium">Please select {opt2.name.toLowerCase()}</span>
+                        <span className="text-[var(--text)] font-semibold">Please select {opt2.name.toLowerCase()}</span>
                       )}
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -748,16 +751,16 @@ export function QuickViewModal() {
                               setSelectedOpt2(val);
                               setOpt2Prompt(false);
                             }}
-                            className={`inline-flex items-center gap-2 min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                            className={`inline-flex items-center gap-2 min-h-[40px] rounded-[var(--radius)] px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
                               active
-                                ? 'border-[#1F2937] bg-[#F3F4F6] text-[#1F2937] font-semibold'
+                                ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)] font-semibold'
                                 : opt2Prompt
-                                ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                                : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                                ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                                : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                             }`}
                           >
                             <span
-                              className="h-3.5 w-3.5 rounded-sm border border-[#D1D5DB] shrink-0"
+                              className="h-3.5 w-3.5 rounded-sm border border-[var(--border)] shrink-0"
                               style={{ backgroundColor: swatch }}
                             />
                             <span>{val}</span>
@@ -771,13 +774,13 @@ export function QuickViewModal() {
             )}
 
             {/* Direct Action Buttons: Shop Now + Add to Cart, WhatsApp underneath */}
-            <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
+            <div className="border-t border-[var(--border)] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={!activeVariant || !inStock || Boolean(bagSnapshot)}
                   onClick={handleShopNow}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[var(--white)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity cursor-pointer"
                 >
                   {!inStock ? 'Sold Out' : bagSnapshot ? 'Packing...' : 'Shop Now'}
                 </button>
@@ -786,7 +789,7 @@ export function QuickViewModal() {
                   type="button"
                   disabled={!activeVariant || !inStock}
                   onClick={handleAddToCartOnly}
-                  className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-1.5 border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-[var(--radius)] inline-flex items-center justify-center gap-1.5 border border-[var(--dark)] bg-transparent px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:bg-[var(--off-white)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                   <span>Add to Cart</span>
@@ -799,9 +802,9 @@ export function QuickViewModal() {
                   if (!validateQuickViewOptions()) return;
                   openWhatsappTab(whatsappUrl);
                 }}
-                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
+                className="w-full min-h-[46px] rounded-[var(--radius)] inline-flex items-center justify-center gap-2 border border-[var(--border)] bg-transparent px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text)] hover:bg-[var(--off-white)] hover:border-[var(--dark)] transition-colors cursor-pointer"
               >
-                <MessageCircle className="h-4 w-4 text-[#15803D]" />
+                <MessageCircle className="h-4 w-4 text-[var(--text)]" />
                 <span>Order on WhatsApp</span>
               </button>
 
@@ -812,7 +815,7 @@ export function QuickViewModal() {
                   setQuickViewProduct(null);
                   navigate(`/product/${encodeURIComponent(targetSlug)}`);
                 }}
-                className="w-full pt-1 text-center text-[11px] font-medium text-[#6B7280] hover:text-[#1F2937] underline underline-offset-4 cursor-pointer"
+                className="w-full pt-1 text-center text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] underline underline-offset-4 cursor-pointer"
               >
                 View full product page →
               </button>

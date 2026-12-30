@@ -44,21 +44,21 @@ function getPaymentBadge(paymentStatus?: string, paymentMethod?: string) {
   const st = String(paymentStatus || '').toLowerCase();
   const method = String(paymentMethod || '').toLowerCase();
   if (st === 'paid') {
-    return { label: 'Paid', className: 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]' };
+    return { label: 'Paid', className: 'bg-[var(--dark)] text-[var(--white)] border-[var(--dark)]' };
   }
   if (st === 'awaiting_verification') {
-    return { label: 'Pending Verification', className: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]' };
+    return { label: 'Pending Verification', className: 'bg-[var(--beige)] text-[var(--text)] border-[var(--border)]' };
   }
   if (st === 'failed' || st === 'rejected') {
-    return { label: 'Failed', className: 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]' };
+    return { label: 'Failed', className: 'bg-[var(--beige)] text-[var(--text)] border-[var(--dark)]' };
   }
   if (st === 'refunded') {
-    return { label: 'Refunded', className: 'bg-[#F3F4F6] text-[#374151] border-[#D1D5DB]' };
+    return { label: 'Refunded', className: 'bg-[var(--off-white)] text-[var(--text-muted)] border-[var(--border)]' };
   }
   if (method === 'cod') {
-    return { label: 'COD (Pending Delivery)', className: 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE68A]' };
+    return { label: 'COD (Pending Delivery)', className: 'bg-[var(--beige)] text-[var(--text)] border-[var(--border)]' };
   }
-  return { label: 'Pending', className: 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE68A]' };
+  return { label: 'Pending', className: 'bg-[var(--beige)] text-[var(--text)] border-[var(--border)]' };
 }
 
 function parseAddress(raw: any): Record<string, any> {
@@ -168,19 +168,19 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
       role="dialog"
       aria-modal="true"
       aria-label="Order Details and Tracking"
-      className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center bg-black/55 md:backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center bg-[#171717]/45 md:backdrop-blur-[2px] p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative flex max-h-[92vh] w-full sm:max-w-[520px] flex-col rounded-t-2xl sm:rounded-2xl border border-[#E8E8E8] bg-white shadow-2xl overflow-hidden">
+      <div className="relative flex max-h-[92vh] w-full sm:max-w-[520px] flex-col rounded-t-[var(--radius)] sm:rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] shadow-[var(--shadow-hover)] overflow-hidden">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#E8E8E8] px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#6B7280]">Order Details &amp; Tracking</p>
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Order Details &amp; Tracking</p>
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[#1F2937] font-mono">{order.order_number}</h2>
-              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${paymentBadge.className}`}>
+              <h2 className="text-base font-semibold text-[var(--text)] font-mono">{order.order_number}</h2>
+              <span className={`inline-flex items-center rounded-[var(--radius)] border px-2.5 py-0.5 text-[11px] font-semibold ${paymentBadge.className}`}>
                 {paymentBadge.label}
               </span>
             </div>
@@ -192,7 +192,7 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
               disabled={loading}
               aria-label="Refresh order status"
               title="Refresh live status"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E8E8E8] text-[#6B7280] hover:text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 cursor-pointer"
+              className="keep-round flex h-8 w-8 items-center justify-center border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--off-white)] disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -200,7 +200,7 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
               type="button"
               onClick={onClose}
               aria-label="Close order details"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E8E8E8] text-[#6B7280] hover:text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              className="keep-round flex h-8 w-8 items-center justify-center border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -210,32 +210,32 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {loading && !liveOrder && (
-            <div className="flex items-center gap-2 rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3 py-2 text-xs text-[#6B7280]">
+            <div className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] px-3 py-2 text-xs text-[var(--text-muted)]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               <span>Checking latest payment &amp; tracking status…</span>
             </div>
           )}
 
           {error && (
-            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#DC2626]">
+            <div className="rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--beige)] px-3 py-2 text-xs text-[var(--text)]">
               {error}
             </div>
           )}
 
           {/* Tracking Progress */}
-          <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3.5 space-y-3">
+          <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F2937]">
-                <Truck className="h-3.5 w-3.5 text-[#6B7280]" />
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
+                <Truck className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                 Order Tracking
               </span>
-              <span className="text-[11px] font-medium capitalize text-[#4B5563]">
+              <span className="text-[11px] font-medium capitalize text-[var(--text-muted)]">
                 {orderStatus.replace(/_/g, ' ')}
               </span>
             </div>
 
             {isCancelled ? (
-              <p className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#DC2626] capitalize">
+              <p className="rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--beige)] px-3 py-2 text-xs font-medium text-[var(--text)] capitalize">
                 This order is currently {orderStatus}.
               </p>
             ) : (
@@ -245,15 +245,15 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
                   return (
                     <div key={step} className="flex flex-col items-center gap-1 text-center">
                       <div
-                        className={`flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-semibold ${
+                        className={`keep-round flex h-6 w-6 items-center justify-center border text-[10px] font-semibold ${
                           done
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
-                            : 'border-[#D1D5DB] bg-white text-[#9CA3AF]'
+                            ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
+                            : 'border-[var(--border)] bg-[var(--white)] text-[var(--text-muted)]'
                         }`}
                       >
                         {done ? <Check className="h-3 w-3" /> : idx + 1}
                       </div>
-                      <span className={`text-[10px] capitalize leading-tight ${done ? 'font-semibold text-[#1F2937]' : 'text-[#9CA3AF]'}`}>
+                      <span className={`text-[10px] capitalize leading-tight ${done ? 'font-semibold text-[var(--text)]' : 'text-[var(--text-muted)]'}`}>
                         {step}
                       </span>
                     </div>
@@ -263,20 +263,20 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
             )}
 
             {(courier || trackingNumber) && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-xs">
                 <div className="min-w-0">
-                  {courier && <p className="text-[11px] text-[#6B7280]">Courier: <span className="font-medium text-[#1F2937]">{courier}</span></p>}
+                  {courier && <p className="text-[11px] text-[var(--text-muted)]">Courier: <span className="font-medium text-[var(--text)]">{courier}</span></p>}
                   {trackingNumber && (
-                    <p className="font-mono font-semibold text-[#1F2937] break-all">{trackingNumber}</p>
+                    <p className="font-mono font-semibold text-[var(--text)] break-all">{trackingNumber}</p>
                   )}
                 </div>
                 {trackingNumber && (
                   <button
                     type="button"
                     onClick={handleCopyTracking}
-                    className="inline-flex items-center gap-1 rounded border border-[#E8E8E8] px-2 py-1 text-[11px] font-medium text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--text)] hover:border-[var(--dark)] cursor-pointer"
                   >
-                    {copiedTracking ? <Check className="h-3 w-3 text-[#15803D]" /> : <Copy className="h-3 w-3" />}
+                    {copiedTracking ? <Check className="h-3 w-3 text-[var(--dark)]" /> : <Copy className="h-3 w-3" />}
                     <span>{copiedTracking ? 'Copied' : 'Copy'}</span>
                   </button>
                 )}
@@ -285,55 +285,55 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
           </div>
 
           {/* Customer & Delivery Details */}
-          <div className="rounded-xl border border-[#E8E8E8] bg-white p-3.5 text-xs space-y-1.5">
-            <p className="inline-flex items-center gap-1.5 font-semibold text-[#1F2937] pb-1">
-              <MapPin className="h-3.5 w-3.5 text-[#6B7280]" />
+          <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-3.5 text-xs space-y-1.5">
+            <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)] pb-1">
+              <MapPin className="h-3.5 w-3.5 text-[var(--text-muted)]" />
               Customer &amp; Delivery
             </p>
             <div className="flex justify-between gap-3">
-              <span className="text-[#6B7280]">Name</span>
-              <span className="font-medium text-[#1F2937] text-right">{customerName}</span>
+              <span className="text-[var(--text-muted)]">Name</span>
+              <span className="font-medium text-[var(--text)] text-right">{customerName}</span>
             </div>
             {customerPhone && (
               <div className="flex justify-between gap-3">
-                <span className="text-[#6B7280]">Phone</span>
-                <span className="font-medium text-[#1F2937] text-right">{customerPhone}</span>
+                <span className="text-[var(--text-muted)]">Phone</span>
+                <span className="font-medium text-[var(--text)] text-right">{customerPhone}</span>
               </div>
             )}
             {customerEmail && (
               <div className="flex justify-between gap-3">
-                <span className="text-[#6B7280]">Email</span>
-                <span className="font-medium text-[#1F2937] text-right break-all">{customerEmail}</span>
+                <span className="text-[var(--text-muted)]">Email</span>
+                <span className="font-medium text-[var(--text)] text-right break-all">{customerEmail}</span>
               </div>
             )}
             {(addressLine || cityProvince) && (
               <div className="flex justify-between gap-3">
-                <span className="text-[#6B7280] shrink-0">Address</span>
-                <span className="font-medium text-[#1F2937] text-right">
+                <span className="text-[var(--text-muted)] shrink-0">Address</span>
+                <span className="font-medium text-[var(--text)] text-right">
                   {[addressLine, cityProvince].filter(Boolean).join(', ')}
                 </span>
               </div>
             )}
             <div className="flex justify-between gap-3">
-              <span className="text-[#6B7280]">Payment Method</span>
-              <span className="font-medium uppercase text-[#1F2937]">
+              <span className="text-[var(--text-muted)]">Payment Method</span>
+              <span className="font-medium uppercase text-[var(--text)]">
                 {String(order.payment_method || 'cod').replace(/_/g, ' ')}
               </span>
             </div>
             <div className="flex justify-between gap-3">
-              <span className="text-[#6B7280]">Payment Status</span>
-              <span className="font-semibold text-[#1F2937]">{paymentBadge.label}</span>
+              <span className="text-[var(--text-muted)]">Payment Status</span>
+              <span className="font-semibold text-[var(--text)]">{paymentBadge.label}</span>
             </div>
           </div>
 
           {/* Items & Totals */}
-          <div className="rounded-xl border border-[#E8E8E8] bg-white p-3.5 text-xs space-y-2.5 tabular-nums">
-            <p className="inline-flex items-center gap-1.5 font-semibold text-[#1F2937]">
-              <Package className="h-3.5 w-3.5 text-[#6B7280]" />
+          <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-3.5 text-xs space-y-2.5 tabular-nums">
+            <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
+              <Package className="h-3.5 w-3.5 text-[var(--text-muted)]" />
               Order Items
             </p>
             {displayItems.length > 0 ? (
-              <div className="divide-y divide-[#F0F0F0]">
+              <div className="divide-y divide-[var(--border)]">
                 {displayItems.map((it: any, idx: number) => (
                   <div key={it.id || `${it.title}-${idx}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -345,40 +345,40 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
                           height={40}
                           loading="lazy"
                           decoding="async"
-                          className="h-10 w-10 rounded-lg border border-[#E8E8E8] object-cover shrink-0"
+                          className="h-10 w-10 rounded-[var(--radius)] border border-[var(--border)] object-cover shrink-0"
                         />
                       )}
                       <div className="min-w-0">
-                        <p className="font-medium text-[#1F2937] truncate">{it.title || 'Product'}</p>
-                        <p className="text-[11px] text-[#6B7280] truncate">
+                        <p className="font-medium text-[var(--text)] truncate">{it.title || 'Product'}</p>
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">
                           {[it.variant_title, `Qty ${it.quantity || 1}`].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                     </div>
-                    <span className="font-medium text-[#1F2937] shrink-0">
+                    <span className="font-bold text-[var(--text)] shrink-0">
                       {formatMoney(Number(it.line_total ?? Number(it.price || 0) * Number(it.quantity || 1)), currency)}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-[#6B7280]">Items summary synced with order.</p>
+              <p className="text-[var(--text-muted)]">Items summary synced with order.</p>
             )}
 
-            <div className="space-y-1 border-t border-[#E8E8E8] pt-2.5">
+            <div className="space-y-1 border-t border-[var(--border)] pt-2.5">
               {Number(order.subtotal ?? 0) > 0 && (
-                <div className="flex justify-between gap-2 text-[#6B7280]">
+                <div className="flex justify-between gap-2 text-[var(--text-muted)]">
                   <span>Subtotal</span>
                   <span>{formatMoney(Number(order.subtotal || 0), currency)}</span>
                 </div>
               )}
               {Number(order.discount_total ?? order.discount_amount ?? 0) > 0 && (
-                <div className="flex justify-between gap-2 text-[#15803D]">
+                <div className="flex justify-between gap-2 text-[var(--text)] font-medium">
                   <span>Discount</span>
                   <span>-{formatMoney(Number(order.discount_total ?? order.discount_amount ?? 0), currency)}</span>
                 </div>
               )}
-              <div className="flex justify-between gap-2 text-[#6B7280]">
+              <div className="flex justify-between gap-2 text-[var(--text-muted)]">
                 <span>Shipping</span>
                 <span>
                   {Number(order.shipping_total || 0) === 0
@@ -386,7 +386,7 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
                     : formatMoney(Number(order.shipping_total || 0), currency)}
                 </span>
               </div>
-              <div className="flex justify-between gap-2 border-t border-[#E8E8E8] pt-2 text-sm font-semibold text-[#1F2937]">
+              <div className="flex justify-between gap-2 border-t border-[var(--border)] pt-2 text-sm font-bold text-[var(--text)]">
                 <span>Total</span>
                 <span>{formatMoney(Number(order.total || 0), currency)}</span>
               </div>
@@ -395,19 +395,19 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
 
           {/* Tracking Timeline */}
           {events.length > 0 && (
-            <div className="rounded-xl border border-[#E8E8E8] bg-white p-3.5 space-y-2.5">
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F2937]">
-                <Clock className="h-3.5 w-3.5 text-[#6B7280]" />
+            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-3.5 space-y-2.5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
+                <Clock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                 Tracking Timeline
               </p>
               <div className="space-y-2.5">
                 {events.map((ev: any, idx: number) => (
                   <div key={ev.id || idx} className="flex items-start gap-2.5 text-xs">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--dark)]" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium text-[#1F2937]">{ev.message || ev.status || 'Update'}</p>
+                      <p className="font-medium text-[var(--text)]">{ev.message || ev.status || 'Update'}</p>
                       {ev.created_at && (
-                        <p className="text-[11px] text-[#6B7280]">
+                        <p className="text-[11px] text-[var(--text-muted)]">
                           {new Date(ev.created_at).toLocaleString()}
                         </p>
                       )}
@@ -420,14 +420,14 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
         </div>
 
         {/* Footer Actions */}
-        <div className="border-t border-[#E8E8E8] bg-[#FAFAFA] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="border-t border-[var(--border)] bg-[var(--off-white)] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <a
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8]"
+            className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3 text-xs font-semibold text-[var(--dark)] hover:bg-[var(--white)]"
           >
-            <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
+            <MessageCircle className="h-3.5 w-3.5 text-[var(--dark)]" />
             <span>WhatsApp Support</span>
           </a>
           <div className="flex items-center gap-2">
@@ -438,7 +438,7 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
                   onClose();
                   navigate(`/payment/${encodeURIComponent(order.order_number)}`);
                 }}
-                className="min-h-[38px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3.5 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
+                className="min-h-[38px] rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3.5 text-xs font-semibold text-[var(--white)] hover:bg-[#2a2a2a] cursor-pointer"
               >
                 Pay Now
               </button>
@@ -446,7 +446,7 @@ export function OrderDetailsModal({ open, orderRef, fallbackOrder, onClose }: Or
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[38px] rounded-lg border border-[#E8E8E8] bg-white px-3.5 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              className="min-h-[38px] rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3.5 text-xs font-semibold text-[var(--dark)] hover:bg-[var(--white)] cursor-pointer"
             >
               Close
             </button>

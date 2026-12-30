@@ -2208,11 +2208,11 @@ export function CollectionShowcase({
     return (
       <section
         aria-label="Collection Showcase loading"
-        className="w-full bg-white text-[#1F2937] border-b border-[#E8E8E8] py-10 md:py-12"
+        className="w-full bg-[var(--white)] text-[var(--text)] border-b border-[var(--border)] py-10 md:py-12"
       >
         <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] flex flex-col items-center gap-2 mb-6">
-          <div className="h-3 w-36 rounded bg-[#F3F4F6] animate-pulse" />
-          <div className="h-7 w-56 rounded bg-[#F3F4F6] animate-pulse" />
+          <div className="h-3 w-36 rounded bg-[var(--off-white)] animate-pulse" />
+          <div className="h-7 w-56 rounded bg-[var(--off-white)] animate-pulse" />
         </div>
         <div
           style={{ height: `${stageHeight}px` }}
@@ -2222,7 +2222,7 @@ export function CollectionShowcase({
             <div
               key={sk}
               style={{ width: `${Math.round(cardWidth * 0.78)}px`, height: `${Math.round(cardHeight * 0.72)}px` }}
-              className="shrink-0 rounded-2xl bg-[#F3F4F6] animate-pulse"
+              className="shrink-0 rounded-[var(--radius)] bg-[var(--off-white)] animate-pulse"
             />
           ))}
         </div>
@@ -2234,8 +2234,8 @@ export function CollectionShowcase({
     if (embedded) return null;
     return (
       <section className="mx-auto max-w-[1440px] px-4 md:px-[24px] py-20 text-center">
-        <h2 className="text-xl font-semibold text-[#1F2937]">Showcase Currently Hidden</h2>
-        <p className="mt-2 text-sm text-[#6B7280]">
+        <h2 className="text-xl font-semibold text-[var(--text)]">Showcase Currently Hidden</h2>
+        <p className="mt-2 text-sm text-[var(--text-muted)]">
           This collection showcase is currently hidden by the store admin.
         </p>
       </section>
@@ -2245,7 +2245,7 @@ export function CollectionShowcase({
   if (loadError || total === 0) {
     if (previewMode) {
       return (
-        <div className="py-12 text-center text-xs text-[#6B7280] bg-white">
+        <div className="py-12 text-center text-xs text-[var(--text-muted)] bg-[var(--white)]">
           Enable at least one active dress to preview the showcase.
         </div>
       );
@@ -2254,8 +2254,8 @@ export function CollectionShowcase({
   }
 
   const outerSectionClass = embedded
-    ? 'relative w-full bg-white text-[#1F2937] border-b border-[#E8E8E8] select-none overflow-x-clip'
-    : 'relative w-full bg-white text-[#1F2937] border-b border-[#E8E8E8] select-none overflow-x-clip min-h-[calc(100svh-112px)] flex flex-col justify-between';
+    ? 'relative w-full bg-[var(--white)] text-[var(--text)] border-b border-[var(--border)] select-none overflow-x-clip'
+    : 'relative w-full bg-[var(--white)] text-[var(--text)] border-b border-[var(--border)] select-none overflow-x-clip min-h-[calc(100svh-112px)] flex flex-col justify-between';
 
   const bagDims = BAG_DIMS[viewportTier];
   const activeHasSale =
@@ -2274,19 +2274,19 @@ export function CollectionShowcase({
       data-reveal-cycle={rackEnterCycle}
       className={outerSectionClass}
       style={{
-        backgroundColor: '#FFFFFF',
+        backgroundColor: 'var(--white)',
       }}
     >
 
-      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-8 md:pt-10 pb-2 text-center">
-        <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[#6B7280]">
+      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-[40px] md:pt-[56px] lg:pt-[80px] pb-2 text-center">
+        <p className="font-subheading text-[11px] font-medium uppercase tracking-[0.22em] text-[var(--text-muted)]">
           {eyebrow !== undefined ? eyebrow : (liveConfig.dressEyebrow || DEFAULT_DRESS_EYEBROW)}
         </p>
-        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F2937]">
+        <h2 className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text)]">
           {(heading !== undefined ? heading : liveConfig.dressHeading) || DEFAULT_DRESS_HEADING}
         </h2>
         <p
-          className={`font-subheading mt-2 text-xs text-[#6B7280] transition-opacity duration-500 ${
+          className={`font-subheading mt-2 text-xs text-[var(--text-muted)] transition-opacity duration-500 ${
             hasInteracted ? 'opacity-80' : 'opacity-100'
           }`}
         >
@@ -2465,11 +2465,11 @@ export function CollectionShowcase({
       {activeDress && (
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] pt-3 sm:pt-4 pb-5 sm:pb-6 flex flex-col items-center gap-3.5 select-none">
           <div className="inline-flex items-baseline gap-2 tabular-nums pointer-events-none">
-            <span className="text-base sm:text-lg font-semibold text-[#1F2937]">
+            <span className="text-base sm:text-lg font-semibold text-[var(--text)]">
               {formatMoney(activeEffectivePrice, currency)}
             </span>
             {activeHasSale && (
-              <span className="text-xs sm:text-sm text-[#6B7280] line-through">
+              <span className="text-xs sm:text-sm text-[var(--text-muted)] line-through">
                 {formatMoney(activeDress.price, currency)}
               </span>
             )}
@@ -2485,8 +2485,8 @@ export function CollectionShowcase({
                   onClick={() => goToDressIndex(idx)}
                   className={`h-1.5 rounded-full transition-[transform,opacity,background-color] duration-300 cursor-pointer ${
                     idx === selectedIndex
-                      ? 'w-7 bg-[#1F2937]'
-                      : 'w-2 bg-[#D1D5DB] hover:bg-[#6B7280]'
+                      ? 'w-7 bg-[var(--dark)]'
+                      : 'w-2 bg-[var(--border)] hover:bg-[var(--text-muted)]'
                   }`}
                 />
               ))}
@@ -2527,19 +2527,19 @@ export function CollectionShowcase({
             />
 
             {/* Price & Fabric */}
-            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#E8E8E8] pb-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--border)] pb-4">
               <div className="flex items-baseline gap-3 tabular-nums">
-                <span className="text-2xl font-semibold text-[#1F2937]">
+                <span className="text-2xl font-semibold text-[var(--text)]">
                   {formatMoney(activeEffectivePrice, currency)}
                 </span>
                 {activeHasSale && (
-                  <span className="text-sm text-[#6B7280] line-through">
+                  <span className="text-sm text-[var(--text-muted)] line-through">
                     {formatMoney(activeDress.price, currency)}
                   </span>
                 )}
               </div>
               {activeDress.fabric && (
-                <span className="text-[11px] uppercase tracking-[0.14em] text-[#6B7280]">
+                <span className="text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
                   {activeDress.fabric}
                 </span>
               )}
@@ -2549,11 +2549,11 @@ export function CollectionShowcase({
             {activeDressOptions.sizes.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                  <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     {activeDressOptions.isFootwearSizing ? 'Select Size (EU)' : 'Select Size'}
                     {selectedSize ? ` · ${formatShowcaseSize(selectedSize, activeDressOptions.isFootwearSizing)}` : ''}
                   </span>
-                  {sizePrompt && <span className="text-[#DC2626] font-medium">Please select a size</span>}
+                  {sizePrompt && <span className="text-[var(--text)] font-medium underline">Please select a size</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {activeDressOptions.sizes.map((size) => {
@@ -2566,12 +2566,12 @@ export function CollectionShowcase({
                           setSelectedSize(size);
                           setSizePrompt(false);
                         }}
-                        className={`min-w-[50px] min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`min-w-[50px] min-h-[44px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                             : sizePrompt
-                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                            ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                            : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                         }`}
                       >
                         {size}
@@ -2586,10 +2586,10 @@ export function CollectionShowcase({
             {activeDressOptions.colors.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                  <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     Select Color{selectedColor ? ` · ${selectedColor}` : ''}
                   </span>
-                  {colorPrompt && <span className="text-[#DC2626] font-medium">Please select a color</span>}
+                  {colorPrompt && <span className="text-[var(--text)] font-medium underline">Please select a color</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {activeDressOptions.colors.map((colorName) => {
@@ -2604,18 +2604,18 @@ export function CollectionShowcase({
                           setSelectedColor(colorName);
                           setColorPrompt(false);
                         }}
-                        className={`min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer ${
+                        className={`min-h-[42px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer ${
                           active
-                            ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                            ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                             : colorPrompt
-                            ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                            : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                            ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                            : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                         }`}
                       >
                         {swatch && (
                           <span
                             className={`h-3.5 w-3.5 rounded-full shrink-0 border ${
-                              active ? 'border-white/70' : light ? 'border-[#9CA3AF]' : 'border-black/15'
+                              active ? 'border-white/70' : light ? 'border-[var(--border)]' : 'border-black/15'
                             }`}
                             style={{ backgroundColor: swatch }}
                             aria-hidden="true"
@@ -2636,11 +2636,11 @@ export function CollectionShowcase({
               return (
                 <div key={opt.name} className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="uppercase tracking-[0.14em] text-[#6B7280]">
+                    <span className="uppercase tracking-[0.14em] text-[var(--text-muted)]">
                       Select {opt.name}{selectedVal ? ` · ${selectedVal}` : ''}
                     </span>
                     {showExtraPrompt && (
-                      <span className="text-[#DC2626] font-medium">Please select {opt.name.toLowerCase()}</span>
+                      <span className="text-[var(--text)] font-medium underline">Please select {opt.name.toLowerCase()}</span>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -2654,12 +2654,12 @@ export function CollectionShowcase({
                             setExtraSelections((prev) => ({ ...prev, [opt.name]: val }));
                             setExtraPrompts((prev) => ({ ...prev, [opt.name]: false }));
                           }}
-                          className={`min-w-[50px] min-h-[42px] rounded-lg px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          className={`min-w-[50px] min-h-[42px] rounded-[var(--radius)] px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                             active
-                              ? 'border-[#1F2937] bg-[#1F2937] text-white'
+                              ? 'border-[var(--dark)] bg-[var(--dark)] text-[var(--white)]'
                               : showExtraPrompt
-                              ? 'border-[#DC2626] bg-white text-[#1F2937]'
-                              : 'border-[#E8E8E8] bg-white text-[#1F2937] hover:border-[#1F2937]'
+                              ? 'border-[var(--dark)] bg-[var(--beige)] text-[var(--text)]'
+                              : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:border-[var(--dark)]'
                           }`}
                         >
                           {val}
@@ -2672,13 +2672,13 @@ export function CollectionShowcase({
             })}
 
             {/* Direct Action Buttons: compact Buy Now + Add to Cart side by side, WhatsApp underneath */}
-            <div className="border-t border-[#E8E8E8] pt-4 space-y-2.5">
+            <div className="border-t border-[var(--border)] pt-4 space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={buyAnimPhase !== 'idle'}
                   onClick={handleBuyNow}
-                  className="w-full min-h-[46px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] hover:border-[#374151] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[var(--white)] hover:bg-[#2a2a2a] hover:border-[#2a2a2a] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {buyAnimPhase !== 'idle' ? 'Packing...' : 'Buy Now'}
                 </button>
@@ -2713,7 +2713,7 @@ export function CollectionShowcase({
                     showToast(`${d.name}${summary !== 'Standard' ? ` (${summary})` : ''} added to cart`, 'success');
                     setDetailsOpen(false);
                   }}
-                  className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-1.5 border border-[#1F2937] bg-white px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] rounded-[var(--radius)] inline-flex items-center justify-center gap-1.5 border border-[var(--dark)] bg-transparent px-3 py-3 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:bg-[var(--off-white)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                   <span>Add to Cart</span>
@@ -2726,16 +2726,16 @@ export function CollectionShowcase({
                   if (!validateDressOptions()) return;
                   openWhatsappTab(buildWhatsappUrl(activeDress, selectedSize, selectedColor, extraSelections));
                 }}
-                className="w-full min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 border border-[#E8E8E8] bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#1F2937] hover:bg-[#F7F7F8] hover:border-[#D1D5DB] transition-colors cursor-pointer"
+                className="w-full min-h-[46px] rounded-[var(--radius)] inline-flex items-center justify-center gap-2 border border-[var(--dark)] bg-transparent px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text)] hover:bg-[var(--off-white)] transition-colors cursor-pointer"
               >
-                <MessageCircle className="h-4 w-4 text-[#15803D]" />
+                <MessageCircle className="h-4 w-4 text-[var(--dark)]" />
                 <span>Order on WhatsApp</span>
               </button>
             </div>
 
             {/* Description (below action buttons) */}
             {activeDress.description && activeDress.description.trim() && (
-              <p className="border-t border-[#E8E8E8] pt-4 text-xs leading-relaxed text-[#4B5563]">
+              <p className="border-t border-[var(--border)] pt-4 text-xs leading-relaxed text-[var(--text-muted)]">
                 {activeDress.description}
               </p>
             )}

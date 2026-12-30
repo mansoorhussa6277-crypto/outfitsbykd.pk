@@ -121,8 +121,8 @@ const AdminPage = lazyWithRetry(() => import('./pages/AdminPage').then((m) => ({
 
 function RouteFallback() {
   return (
-    <div className="min-h-[75svh] bg-white mx-auto max-w-[1440px] px-4 md:px-[24px] py-10 space-y-8" aria-hidden="true">
-      <div className="space-y-3 border-b border-[#E8E8E8] pb-6">
+    <div className="min-h-[75svh] bg-[var(--white)] mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-8" aria-hidden="true">
+      <div className="space-y-3 border-b border-[var(--border)] pb-6">
         <Skeleton className="h-3 w-32" />
         <Skeleton className="h-9 w-64" />
       </div>
@@ -310,7 +310,7 @@ function StoreRouter() {
   const themeBgImage = settings?.bg_image?.trim() || '';
 
   return (
-    <div className={`relative min-h-[100svh] flex flex-col overflow-x-clip text-[#1F2937] ${themeBgImage ? '' : 'bg-white'}`}>
+    <div className={`storefront-scope relative min-h-[100svh] flex flex-col overflow-x-clip text-[var(--text)] ${themeBgImage ? '' : 'bg-[var(--white)]'}`}>
       {themeBgImage && (
         <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
           <img src={themeBgImage} alt="" width={1440} height={900} loading="lazy" decoding="async" className="h-full w-full object-cover object-center" />
@@ -382,15 +382,15 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F7F7F8] text-[#1F2937] flex items-center justify-center px-4">
-          <div className="max-w-md w-full rounded-2xl border border-[#E8E8E8] bg-white p-8 text-center space-y-4 shadow-sm">
-            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#6B7280]">Outfits By KD</p>
-            <h1 className="text-2xl font-semibold text-[#1F2937]">Something went wrong</h1>
-            <p className="text-xs text-[#6B7280] leading-relaxed">
+        <div className="storefront-scope min-h-screen bg-[var(--off-white)] text-[var(--text)] flex items-center justify-center px-4">
+          <div className="max-w-md w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-8 text-center space-y-4 shadow-[var(--shadow)]">
+            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">Outfits By KD</p>
+            <h1 className="text-2xl font-semibold text-[var(--text)]">Something went wrong</h1>
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
               We encountered an unexpected error loading this page. Clear cached session data and reload to continue.
             </p>
             {this.state.message && (
-              <p className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3 py-2 text-[11px] font-mono text-[#6B7280] break-words">
+              <p className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] px-3 py-2 text-[11px] font-mono text-[var(--text-muted)] break-words">
                 {this.state.message}
               </p>
             )}
@@ -421,7 +421,7 @@ class AppErrorBoundary extends React.Component<
                     reload();
                   }
                 }}
-                className="rounded-lg border border-[#1F2937] bg-[#1F2937] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#374151] transition-colors cursor-pointer"
+                className="rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-5 py-2.5 text-xs font-medium text-[var(--white)] hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Reload Store
               </button>

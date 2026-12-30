@@ -63,15 +63,15 @@ export function DetailDrawerShell({
 
       {/* White slide-in drawer panel */}
       <div
-        className={`showcase-drawer-panel relative z-10 w-full md:max-w-[500px] lg:max-w-[540px] bg-white text-[#1F2937] border-t md:border-t-0 md:border-l border-[#E8E8E8] shadow-2xl flex flex-col overflow-hidden ${mobileMaxHeightClass}`}
+        className={`showcase-drawer-panel relative z-10 w-full md:max-w-[500px] lg:max-w-[540px] bg-[var(--white)] text-[var(--text)] border-t md:border-t-0 md:border-l border-[var(--border)] shadow-[var(--shadow-hover)] flex flex-col overflow-hidden ${mobileMaxHeightClass}`}
       >
         {/* Fixed Header */}
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E8E8E8] bg-white px-5 sm:px-7 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border)] bg-[var(--white)] px-5 sm:px-7 py-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#6B7280]">
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--text-muted)]">
               {eyebrow}
             </p>
-            <h3 className="text-xl sm:text-2xl font-semibold text-[#1F2937] mt-1 leading-snug">
+            <h3 className="text-xl sm:text-2xl font-semibold text-[var(--text)] mt-1 leading-snug">
               {title}
             </h3>
           </div>
@@ -80,7 +80,7 @@ export function DetailDrawerShell({
             disabled={disableClose}
             onClick={onClose}
             aria-label="Close details panel"
-            className="keep-round flex h-11 w-11 shrink-0 items-center justify-center border border-[#E8E8E8] text-[#1F2937] hover:border-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-40 transition-colors cursor-pointer"
+            className="keep-round flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--dark)] hover:bg-[var(--off-white)] disabled:opacity-40 transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>

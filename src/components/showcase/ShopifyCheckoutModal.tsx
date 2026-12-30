@@ -268,28 +268,28 @@ export function ShopifyCheckoutModal({
       id: 'easypaisa',
       label: 'EasyPaisa',
       subtitle: 'Direct mobile wallet transfer',
-      icon: <Smartphone className="h-4 w-4 text-[#15803D]" />,
+      icon: <Smartphone className="h-4 w-4 text-[var(--text)]" />,
       enabled: pm?.easypaisa !== false,
     },
     {
       id: 'jazzcash',
       label: 'JazzCash',
       subtitle: 'Direct mobile wallet transfer',
-      icon: <Smartphone className="h-4 w-4 text-[#DC2626]" />,
+      icon: <Smartphone className="h-4 w-4 text-[var(--text)]" />,
       enabled: pm?.jazzcash !== false,
     },
     {
       id: 'bank_transfer',
       label: 'Bank / IBFT / Raast',
       subtitle: 'Pay via Bank App or Card Transfer',
-      icon: <CreditCard className="h-4 w-4 text-[#1F2937]" />,
+      icon: <CreditCard className="h-4 w-4 text-[var(--text)]" />,
       enabled: pm?.bank_transfer !== false || Boolean(pm?.card),
     },
     {
       id: 'cod',
       label: 'Cash on Delivery',
       subtitle: 'Pay when your parcel arrives',
-      icon: <Landmark className="h-4 w-4 text-[#6B7280]" />,
+      icon: <Landmark className="h-4 w-4 text-[var(--text-muted)]" />,
       enabled: Boolean(pm?.cod),
     },
   ];
@@ -514,29 +514,29 @@ export function ShopifyCheckoutModal({
       const epNo = bank?.easypaisa_no?.trim() || '';
       const epTitle = bank?.easypaisa_title?.trim() || bank?.account_title || settings?.store_name || 'Outfits By KD';
       return (
-        <div className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-3 space-y-2 text-xs">
+        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-3 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-[#166534]">EasyPaisa Account</span>
-            <span className="font-semibold text-[#166534] tabular-nums">{formatMoney(grandTotal, currency)}</span>
+            <span className="font-semibold text-[var(--text)]">EasyPaisa Account</span>
+            <span className="font-bold text-[var(--text)] tabular-nums">{formatMoney(grandTotal, currency)}</span>
           </div>
           {epNo ? (
-            <div className="flex items-center justify-between gap-2 rounded-md border border-[#BBF7D0] bg-white px-2.5 py-1.5">
+            <div className="flex items-center justify-between gap-2 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-1.5">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[#1F2937] truncate">{epTitle}</p>
-                <p className="font-mono text-[#1F2937]">{epNo}</p>
+                <p className="text-[11px] font-semibold text-[var(--text)] truncate">{epTitle}</p>
+                <p className="font-mono text-[var(--text)]">{epNo}</p>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy(epNo, 'easypaisa_no')}
-                className="inline-flex items-center gap-1 rounded border border-[#E8E8E8] px-2 py-1 text-[10px] font-medium text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] px-2 py-1 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
               >
-                {copiedField === 'easypaisa_no' ? <Check className="h-3 w-3 text-[#15803D]" /> : <Copy className="h-3 w-3" />}
+                {copiedField === 'easypaisa_no' ? <Check className="h-3 w-3 text-[var(--text)]" /> : <Copy className="h-3 w-3" />}
                 <span>{copiedField === 'easypaisa_no' ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
           ) : (
-            <p className="text-[11px] text-[#166534]/90">
-              Send via Bank Transfer or contact <span className="font-mono font-semibold">{settings?.contact_phone || '+923709317114'}</span>.
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Send via Bank Transfer or contact <span className="font-mono font-semibold text-[var(--text)]">{settings?.contact_phone || '+923709317114'}</span>.
             </p>
           )}
         </div>
@@ -547,29 +547,29 @@ export function ShopifyCheckoutModal({
       const jcNo = bank?.jazzcash_no?.trim() || '';
       const jcTitle = bank?.jazzcash_title?.trim() || bank?.account_title || settings?.store_name || 'Outfits By KD';
       return (
-        <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 space-y-2 text-xs">
+        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-3 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-[#991B1B]">JazzCash Account</span>
-            <span className="font-semibold text-[#991B1B] tabular-nums">{formatMoney(grandTotal, currency)}</span>
+            <span className="font-semibold text-[var(--text)]">JazzCash Account</span>
+            <span className="font-bold text-[var(--text)] tabular-nums">{formatMoney(grandTotal, currency)}</span>
           </div>
           {jcNo ? (
-            <div className="flex items-center justify-between gap-2 rounded-md border border-[#FECACA] bg-white px-2.5 py-1.5">
+            <div className="flex items-center justify-between gap-2 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-1.5">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[#1F2937] truncate">{jcTitle}</p>
-                <p className="font-mono text-[#1F2937]">{jcNo}</p>
+                <p className="text-[11px] font-semibold text-[var(--text)] truncate">{jcTitle}</p>
+                <p className="font-mono text-[var(--text)]">{jcNo}</p>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy(jcNo, 'jazzcash_no')}
-                className="inline-flex items-center gap-1 rounded border border-[#E8E8E8] px-2 py-1 text-[10px] font-medium text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] px-2 py-1 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
               >
-                {copiedField === 'jazzcash_no' ? <Check className="h-3 w-3 text-[#15803D]" /> : <Copy className="h-3 w-3" />}
+                {copiedField === 'jazzcash_no' ? <Check className="h-3 w-3 text-[var(--text)]" /> : <Copy className="h-3 w-3" />}
                 <span>{copiedField === 'jazzcash_no' ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
           ) : (
-            <p className="text-[11px] text-[#991B1B]/90">
-              Send via Bank Transfer or contact <span className="font-mono font-semibold">{settings?.contact_phone || '+923709317114'}</span>.
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Send via Bank Transfer or contact <span className="font-mono font-semibold text-[var(--text)]">{settings?.contact_phone || '+923709317114'}</span>.
             </p>
           )}
         </div>
@@ -579,36 +579,36 @@ export function ShopifyCheckoutModal({
     const acctNo = bank?.account_no?.trim() || '';
     const iban = bank?.iban?.trim() || '';
     return (
-      <div className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2 text-xs">
+      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-3 space-y-2 text-xs">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-[#1F2937]">{bank?.bank_name || 'Bank Account'}</span>
-          <span className="font-semibold text-[#1F2937] tabular-nums">{formatMoney(grandTotal, currency)}</span>
+          <span className="font-semibold text-[var(--text)]">{bank?.bank_name || 'Bank Account'}</span>
+          <span className="font-bold text-[var(--text)] tabular-nums">{formatMoney(grandTotal, currency)}</span>
         </div>
-        <div className="flex items-center justify-between gap-2 rounded-md border border-[#E8E8E8] bg-white px-2.5 py-1.5">
+        <div className="flex items-center justify-between gap-2 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-1.5">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-[#1F2937] truncate">{bank?.account_title || settings?.store_name || 'Outfits By KD'}</p>
-            {acctNo && <p className="font-mono text-[#1F2937] break-all">{acctNo}</p>}
+            <p className="text-[11px] font-semibold text-[var(--text)] truncate">{bank?.account_title || settings?.store_name || 'Outfits By KD'}</p>
+            {acctNo && <p className="font-mono text-[var(--text)] break-all">{acctNo}</p>}
           </div>
           {acctNo && (
             <button
               type="button"
               onClick={() => handleCopy(acctNo, 'acct_no')}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#E8E8E8] px-2 py-1 text-[10px] font-medium text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] px-2 py-1 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
             >
-              {copiedField === 'acct_no' ? <Check className="h-3 w-3 text-[#15803D]" /> : <Copy className="h-3 w-3" />}
+              {copiedField === 'acct_no' ? <Check className="h-3 w-3 text-[var(--text)]" /> : <Copy className="h-3 w-3" />}
               <span>{copiedField === 'acct_no' ? 'Copied' : 'Copy'}</span>
             </button>
           )}
         </div>
         {iban && (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-[#E8E8E8] bg-white px-2.5 py-1.5">
-            <span className="font-mono text-[11px] text-[#1F2937] break-all">{iban}</span>
+          <div className="flex items-center justify-between gap-2 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-1.5">
+            <span className="font-mono text-[11px] text-[var(--text)] break-all">{iban}</span>
             <button
               type="button"
               onClick={() => handleCopy(iban, 'iban')}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#E8E8E8] px-2 py-1 text-[10px] font-medium text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] px-2 py-1 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
             >
-              {copiedField === 'iban' ? <Check className="h-3 w-3 text-[#15803D]" /> : <Copy className="h-3 w-3" />}
+              {copiedField === 'iban' ? <Check className="h-3 w-3 text-[var(--text)]" /> : <Copy className="h-3 w-3" />}
               <span>{copiedField === 'iban' ? 'Copied' : 'Copy'}</span>
             </button>
           </div>
@@ -648,29 +648,29 @@ export function ShopifyCheckoutModal({
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="relative w-full max-w-[390px] rounded-2xl border border-[#E8E8E8] bg-white p-5 sm:p-6 shadow-2xl space-y-4">
+        <div className="relative w-full max-w-[390px] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-5 sm:p-6 shadow-[var(--shadow-hover)] space-y-4">
           <button
             type="button"
             aria-label="Close confirmation"
             onClick={onClose}
-            className="absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#E8E8E8] text-[#6B7280] hover:text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+            className="keep-round absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
 
           <div className="flex flex-col items-center text-center gap-2">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ECFDF5] border border-[#BBF7D0]">
-              <CheckCircle2 className="h-6 w-6 text-[#15803D]" />
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--beige)] border border-[var(--border)]">
+              <CheckCircle2 className="h-6 w-6 text-[var(--text)]" />
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-[0.16em] text-[#6B7280]">Order Placed</p>
-              <h2 className="text-lg font-semibold text-[#1F2937]">{confirmedOrder.order_number}</h2>
+              <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">Order Placed</p>
+              <h2 className="text-lg font-semibold text-[var(--text)]">{confirmedOrder.order_number}</h2>
             </div>
             <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+              className={`inline-flex items-center rounded-[var(--radius)] px-2.5 py-0.5 text-[11px] font-semibold border ${
                 confirmedOrder.payment_status === 'paid' || isPaidLike
-                  ? 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]'
-                  : 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE68A]'
+                  ? 'bg-[var(--off-white)] text-[var(--text)] border-[var(--border)]'
+                  : 'bg-[var(--beige)] text-[var(--text)] border-[var(--border)]'
               }`}
             >
               {confirmedOrder.payment_status === 'cod'
@@ -683,40 +683,40 @@ export function ShopifyCheckoutModal({
             </span>
           </div>
 
-          <div className="rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-3.5 text-xs space-y-1.5 tabular-nums">
+          <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-3.5 text-xs space-y-1.5 tabular-nums">
             <div className="flex justify-between gap-2">
-              <span className="text-[#6B7280]">Name</span>
-              <span className="font-medium text-[#1F2937] text-right truncate">{confirmedOrder.name}</span>
+              <span className="text-[var(--text-muted)]">Name</span>
+              <span className="font-medium text-[var(--text)] text-right truncate">{confirmedOrder.name}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#6B7280]">Phone</span>
-              <span className="font-medium text-[#1F2937] text-right">{confirmedOrder.phone}</span>
+              <span className="text-[var(--text-muted)]">Phone</span>
+              <span className="font-medium text-[var(--text)] text-right">{confirmedOrder.phone}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#6B7280] shrink-0">Location</span>
-              <span className="font-medium text-[#1F2937] text-right line-clamp-2">
+              <span className="text-[var(--text-muted)] shrink-0">Location</span>
+              <span className="font-medium text-[var(--text)] text-right line-clamp-2">
                 {confirmedOrder.address}, {confirmedOrder.city}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#6B7280]">Item</span>
-              <span className="font-medium text-[#1F2937] text-right truncate">
+              <span className="text-[var(--text-muted)]">Item</span>
+              <span className="font-medium text-[var(--text)] text-right truncate">
                 {item.title} × {qty}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#6B7280]">Shipping</span>
-              <span className="font-medium text-[#1F2937]">
+              <span className="text-[var(--text-muted)]">Shipping</span>
+              <span className="font-medium text-[var(--text)]">
                 {confirmedOrder.shipping_total === 0 ? 'FREE' : formatMoney(confirmedOrder.shipping_total, currency)}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#6B7280]">Method</span>
-              <span className="font-medium uppercase text-[#1F2937]">
+              <span className="text-[var(--text-muted)]">Method</span>
+              <span className="font-medium uppercase text-[var(--text)]">
                 {confirmedOrder.payment_method.replace('_', ' ')}
               </span>
             </div>
-            <div className="flex justify-between gap-2 border-t border-[#E8E8E8] pt-2 text-sm font-semibold text-[#1F2937]">
+            <div className="flex justify-between gap-2 border-t border-[var(--border)] pt-2 text-sm font-bold text-[var(--text)]">
               <span>Total</span>
               <span>{formatMoney(confirmedOrder.total, currency)}</span>
             </div>
@@ -726,7 +726,7 @@ export function ShopifyCheckoutModal({
             <button
               type="button"
               onClick={() => setDetailsModalOpen(true)}
-              className="w-full min-h-[42px] rounded-lg border border-[#1F2937] bg-[#1F2937] px-3 text-xs font-semibold text-white hover:bg-[#374151] cursor-pointer"
+              className="w-full min-h-[42px] rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3 text-xs font-semibold text-[var(--white)] hover:opacity-90 cursor-pointer"
             >
               View Details
             </button>
@@ -735,9 +735,9 @@ export function ShopifyCheckoutModal({
                 href={manualWaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8]"
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3 text-xs font-semibold text-[var(--text)] hover:bg-[var(--off-white)]"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#15803D]" />
+                <MessageCircle className="h-3.5 w-3.5 text-[var(--text)]" />
                 <span>WhatsApp</span>
               </a>
               <button
@@ -746,7 +746,7 @@ export function ShopifyCheckoutModal({
                   setDetailsModalOpen(false);
                   onClose();
                 }}
-                className="min-h-[40px] rounded-lg border border-[#E8E8E8] bg-white px-3 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+                className="min-h-[40px] rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3 text-xs font-semibold text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
               >
                 Done
               </button>
@@ -796,12 +796,12 @@ export function ShopifyCheckoutModal({
       }}
     >
       {/* Compact Centered Checkout Modal (full-width sheet on mobile, compact 480px card on desktop) */}
-      <div className="relative flex max-h-[92dvh] w-full sm:max-w-[480px] flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-[#E8E8E8] bg-white shadow-2xl">
+      <div className="relative flex max-h-[92dvh] w-full sm:max-w-[480px] flex-col overflow-hidden rounded-t-[var(--radius)] sm:rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] shadow-[var(--shadow-hover)]">
         {/* Top Bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#E8E8E8] bg-white px-4 sm:px-5 py-3.5 shrink-0">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--white)] px-4 sm:px-5 py-3.5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <Lock className="h-3.5 w-3.5 text-[#15803D] shrink-0" />
-            <span className="text-sm font-semibold tracking-[0.06em] uppercase text-[#1F2937] truncate">
+            <Lock className="h-3.5 w-3.5 text-[var(--text)] shrink-0" />
+            <span className="text-sm font-semibold tracking-[0.06em] uppercase text-[var(--text)] truncate">
               Quick Checkout
             </span>
           </div>
@@ -810,7 +810,7 @@ export function ShopifyCheckoutModal({
             aria-label="Close checkout"
             disabled={submitting}
             onClick={onClose}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E8E8E8] text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 cursor-pointer"
+            className="keep-round inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text)] hover:bg-[var(--off-white)] disabled:opacity-50 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -819,8 +819,8 @@ export function ShopifyCheckoutModal({
         {/* Compact Single-Column Scrollable Form */}
         <form onSubmit={handleSubmitOrder} className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
           {/* Compact Selected Item Row */}
-          <div className="flex items-center gap-3 rounded-xl border border-[#E8E8E8] bg-[#F7F7F8] p-2.5">
-            <div className="h-12 w-12 shrink-0 rounded-lg border border-[#E8E8E8] bg-white p-0.5 flex items-center justify-center">
+          <div className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-2.5">
+            <div className="h-12 w-12 shrink-0 rounded-[calc(var(--radius)-4px)] border border-[var(--border)] bg-[var(--white)] p-0.5 flex items-center justify-center">
               {item.image ? (
                 <img
                   src={item.image}
@@ -837,24 +837,24 @@ export function ShopifyCheckoutModal({
               ) : null}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-[#1F2937] truncate">{item.title}</p>
-              <p className="text-[11px] text-[#6B7280] truncate">{item.variant_title}</p>
+              <p className="text-xs font-semibold text-[var(--text)] truncate">{item.title}</p>
+              <p className="text-[11px] text-[var(--text-muted)] truncate">{item.variant_title}</p>
             </div>
-            <div className="inline-flex items-center rounded-md border border-[#E8E8E8] bg-white shrink-0">
+            <div className="inline-flex items-center rounded-[calc(var(--radius)-4px)] border border-[var(--border)] bg-[var(--white)] shrink-0">
               <button
                 type="button"
                 aria-label="Decrease quantity"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
-                className="px-1.5 py-1 text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+                className="px-1.5 py-1 text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
               >
                 <Minus className="h-3 w-3" />
               </button>
-              <span className="px-2 text-xs font-semibold tabular-nums text-[#1F2937]">{qty}</span>
+              <span className="px-2 text-xs font-semibold tabular-nums text-[var(--text)]">{qty}</span>
               <button
                 type="button"
                 aria-label="Increase quantity"
                 onClick={() => setQty((q) => Math.min(20, q + 1))}
-                className="px-1.5 py-1 text-[#1F2937] hover:bg-[#F7F7F8] cursor-pointer"
+                className="px-1.5 py-1 text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
               >
                 <Plus className="h-3 w-3" />
               </button>
@@ -863,21 +863,21 @@ export function ShopifyCheckoutModal({
 
           {/* 1. Contact Details */}
           <section className="space-y-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Contact Details</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Contact Details</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#374151]">Full Name *</span>
+                <span className="text-[11px] font-medium text-[var(--text)]">Full Name *</span>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your Name"
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-sm text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#374151]">WhatsApp / Phone *</span>
+                <span className="text-[11px] font-medium text-[var(--text)]">WhatsApp / Phone *</span>
                 <input
                   type="tel"
                   required
@@ -885,47 +885,47 @@ export function ShopifyCheckoutModal({
                   onChange={(e) => setPhone(e.target.value)}
                   onBlur={() => syncAbandoned()}
                   placeholder="03001234567"
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-sm text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
                 />
                 {phone.trim().length > 0 && !isValidPkMobile(phone) && (
-                  <span className="block text-[10px] text-[#DC2626]">Format: 03XXXXXXXXX</span>
+                  <span className="block text-[10px] font-medium text-[var(--text)]">Format: 03XXXXXXXXX</span>
                 )}
               </label>
             </div>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#374151]">Email (Optional)</span>
+              <span className="text-[11px] font-medium text-[var(--text)]">Email (Optional)</span>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 onBlur={() => syncAbandoned()}
                 placeholder="name@example.com"
-                className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-sm text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
               />
             </label>
           </section>
 
           {/* 2. Delivery Location */}
-          <section className="space-y-2.5 border-t border-[#E8E8E8] pt-3.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Delivery Location</h3>
+          <section className="space-y-2.5 border-t border-[var(--border)] pt-3.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Delivery Location</h3>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#374151]">Street Address, House / Flat *</span>
+              <span className="text-[11px] font-medium text-[var(--text)]">Street Address, House / Flat *</span>
               <input
                 type="text"
                 required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="House 14, Street 6, Sector..."
-                className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-sm text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
               />
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#374151]">City *</span>
+                <span className="text-[11px] font-medium text-[var(--text)]">City *</span>
                 <select
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white px-2.5 py-2 text-sm text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
                 >
                   {shippingZones.map((z) => (
                     <option key={z.id} value={z.city}>
@@ -935,63 +935,63 @@ export function ShopifyCheckoutModal({
                 </select>
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#374151]">Province</span>
+                <span className="text-[11px] font-medium text-[var(--text)]">Province</span>
                 <input
                   type="text"
                   value={province}
                   onChange={(e) => setProvince(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white px-2.5 py-2 text-sm text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
                 />
               </label>
               <label className="block space-y-1 col-span-2 sm:col-span-1">
-                <span className="text-[11px] font-medium text-[#374151]">Postal Code</span>
+                <span className="text-[11px] font-medium text-[var(--text)]">Postal Code</span>
                 <input
                   type="text"
                   value={postalCode}
                   onChange={(e) => setPostalCode(e.target.value)}
                   placeholder="46000"
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white px-2.5 py-2 text-sm text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
                 />
               </label>
             </div>
 
             {selectedZone && (
-              <div className="flex items-center justify-between rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3 py-2 text-xs">
-                <span className="flex items-center gap-1.5 text-[#1F2937] truncate">
+              <div className="flex items-center justify-between rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] px-3 py-2 text-xs">
+                <span className="flex items-center gap-1.5 text-[var(--text)] truncate">
                   <Truck className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">Shipping · {city} ({selectedZone.estimated_days})</span>
                 </span>
-                <span className="font-semibold tabular-nums text-[#1F2937] shrink-0">
+                <span className="font-bold tabular-nums text-[var(--text)] shrink-0">
                   {shippingCost === 0 ? 'FREE' : formatMoney(shippingCost, currency)}
                 </span>
               </div>
             )}
 
             {/* Permanent save details checkbox */}
-            <label className="flex items-center gap-2 rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-xs text-[#374151] cursor-pointer hover:bg-[#F7F7F8]">
+            <label className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-xs text-[var(--text)] cursor-pointer hover:bg-[var(--off-white)]">
               <input
                 type="checkbox"
                 checked={saveDetails}
                 onChange={(e) => setSaveDetails(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#1F2937] cursor-pointer"
+                className="h-4 w-4 rounded accent-[var(--dark)] cursor-pointer"
               />
               <span>Save my details permanently for future orders</span>
             </label>
           </section>
 
           {/* 3. Payment Method */}
-          <section className="space-y-2.5 border-t border-[#E8E8E8] pt-3.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Payment Method</h3>
+          <section className="space-y-2.5 border-t border-[var(--border)] pt-3.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Payment Method</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {visiblePaymentOptions.map((opt) => {
                 const active = paymentMethod === opt.id;
                 return (
                   <label
                     key={opt.id}
-                    className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors cursor-pointer ${
+                    className={`flex items-center gap-2.5 rounded-[var(--radius)] border px-3 py-2.5 transition-colors cursor-pointer ${
                       active
-                        ? 'border-[#1F2937] bg-[#F7F7F8]'
-                        : 'border-[#E8E8E8] bg-white hover:border-[#D1D5DB]'
+                        ? 'border-[var(--dark)] bg-[var(--off-white)]'
+                        : 'border-[var(--border)] bg-[var(--white)] hover:border-[var(--dark)]'
                     }`}
                   >
                     <input
@@ -999,12 +999,12 @@ export function ShopifyCheckoutModal({
                       name="express_payment_method"
                       checked={active}
                       onChange={() => setPaymentMethod(opt.id)}
-                      className="accent-[#1F2937]"
+                      className="accent-[var(--dark)]"
                     />
                     <div className="shrink-0">{opt.icon}</div>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#1F2937] truncate">{opt.label}</p>
-                      <p className="text-[10px] text-[#6B7280] truncate">{opt.subtitle}</p>
+                      <p className="text-xs font-semibold text-[var(--text)] truncate">{opt.label}</p>
+                      <p className="text-[10px] text-[var(--text-muted)] truncate">{opt.subtitle}</p>
                     </div>
                   </label>
                 );
@@ -1014,9 +1014,9 @@ export function ShopifyCheckoutModal({
             {renderTransferAccountBox()}
 
             {paymentMethod !== 'cod' && (
-              <div className="rounded-lg border border-[#E8E8E8] bg-white p-3 space-y-2.5">
+              <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-3 space-y-2.5">
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-medium text-[#374151]">
+                  <span className="text-[11px] font-medium text-[var(--text)]">
                     Transaction ID / Ref # (Optional now)
                   </span>
                   <input
@@ -1024,7 +1024,7 @@ export function ShopifyCheckoutModal({
                     value={transactionId}
                     onChange={(e) => setTransactionId(e.target.value)}
                     placeholder="e.g. 8492019485"
-                    className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-xs font-mono text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                    className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-xs font-mono text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
                   />
                 </label>
 
@@ -1039,13 +1039,13 @@ export function ShopifyCheckoutModal({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F7F7F8] px-3 py-1.5 text-[11px] font-medium text-[#1F2937] hover:border-[#1F2937] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--off-white)] px-3 py-1.5 text-[11px] font-medium text-[var(--text)] hover:border-[var(--dark)] cursor-pointer"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>{receiptFile ? 'Change Screenshot' : 'Upload Payment Proof'}</span>
                   </button>
                   {receiptFile && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#15803D]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--text)] font-medium">
                       {receiptPreviewUrl && (
                         <img
                           src={receiptPreviewUrl}
@@ -1054,7 +1054,7 @@ export function ShopifyCheckoutModal({
                           height={28}
                           loading="lazy"
                           decoding="async"
-                          className="h-7 w-7 rounded border border-[#E8E8E8] object-cover"
+                          className="h-7 w-7 rounded border border-[var(--border)] object-cover"
                         />
                       )}
                       <span className="truncate max-w-[140px]">{receiptFile.name}</span>
@@ -1065,58 +1065,58 @@ export function ShopifyCheckoutModal({
             )}
 
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#374151]">Order Note (Optional)</span>
+              <span className="text-[11px] font-medium text-[var(--text)]">Order Note (Optional)</span>
               <input
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Gate instructions or sizing note..."
-                className="w-full rounded-lg border border-[#E8E8E8] bg-white px-3 py-2 text-xs text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
               />
             </label>
           </section>
 
           {/* Compact Promo + Inline Price Breakdown (No bloated sidebar summary) */}
-          <div className="border-t border-[#E8E8E8] pt-3.5 space-y-2.5">
+          <div className="border-t border-[var(--border)] pt-3.5 space-y-2.5">
             <div className="flex gap-2">
               <div className="relative flex-1">
-                <Tag className="h-3.5 w-3.5 text-[#6B7280] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Tag className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                   placeholder="Promo code"
-                  className="w-full rounded-lg border border-[#E8E8E8] bg-white pl-8 pr-2.5 py-1.5 text-xs text-[#1F2937] focus:border-[#1F2937] focus:outline-none"
+                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] pl-8 pr-2.5 py-1.5 text-xs text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
                 />
               </div>
               <button
                 type="button"
                 disabled={promoBusy || !promoCode.trim()}
                 onClick={handleApplyPromo}
-                className="rounded-lg border border-[#E8E8E8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1F2937] hover:bg-[#F7F7F8] disabled:opacity-50 cursor-pointer"
+                className="rounded-[var(--radius)] border border-[var(--dark)] bg-transparent px-3 py-1.5 text-xs font-semibold text-[var(--text)] hover:bg-[var(--off-white)] disabled:opacity-50 cursor-pointer"
               >
                 {promoBusy ? '...' : 'Apply'}
               </button>
             </div>
 
-            <div className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] px-3 py-2.5 space-y-1 text-xs tabular-nums">
-              <div className="flex justify-between text-[#6B7280]">
+            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] px-3 py-2.5 space-y-1 text-xs tabular-nums">
+              <div className="flex justify-between text-[var(--text-muted)]">
                 <span>Item Total</span>
-                <span className="text-[#1F2937]">{formatMoney(subtotal, currency)}</span>
+                <span className="text-[var(--text)]">{formatMoney(subtotal, currency)}</span>
               </div>
               {discountAmount > 0 && (
-                <div className="flex justify-between text-[#15803D]">
+                <div className="flex justify-between text-[var(--text)] font-medium">
                   <span>Discount ({appliedCode})</span>
                   <span>-{formatMoney(discountAmount, currency)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-[#6B7280]">
+              <div className="flex justify-between text-[var(--text-muted)]">
                 <span>Shipping ({city})</span>
-                <span className="text-[#1F2937]">
+                <span className="text-[var(--text)]">
                   {shippingCost === 0 ? 'FREE' : formatMoney(shippingCost, currency)}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-[#E8E8E8] pt-1.5 text-sm font-semibold text-[#1F2937]">
+              <div className="flex justify-between border-t border-[var(--border)] pt-1.5 text-sm font-bold text-[var(--text)]">
                 <span>Total</span>
                 <span>{formatMoney(grandTotal, currency)}</span>
               </div>
@@ -1124,7 +1124,7 @@ export function ShopifyCheckoutModal({
           </div>
 
           {formError && (
-            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-xs text-[#DC2626]">
+            <div className="rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--beige)] px-3 py-2.5 text-xs font-medium text-[var(--text)]">
               {formError}
             </div>
           )}
@@ -1132,7 +1132,7 @@ export function ShopifyCheckoutModal({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#1F2937] bg-[#1F2937] px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#374151] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--white)] hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity cursor-pointer"
           >
             <Lock className="h-3.5 w-3.5" />
             <span>
