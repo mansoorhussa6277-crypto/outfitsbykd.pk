@@ -45,7 +45,7 @@ const RotatingAnnouncementBar = React.memo(function RotatingAnnouncementBar({
 
   return (
     <div
-      className="relative flex h-8 items-center justify-center border-b border-[var(--border)] px-9 text-[11px] font-medium tracking-[0.06em] overflow-hidden"
+      className="relative flex min-h-[36px] items-center justify-center border-b border-[var(--border)] px-11 text-[11px] font-medium uppercase tracking-[0.12em] overflow-hidden"
       style={{ backgroundColor: bgColor, color: textColor }}
       onMouseEnter={() => setBarPaused(true)}
       onMouseLeave={() => setBarPaused(false)}
@@ -57,7 +57,7 @@ const RotatingAnnouncementBar = React.memo(function RotatingAnnouncementBar({
           key={activeSlide.key}
           type="button"
           onClick={() => onNavigate(activeSlide.href!)}
-          className="truncate whitespace-nowrap text-center hover:underline underline-offset-2 cursor-pointer transition-opacity duration-300"
+          className="truncate whitespace-nowrap text-center hover:underline underline-offset-4 cursor-pointer transition-opacity duration-300"
         >
           {activeSlide.text}
         </button>
@@ -73,7 +73,7 @@ const RotatingAnnouncementBar = React.memo(function RotatingAnnouncementBar({
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss announcement"
-        className="absolute right-2.5 rounded p-1 text-current opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
+        className="absolute right-0 flex h-[36px] w-[44px] items-center justify-center text-current opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
       >
         <X className="h-3.5 w-3.5" strokeWidth={1.75} />
       </button>
@@ -303,55 +303,55 @@ export function StoreHeader() {
           />
         )}
 
-        {/* White Boutique Header */}
+        {/* White Storefront Header */}
         <header
-          className={`relative border-b border-[var(--border)] bg-[var(--white)] transition-shadow duration-200 ${
+          className={`relative border-b border-[var(--border)] bg-[var(--white)] transition-shadow duration-300 ${
             scrolled ? 'shadow-[var(--shadow)]' : ''
           }`}
           onMouseLeave={() => setMegaOpenId(null)}
         >
-        <div className="mx-auto grid grid-cols-[44px_1fr_auto] items-center gap-2.5 px-3.5 h-[62px] md:flex md:h-16 md:max-w-[1440px] md:items-center md:justify-between md:gap-4 lg:gap-7 md:px-[24px]">
+        <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] grid grid-cols-[44px_1fr_auto] items-center gap-2 h-[68px] md:flex md:h-[80px] lg:h-[88px] md:items-center md:justify-between md:gap-6">
           {/* Mobile menu trigger */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
-            className="md:hidden flex h-10 w-10 items-center justify-center rounded-[var(--radius)] text-[var(--text)] hover:bg-[var(--off-white)] transition-colors cursor-pointer"
+            className="md:hidden flex h-11 w-11 items-center justify-center rounded-[var(--radius)] text-[var(--text)] hover:bg-[var(--off-white)] transition-colors cursor-pointer"
           >
-            <Menu className="h-5 w-5" strokeWidth={1.75} />
+            <Menu className="h-5 w-5" strokeWidth={1.6} />
           </button>
 
-          {/* Brand Wordmark & Logo */}
+          {/* Brand Wordmark & Logo (larger & clear on desktop) */}
           <div className="brand flex items-center gap-2 min-w-0 md:flex-initial md:shrink-0">
             <button
               type="button"
               onClick={() => handleLink('/')}
-              className="inline-flex items-center gap-2 md:gap-2.5 min-w-0 text-left cursor-pointer group"
+              className="inline-flex min-h-[44px] items-center gap-2.5 md:gap-3 min-w-0 text-left cursor-pointer group"
             >
               {logoUrl && !logoImgError ? (
                 <img
                   src={logoUrl}
                   alt={settings?.logo_text || 'Outfits By KD'}
-                  width={112}
-                  height={36}
+                  width={160}
+                  height={52}
                   referrerPolicy="no-referrer"
                   decoding="async"
                   onError={() => setLogoImgError(true)}
-                  className="h-9 w-auto max-w-[112px] shrink-0 rounded-md object-contain bg-transparent"
+                  className="h-9 md:h-11 lg:h-13 w-auto max-w-[116px] md:max-w-[148px] lg:max-w-[168px] shrink-0 object-contain bg-transparent"
                 />
               ) : (
-                <span className="keep-round flex h-8 w-8 shrink-0 items-center justify-center border border-[var(--border)] bg-[var(--dark)] text-xs font-semibold tracking-wider text-[var(--white)] transition-opacity group-hover:opacity-90">
+                <span className="keep-round flex h-9 w-9 md:h-11 md:w-11 shrink-0 items-center justify-center border border-[var(--dark)] bg-[var(--dark)] text-xs md:text-sm font-medium tracking-[0.12em] text-[var(--white)] transition-opacity group-hover:opacity-90 font-display">
                   KD
                 </span>
               )}
-              <span className="brand-name text-[13px] tracking-[0.08em] whitespace-nowrap overflow-hidden text-ellipsis md:text-base font-semibold text-[var(--text)]">
+              <span className="brand-name font-display text-[15px] md:text-[21px] lg:text-[25px] tracking-[0.06em] whitespace-nowrap overflow-hidden text-ellipsis font-medium text-[var(--text)] leading-none">
                 {settings?.logo_text || 'OUTFITS BY KD'}
               </span>
             </button>
           </div>
 
           {/* Single-Line Navigation Links */}
-          <nav className="hidden md:flex items-center gap-4 lg:gap-7 text-xs font-medium tracking-[0.06em] uppercase text-[var(--text-muted)]" aria-label="Main navigation">
+          <nav className="hidden md:flex items-center gap-5 lg:gap-8 text-[11px] font-medium tracking-[0.12em] uppercase text-[var(--text-muted)]" aria-label="Main navigation">
             {navItems.slice(0, 6).map((item) => {
               const hasChildren = Boolean(item.children && item.children.length > 0);
               const active = isNavActive(item.url);
@@ -364,14 +364,14 @@ export function StoreHeader() {
                   <button
                     type="button"
                     onClick={() => handleLink(item.url)}
-                    className={`inline-flex items-center gap-1 py-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b ${
                       active
-                        ? 'text-[var(--text)] font-semibold underline decoration-[var(--dark)] decoration-2 underline-offset-[6px]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                        ? 'text-[var(--text)] font-semibold border-[var(--dark)]'
+                        : 'text-[var(--text-muted)] border-transparent hover:text-[var(--text)] hover:border-[var(--border)]'
                     }`}
                   >
                     <span>{item.label}</span>
-                    {hasChildren && <ChevronDown className="h-3.5 w-3.5 opacity-70" strokeWidth={1.75} />}
+                    {hasChildren && <ChevronDown className="h-3.5 w-3.5 opacity-70" strokeWidth={1.6} />}
                   </button>
                 </div>
               );
@@ -379,24 +379,24 @@ export function StoreHeader() {
           </nav>
 
           {/* Search, Wishlist, Profile & Bag */}
-          <div className="header-actions flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="header-actions flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search store"
-              className="search-btn flex h-9 w-9 items-center justify-center rounded-[var(--radius)] text-[var(--text)] hover:bg-[var(--off-white)] shrink-0 cursor-pointer transition-colors"
+              className="search-btn flex h-11 w-11 items-center justify-center rounded-[var(--radius)] text-[var(--text)] hover:bg-[var(--off-white)] shrink-0 cursor-pointer transition-colors"
             >
-              <Search className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              <Search className="h-[18px] w-[18px]" strokeWidth={1.6} />
             </button>
             <button
               type="button"
               onClick={() => handleLink('/wishlist')}
               aria-label="Wishlist"
-              className="hidden sm:flex relative h-9 w-9 items-center justify-center rounded-[var(--radius)] text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer transition-colors"
+              className="hidden sm:flex relative h-11 w-11 items-center justify-center rounded-[var(--radius)] text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer transition-colors"
             >
-              <Heart className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              <Heart className="h-[18px] w-[18px]" strokeWidth={1.6} />
               {wishlistIds.length > 0 && (
-                <span className="keep-round absolute top-1 right-1 h-4 min-w-[16px] px-1 bg-[var(--dark)] text-[9px] font-mono font-semibold text-[var(--white)] flex items-center justify-center">
+                <span className="keep-round absolute top-1.5 right-1.5 h-4 min-w-[16px] px-1 bg-[var(--dark)] text-[9px] font-semibold text-[var(--white)] flex items-center justify-center">
                   {wishlistIds.length}
                 </span>
               )}
@@ -405,23 +405,23 @@ export function StoreHeader() {
               type="button"
               onClick={() => handleLink('/account')}
               aria-label="Customer account"
-              className="keep-round hidden sm:flex h-8 w-8 items-center justify-center border border-[var(--border)] bg-[var(--off-white)] text-[var(--text)] hover:border-[var(--dark)] hover:bg-[var(--white)] transition-colors cursor-pointer"
+              className="hidden sm:flex h-11 w-11 items-center justify-center rounded-[var(--radius)] text-[var(--text)] hover:bg-[var(--off-white)] transition-colors cursor-pointer"
               title={customer ? customer.name : 'Account'}
             >
               {customer?.name ? (
-                <span className="text-[11px] font-semibold uppercase text-[var(--text)]">
+                <span className="keep-round flex h-8 w-8 items-center justify-center border border-[var(--dark)] bg-[var(--white)] text-[11px] font-semibold uppercase text-[var(--text)]">
                   {customer.name.trim().slice(0, 1)}
                 </span>
               ) : (
-                <User className="h-4 w-4" strokeWidth={1.75} />
+                <User className="h-[18px] w-[18px]" strokeWidth={1.6} />
               )}
             </button>
             <button
               type="button"
               onClick={() => setCartDrawerOpen(true)}
-              className="bag-btn inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3 h-9 text-xs font-medium text-[var(--white)] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+              className="bag-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-3.5 sm:px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--white)] hover:bg-[#2a2a2a] hover:border-[#2a2a2a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ShoppingBag className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <ShoppingBag className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
               <span className="label">Bag</span>
               <span className="tabular-nums">({cartCount})</span>
             </button>
@@ -435,16 +435,19 @@ export function StoreHeader() {
               const parent = navItems.find((m) => m.id === megaOpenId);
               if (!parent || !parent.children?.length) return null;
               return (
-                <div className="mx-auto grid max-w-[1440px] grid-cols-12 gap-8 px-[24px] py-8">
-                  <div className="col-span-5 space-y-3">
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">{parent.label}</p>
-                    <ul className="space-y-2.5">
+                <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] grid grid-cols-12 gap-8 py-10">
+                  <div className="col-span-5 space-y-4">
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">{parent.label}</p>
+                      <span className="block h-px w-10 bg-[var(--border)]" />
+                    </div>
+                    <ul className="space-y-1.5">
                       {parent.children.map((child) => (
                         <li key={child.id}>
                           <button
                             type="button"
                             onClick={() => handleLink(child.url)}
-                            className="text-sm font-medium text-[var(--text)] hover:underline underline-offset-4 cursor-pointer"
+                            className="inline-flex min-h-[44px] items-center text-sm font-medium text-[var(--text)] hover:underline underline-offset-4 cursor-pointer"
                           >
                             {child.label}
                           </button>
@@ -452,7 +455,7 @@ export function StoreHeader() {
                       ))}
                     </ul>
                   </div>
-                  <div className="col-span-7 grid grid-cols-2 gap-4">
+                  <div className="col-span-7 grid grid-cols-2 gap-5">
                     {parent.children
                       .filter((c) => c.featured_image)
                       .slice(0, 2)
@@ -463,9 +466,9 @@ export function StoreHeader() {
                           onClick={() => handleLink(feat.url)}
                           className="group relative aspect-[4/3] overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] text-left cursor-pointer"
                         >
-                          <ProductImage src={feat.featured_image} alt={feat.label} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-                          <div className="absolute inset-x-0 bottom-0 bg-[var(--white)]/95 border-t border-[var(--border)] px-3.5 py-2.5">
-                            <span className="text-xs font-semibold text-[var(--text)]">
+                          <ProductImage src={feat.featured_image} alt={feat.label} className="h-full w-full transition-transform duration-300 group-hover:scale-[1.04]" />
+                          <div className="absolute inset-x-0 bottom-0 bg-[var(--white)]/95 border-t border-[var(--border)] px-4 py-3">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)]">
                               {feat.label}
                             </span>
                           </div>
@@ -481,24 +484,24 @@ export function StoreHeader() {
 
       {/* Mobile Slide-In Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden bg-black/35">
-          <div className="w-80 max-w-[85vw] bg-[var(--white)] h-full flex flex-col border-r border-[var(--border)] shadow-[var(--shadow)]">
+        <div className="fixed inset-0 z-50 flex md:hidden bg-[#171717]/45">
+          <div className="w-80 max-w-[85vw] bg-[var(--white)] h-full flex flex-col border-r border-[var(--border)] shadow-[var(--shadow-hover)]">
             <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
-              <span className="inline-flex items-center gap-2 text-sm font-semibold tracking-wider text-[var(--text)]">
+              <span className="inline-flex items-center gap-2.5 font-display text-base font-medium tracking-[0.06em] text-[var(--text)]">
                 {logoUrl && !logoImgError ? (
                   <img
                     src={logoUrl}
                     alt={settings?.logo_text || 'Outfits By KD'}
-                    width={100}
-                    height={32}
+                    width={108}
+                    height={36}
                     loading="lazy"
                     referrerPolicy="no-referrer"
                     decoding="async"
                     onError={() => setLogoImgError(true)}
-                    className="h-8 w-auto max-w-[100px] rounded-md object-contain"
+                    className="h-9 w-auto max-w-[108px] object-contain"
                   />
                 ) : (
-                  <span className="keep-round flex h-7 w-7 items-center justify-center bg-[var(--dark)] text-[11px] text-[var(--white)]">
+                  <span className="keep-round flex h-8 w-8 items-center justify-center bg-[var(--dark)] text-[11px] font-display text-[var(--white)]">
                     KD
                   </span>
                 )}
@@ -508,9 +511,9 @@ export function StoreHeader() {
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close mobile menu"
-                className="rounded-[var(--radius)] p-2 text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-[var(--radius)] text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] cursor-pointer"
               >
-                <X className="h-5 w-5" strokeWidth={1.75} />
+                <X className="h-5 w-5" strokeWidth={1.6} />
               </button>
             </div>
 
@@ -520,14 +523,14 @@ export function StoreHeader() {
                 const isOpen = mobileAccordionId === item.id;
                 const active = isNavActive(item.url);
                 return (
-                  <div key={item.id} className="py-3">
+                  <div key={item.id} className="py-1">
                     <div className="flex items-center justify-between">
                       <button
                         type="button"
                         onClick={() => handleLink(item.url)}
-                        className={`text-sm text-left flex-1 cursor-pointer ${
+                        className={`min-h-[44px] text-xs uppercase tracking-[0.12em] text-left flex-1 cursor-pointer ${
                           active
-                            ? 'font-semibold text-[var(--text)] underline underline-offset-4'
+                            ? 'font-semibold text-[var(--text)] underline decoration-[var(--dark)] underline-offset-4'
                             : 'font-medium text-[var(--text-muted)]'
                         }`}
                       >
@@ -538,20 +541,20 @@ export function StoreHeader() {
                           type="button"
                           onClick={() => setMobileAccordionId(isOpen ? null : item.id)}
                           aria-label={`Toggle ${item.label} submenu`}
-                          className="p-2 text-[var(--text-muted)] cursor-pointer"
+                          className="flex h-11 w-11 items-center justify-center text-[var(--text-muted)] cursor-pointer"
                         >
-                          <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180 text-[var(--text)]' : ''}`} strokeWidth={1.75} />
+                          <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180 text-[var(--text)]' : ''}`} strokeWidth={1.6} />
                         </button>
                       )}
                     </div>
                     {hasChildren && isOpen && (
-                      <div className="mt-2 pl-3 space-y-2 border-l border-[var(--border)]">
+                      <div className="mb-2 pl-3 space-y-1 border-l border-[var(--border)]">
                         {item.children!.map((sub) => (
                           <button
                             key={sub.id}
                             type="button"
                             onClick={() => handleLink(sub.url)}
-                            className="block w-full text-left py-1 text-sm text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                            className="flex min-h-[44px] w-full items-center text-left text-sm text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                           >
                             {sub.label}
                           </button>
@@ -566,9 +569,9 @@ export function StoreHeader() {
                 <button
                   type="button"
                   onClick={() => handleLink('/account')}
-                  className="flex items-center gap-2.5 w-full rounded-[var(--radius)] px-2 py-2.5 text-sm font-medium text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
+                  className="flex min-h-[44px] items-center gap-3 w-full rounded-[var(--radius)] px-2 text-xs font-medium uppercase tracking-[0.12em] text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
                 >
-                  <span className="keep-round flex h-6 w-6 items-center justify-center border border-[var(--border)] bg-[var(--off-white)] text-[10px] font-semibold text-[var(--text)]">
+                  <span className="keep-round flex h-7 w-7 items-center justify-center border border-[var(--border)] bg-[var(--white)] text-[10px] font-semibold text-[var(--text)]">
                     {customer?.name ? customer.name.trim().slice(0, 1).toUpperCase() : <User className="h-3.5 w-3.5" />}
                   </span>
                   <span>{customer ? customer.name : 'Customer Account'}</span>
@@ -576,15 +579,15 @@ export function StoreHeader() {
                 <button
                   type="button"
                   onClick={() => handleLink('/wishlist')}
-                  className="flex items-center gap-2.5 w-full rounded-[var(--radius)] px-2 py-2.5 text-sm font-medium text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
+                  className="flex min-h-[44px] items-center gap-3 w-full rounded-[var(--radius)] px-2 text-xs font-medium uppercase tracking-[0.12em] text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
                 >
-                  <Heart className="h-4 w-4 text-[var(--text)]" strokeWidth={1.75} />
+                  <Heart className="h-4 w-4 text-[var(--dark)]" strokeWidth={1.6} />
                   <span>Wishlist ({wishlistIds.length})</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleLink('/admin')}
-                  className="flex items-center gap-2.5 w-full rounded-[var(--radius)] px-2 py-2.5 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
+                  className="flex min-h-[44px] items-center gap-3 w-full rounded-[var(--radius)] px-2 text-xs font-medium uppercase tracking-[0.12em] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--off-white)] cursor-pointer"
                 >
                   <span>Admin Panel</span>
                 </button>
@@ -595,9 +598,9 @@ export function StoreHeader() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Instagram"
-                  className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-[var(--text-muted)] hover:border-[var(--dark)] hover:text-[var(--text)] transition-colors"
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-[var(--text-muted)] hover:border-[var(--dark)] hover:text-[var(--text)] transition-colors"
                 >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6">
                     <rect x="3" y="3" width="18" height="18" rx="4" />
                     <circle cx="12" cy="12" r="4" />
                     <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
@@ -608,9 +611,9 @@ export function StoreHeader() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Facebook"
-                  className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-[var(--text-muted)] hover:border-[var(--dark)] hover:text-[var(--text)] transition-colors"
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-[var(--text-muted)] hover:border-[var(--dark)] hover:text-[var(--text)] transition-colors"
                 >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6">
                     <path d="M15 3h-3a4 4 0 0 0-4 4v3H5v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
                   </svg>
                 </a>
@@ -619,9 +622,9 @@ export function StoreHeader() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok"
-                  className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-[var(--text-muted)] hover:border-[var(--dark)] hover:text-[var(--text)] transition-colors"
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-[var(--text-muted)] hover:border-[var(--dark)] hover:text-[var(--text)] transition-colors"
                 >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
                   </svg>
                 </a>

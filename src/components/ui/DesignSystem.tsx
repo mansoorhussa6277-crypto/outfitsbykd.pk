@@ -57,18 +57,18 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-[var(--radius)] font-medium transition-[background-color,border-color,color,opacity,transform] duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dark)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer';
+    'inline-flex items-center justify-center gap-2 rounded-[var(--radius)] font-semibold uppercase tracking-[0.12em] transition-[background-color,border-color,color,opacity,transform,box-shadow] duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dark)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer';
   const sizes = {
-    sm: 'px-3.5 py-2 text-xs min-h-[36px]',
-    md: 'px-5 py-2.5 text-xs sm:text-sm min-h-[42px]',
-    lg: 'px-7 py-3.5 text-xs sm:text-sm min-h-[48px] tracking-[0.06em]',
+    sm: 'px-4 py-2 text-[11px] min-h-[44px]',
+    md: 'px-6 py-3 text-[11px] sm:text-xs min-h-[52px]',
+    lg: 'px-8 py-3.5 text-xs min-h-[52px]',
   };
   const variants = {
-    primary: 'border border-[var(--dark)] bg-[var(--dark)] text-[var(--white)] hover:opacity-90',
+    primary: 'border border-[var(--dark)] bg-[var(--dark)] text-[var(--white)] hover:bg-[#2a2a2a] hover:border-[#2a2a2a]',
     secondary: 'border border-[var(--dark)] bg-transparent text-[var(--text)] hover:bg-[var(--off-white)]',
     outline: 'border border-[var(--dark)] bg-transparent text-[var(--text)] hover:bg-[var(--off-white)]',
     ghost: 'border border-transparent bg-transparent text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)]',
-    danger: 'border border-[var(--border)] bg-[var(--beige)] text-[var(--text)] hover:bg-[var(--off-white)]',
+    danger: 'border border-[var(--dark)] bg-[var(--beige)] text-[var(--text)] hover:bg-[var(--dark)] hover:text-[var(--white)]',
   };
   return (
     <button className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} {...rest}>
@@ -86,20 +86,27 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 export function Input({ label, error, className = '', labelClassName = '', id, ...rest }: InputProps) {
   const inputId = id || (label ? `inp-${label.toLowerCase().replace(/\s+/g, '-')}` : undefined);
   return (
-    <div className="w-full space-y-1.5">
+    <div className="w-full space-y-2">
       {label && (
-        <label htmlFor={inputId} className={`block text-xs font-medium text-[var(--text)] ${labelClassName}`.trim()}>
+        <label
+          htmlFor={inputId}
+          className={`block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)] ${labelClassName}`.trim()}
+        >
           {label}
         </label>
       )}
       <input
         id={inputId}
-        className={`w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/65 focus:border-[var(--dark)] focus:outline-none min-h-[42px] transition-colors ${
+        className={`w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-4 py-3 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--dark)] focus:outline-none min-h-[48px] transition-colors ${
           error ? 'border-[var(--dark)]' : ''
         } ${className}`}
         {...rest}
       />
-      {error && <p className="text-xs font-medium text-[var(--text)]">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--text)]">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -116,10 +123,10 @@ export function Badge({
     accent: 'text-[var(--white)] border-[var(--dark)] bg-[var(--dark)]',
     warning: 'text-[var(--text)] border-[var(--border)] bg-[var(--beige)]',
     danger: 'text-[var(--text)] border-[var(--dark)] bg-[var(--beige)]',
-    success: 'text-[var(--text)] border-[var(--border)] bg-[var(--off-white)]',
+    success: 'text-[var(--text)] border-[var(--border)] bg-[var(--beige)]',
   };
   return (
-    <span className={`inline-flex items-center rounded-[calc(var(--radius)/2)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider border ${tones[tone]}`}>
+    <span className={`inline-flex items-center rounded-[var(--radius)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] border ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -159,18 +166,18 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 md:backdrop-blur-[2px]" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#171717]/45 md:backdrop-blur-[2px]" role="dialog" aria-modal="true">
       <div className="fixed inset-0" onClick={onClose} />
       <div className={`relative z-10 w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] text-[var(--text)] shadow-[var(--shadow-hover)]`}>
         <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--white)] px-6 py-4 sticky top-0 z-10">
-          <h3 className="text-lg font-semibold text-[var(--text)]">{title || ''}</h3>
+          <h3 className="font-display text-xl font-medium text-[var(--text)]">{title || ''}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-[var(--radius)] p-2 text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-[var(--radius)] text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
-            <X className="h-4 w-4" strokeWidth={1.75} />
+            <X className="h-5 w-5" strokeWidth={1.6} />
           </button>
         </div>
         <div className="p-6">{children}</div>
@@ -194,7 +201,7 @@ export function Drawer({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex bg-black/35 md:backdrop-blur-[1px]" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex bg-[#171717]/45 md:backdrop-blur-[1px]" role="dialog" aria-modal="true">
       {side === 'right' && <div className="flex-1" onClick={onClose} />}
       <div
         className={`relative w-full max-w-md bg-[var(--white)] text-[var(--text)] h-full flex flex-col border-[var(--border)] shadow-[var(--shadow-hover)] ${
@@ -202,14 +209,14 @@ export function Drawer({
         }`}
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--white)] px-6 py-4">
-          <h3 className="text-lg font-semibold text-[var(--text)]">{title}</h3>
+          <h3 className="font-display text-xl font-medium text-[var(--text)]">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="rounded-[var(--radius)] p-2 text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-[var(--radius)] text-[var(--text-muted)] hover:bg-[var(--off-white)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
-            <X className="h-5 w-5" strokeWidth={1.75} />
+            <X className="h-5 w-5" strokeWidth={1.6} />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto">{children}</div>
@@ -230,12 +237,12 @@ export function Accordion({ items }: { items: Array<{ title: string; content: Re
             <button
               type="button"
               onClick={() => setOpenIdx(isOpen ? null : idx)}
-              className="flex w-full items-center justify-between py-4 text-left text-sm font-medium text-[var(--text)] hover:text-[var(--text-muted)] cursor-pointer transition-colors"
+              className="flex min-h-[52px] w-full items-center justify-between py-4 text-left text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:text-[var(--text-muted)] cursor-pointer transition-colors"
             >
               <span>{item.title}</span>
-              <ChevronDown className={`h-4 w-4 text-[var(--text-muted)] transition-transform duration-150 ${isOpen ? 'rotate-180 text-[var(--text)]' : ''}`} strokeWidth={1.75} />
+              <ChevronDown className={`h-4 w-4 text-[var(--text-muted)] transition-transform duration-200 ${isOpen ? 'rotate-180 text-[var(--text)]' : ''}`} strokeWidth={1.6} />
             </button>
-            {isOpen && <div className="pb-4 text-sm leading-relaxed text-[var(--text-muted)]">{item.content}</div>}
+            {isOpen && <div className="pb-5 text-sm leading-relaxed text-[var(--text-muted)]">{item.content}</div>}
           </div>
         );
       })}
@@ -253,13 +260,13 @@ export function Tabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <div className="inline-flex items-center gap-1 rounded-[var(--radius)] p-1 bg-[var(--off-white)] border border-[var(--border)]">
+    <div className="inline-flex items-center gap-1 rounded-[var(--radius)] p-1 bg-[var(--white)] border border-[var(--border)]">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
           onClick={() => onChange(tab.id)}
-          className={`rounded-[calc(var(--radius)-4px)] px-4 py-1.5 text-xs font-medium transition-[background-color,color,opacity] whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] transition-[background-color,color,opacity] whitespace-nowrap shrink-0 cursor-pointer ${
             active === tab.id ? 'bg-[var(--dark)] text-[var(--white)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
@@ -271,14 +278,14 @@ export function Tabs({
 }
 
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-[var(--radius)] bg-[var(--off-white)] ${className}`} aria-hidden="true" />;
+  return <div className={`animate-pulse rounded-[var(--radius)] bg-[var(--beige)]/70 ${className}`} aria-hidden="true" />;
 }
 
 export function ProductCardSkeleton() {
   return (
-    <div className="store-card flex flex-col p-2.5" aria-hidden="true">
-      <Skeleton className="aspect-[3/4] w-full rounded-[calc(var(--radius)-2px)]" />
-      <div className="mt-3 space-y-2 px-1 pb-1">
+    <div className="store-card flex flex-col p-3" aria-hidden="true">
+      <Skeleton className="aspect-[3/4] w-full rounded-[var(--radius)]" />
+      <div className="mt-4 space-y-2.5 px-1 pb-1">
         <Skeleton className="h-3.5 w-3/4" />
         <Skeleton className="h-4 w-1/3" />
       </div>
@@ -400,7 +407,7 @@ export function ProductImage({
             ? { filter: SHOE_CLEAN_SHADOW }
             : undefined
         }
-        className={`h-full w-full ${effectiveFit === 'contain' ? (isShoe ? 'object-contain object-center p-[10%]' : 'object-contain object-center p-3 sm:p-4') : 'object-cover'} ${blendWhiteBg ? 'mix-blend-multiply' : ''} ${shouldAutoContain ? imgClassName.replace('collection-desktop-tablet-img', '').trim() : imgClassName}`}
+        className={`h-full w-full ${effectiveFit === 'contain' ? (isShoe ? 'object-contain object-center p-[8%]' : 'object-contain object-center p-1.5 sm:p-2') : 'object-cover'} ${blendWhiteBg ? 'mix-blend-multiply' : ''} ${shouldAutoContain ? imgClassName.replace('collection-desktop-tablet-img', '').trim() : imgClassName}`}
       />
     </div>
   );
@@ -430,7 +437,8 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
   const isBag =
     isBagKeyword(product.product_type) ||
     isBagKeyword(product.title);
-  const cardFit = product.image_fit === 'contain' || isFootwear || isBag ? 'contain' : 'cover';
+  // Keep 3:4 frames free of garment clipping across all product aspect ratios
+  const cardFit: 'contain' = 'contain';
   const objectPosition = `${activeImgObj?.focal_x ?? 50}% ${activeImgObj?.focal_y ?? 0}%`;
 
   const statusTag = !inStock ? 'SOLD OUT' : discountPct > 0 ? 'SALE' : product.is_new ? 'NEW' : null;
@@ -441,11 +449,11 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
 
   return (
     <article
-      className="store-card group flex flex-col p-2.5"
+      className="store-card group flex h-full flex-col p-2 sm:p-3"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[calc(var(--radius)-4px)] bg-transparent">
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[var(--radius)] bg-[var(--white)]">
         <button
           type="button"
           onClick={() => setQuickViewProduct(product)}
@@ -456,44 +464,43 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
             src={activeUrl}
             alt={activeImgObj?.alt_text || product.title}
             fit={cardFit}
-            isFootwear={isFootwear}
-            autoContainWide
+            isFootwear={isFootwear || isBag}
             objectPosition={objectPosition}
             width={600}
             height={800}
             className="h-full w-full"
-            imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+            imgClassName="transition-transform duration-300 ease-out group-hover:scale-[1.04]"
           />
         </button>
 
-        {/* Slide-up Order Now (opens showcase-style detail drawer) & WhatsApp strip on desktop hover */}
-        <div className="hidden md:grid grid-cols-2 absolute inset-x-0 bottom-0 z-10 translate-y-full group-hover:translate-y-0 transition-transform duration-200 ease-out border-t border-[var(--border)] bg-[var(--white)]/95 md:backdrop-blur-xs">
+        {/* Desktop-only hover quick bar (card tap handles mobile with no hover-only actions) */}
+        <div className="hidden md:grid grid-cols-2 absolute inset-x-0 bottom-0 z-10 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out border-t border-[var(--border)] bg-[var(--white)]/96">
           <button
             type="button"
             onClick={() => setQuickViewProduct(product)}
-            className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--dark)] hover:text-[var(--white)] border-r border-[var(--border)] transition-colors cursor-pointer"
+            className="flex min-h-[44px] items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:bg-[var(--dark)] hover:text-[var(--white)] border-r border-[var(--border)] transition-colors cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.6} />
             <span>{inStock ? 'Order Now' : 'View Details'}</span>
           </button>
           <a
             href={whatsappUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--off-white)] transition-colors"
+            className="flex min-h-[44px] items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text)] hover:bg-[var(--off-white)] transition-colors"
           >
-            <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.6} />
             <span>WhatsApp</span>
           </a>
         </div>
       </div>
 
-      <div className="mt-2.5 px-1 pb-0.5 flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2 min-w-0">
+      <div className="mt-3 flex flex-1 flex-col gap-2 px-0.5 sm:px-1 pb-0.5">
+        <div className="flex items-start justify-between gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setQuickViewProduct(product)}
-            className="flex-1 min-w-0 text-left text-xs font-medium text-[var(--text)] hover:text-[var(--text-muted)] transition-colors line-clamp-1 cursor-pointer"
+            className="flex-1 min-w-0 pt-2 text-left text-[13px] sm:text-sm font-medium leading-snug text-[var(--text)] hover:text-[var(--text-muted)] transition-colors line-clamp-2 cursor-pointer"
           >
             {product.title}
           </button>
@@ -501,26 +508,21 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
             type="button"
             onClick={() => toggleWishlist(product.id)}
             aria-label={isSaved ? 'Remove from wishlist' : 'Save to wishlist'}
-            className="keep-round shrink-0 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--off-white)] text-[var(--text-muted)] hover:border-[var(--dark)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className="shrink-0 flex h-11 w-11 -mr-2 -mt-1 items-center justify-center rounded-[var(--radius)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
-            <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-[var(--dark)] text-[var(--dark)]' : ''}`} strokeWidth={1.75} />
+            <Heart className={`h-4 w-4 ${isSaved ? 'fill-[var(--dark)] text-[var(--dark)]' : ''}`} strokeWidth={1.6} />
           </button>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 tabular-nums">
-          <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="text-sm font-bold text-[var(--text)]">{formatMoney(price, currency)}</span>
+
+        <div className="mt-auto pt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 tabular-nums border-t border-[var(--border)]/60">
+          <div className="flex items-baseline gap-1.5 min-w-0 pt-2">
+            <span className="text-sm sm:text-[15px] font-bold text-[var(--text)]">{formatMoney(price, currency)}</span>
             {Boolean(compareAt && compareAt > price) && (
               <span className="text-[11px] text-[var(--text-muted)] line-through">{formatMoney(compareAt!, currency)}</span>
             )}
           </div>
           {statusTag && (
-            <span
-              className={`shrink-0 text-[10px] font-semibold uppercase tracking-[0.06em] ${
-                statusTag === 'SALE'
-                  ? 'text-[var(--text)]'
-                  : 'text-[var(--text-muted)]'
-              }`}
-            >
+            <span className="shrink-0 pt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
               {statusTag === 'SALE' && discountPct > 0 ? `${discountPct}% OFF` : statusTag}
             </span>
           )}

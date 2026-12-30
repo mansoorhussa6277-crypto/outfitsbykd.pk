@@ -77,42 +77,42 @@ export function StoreFooter() {
 
   return (
     <footer className="border-t border-[rgba(247,245,242,0.14)] bg-[var(--dark)] text-[var(--footer-heading)] no-print">
-      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-12">
+      <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-14">
         {/* Top Brand & Dispatch Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 border-b border-[rgba(247,245,242,0.14)] pb-10">
-          <div className="space-y-3 max-w-md">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-10 border-b border-[rgba(247,245,242,0.14)] pb-12">
+          <div className="space-y-4 max-w-md">
             <div className="flex items-center gap-3">
               {footerLogoUrl && !footerLogoError ? (
                 <img
                   src={footerLogoUrl}
                   alt={footerLogoText}
-                  width={140}
-                  height={40}
+                  width={148}
+                  height={44}
                   loading="lazy"
                   decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setFooterLogoError(true)}
-                  className="h-10 w-auto max-w-[140px] shrink-0 rounded-[var(--radius)] object-contain bg-[var(--white)] p-1"
+                  className="h-11 w-auto max-w-[148px] shrink-0 rounded-[var(--radius)] object-contain bg-[var(--white)] p-1.5"
                 />
               ) : (
-                <span className="keep-round flex h-9 w-9 shrink-0 items-center justify-center bg-[var(--footer-heading)] text-xs font-semibold tracking-wider text-[var(--dark)]">
+                <span className="keep-round flex h-10 w-10 shrink-0 items-center justify-center bg-[var(--footer-heading)] text-xs font-display font-medium tracking-[0.12em] text-[var(--dark)]">
                   KD
                 </span>
               )}
-              <h3 className="text-lg font-semibold tracking-[0.06em] text-[var(--footer-heading)]">
+              <h3 className="font-display text-2xl font-medium tracking-[0.06em] text-[var(--footer-heading)]">
                 {footerLogoText}
               </h3>
             </div>
-            <p className="text-xs leading-relaxed text-[var(--footer-muted)]">
+            <p className="text-sm leading-relaxed text-[var(--footer-muted)]">
               Quality fabric, careful stitching, and a comfortable fit for every day. Delivery all over Pakistan.
             </p>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(247,245,242,0.2)] bg-[#222222] p-0.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] p-0.5 text-[11px] uppercase tracking-[0.12em]">
                 <button
                   type="button"
                   onClick={() => setLang('en')}
-                  className={`rounded-[calc(var(--radius)-4px)] px-2.5 py-1 cursor-pointer transition-colors ${
-                    lang === 'en' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-medium' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
+                  className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-3.5 cursor-pointer transition-colors ${
+                    lang === 'en' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
                   }`}
                 >
                   EN
@@ -120,19 +120,19 @@ export function StoreFooter() {
                 <button
                   type="button"
                   onClick={() => setLang('ur')}
-                  className={`rounded-[calc(var(--radius)-4px)] px-2.5 py-1 cursor-pointer transition-colors ${
-                    lang === 'ur' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-medium' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
+                  className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-3.5 cursor-pointer transition-colors ${
+                    lang === 'ur' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
                   }`}
                 >
                   اردو
                 </button>
               </div>
-              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(247,245,242,0.2)] bg-[#222222] p-0.5 text-xs">
+              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] p-0.5 text-[11px] uppercase tracking-[0.12em]">
                 <button
                   type="button"
                   onClick={() => setCurrency('PKR')}
-                  className={`rounded-[calc(var(--radius)-4px)] px-2.5 py-1 cursor-pointer transition-colors ${
-                    currency === 'PKR' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-medium' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
+                  className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-3.5 cursor-pointer transition-colors ${
+                    currency === 'PKR' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
                   }`}
                 >
                   PKR
@@ -140,8 +140,8 @@ export function StoreFooter() {
                 <button
                   type="button"
                   onClick={() => setCurrency('USD')}
-                  className={`rounded-[calc(var(--radius)-4px)] px-2.5 py-1 cursor-pointer transition-colors ${
-                    currency === 'USD' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-medium' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
+                  className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-3.5 cursor-pointer transition-colors ${
+                    currency === 'USD' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
                   }`}
                 >
                   USD
@@ -150,22 +150,22 @@ export function StoreFooter() {
             </div>
           </div>
 
-          <form onSubmit={handleSubscribe} className="w-full max-w-md space-y-2">
+          <form onSubmit={handleSubscribe} className="w-full max-w-md space-y-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--footer-heading)]">Atelier Dispatch</p>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email for private releases"
-                className="flex-1 rounded-[var(--radius)] border border-[rgba(247,245,242,0.24)] bg-[#222222] px-3.5 py-2.5 text-sm text-[var(--footer-heading)] placeholder:text-[var(--footer-muted)] focus:border-[var(--footer-heading)] focus:outline-none"
+                className="flex-1 min-h-[52px] rounded-[var(--radius)] border border-[rgba(247,245,242,0.24)] bg-[#222222] px-4 text-sm text-[var(--footer-heading)] placeholder:text-[var(--footer-muted)] focus:border-[var(--footer-heading)] focus:outline-none"
               />
               <Button
                 type="submit"
                 size="md"
                 disabled={submitting}
-                className="!bg-[var(--footer-heading)] !text-[var(--dark)] !border-[var(--footer-heading)] hover:!bg-[var(--beige)]"
+                className="w-full sm:w-auto min-h-[52px] !rounded-[var(--radius)] !bg-[var(--footer-heading)] !text-[var(--dark)] !border-[var(--footer-heading)] hover:!bg-[var(--beige)]"
               >
                 {submitting ? 'Joining...' : 'Subscribe'}
               </Button>
