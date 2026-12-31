@@ -1,4 +1,4 @@
-import { hydrateProducts } from '../functions/_lib/catalog';
+import { hydrateProducts, loadNavyThemeEnabled } from '../functions/_lib/catalog';
 import { corsPreflight, errorJson } from '../functions/_lib/http';
 import { SEED_COLLECTIONS, SEED_PRODUCTS } from '../functions/_lib/seed';
 import { getSupabaseAdmin, isSupabaseConfigured, mustMaybe } from '../functions/_lib/supabase';
@@ -508,17 +508,7 @@ export default {
 
       const fetchNavyThemeEnabled = async (): Promise<boolean> => {
         if (isAdminPath || !isSupabaseConfigured(env)) return false;
-        try {
-          const { data, error } = await getSupabaseAdmin(env)
-            .from('site_settings')
-            .select('navy_theme_enabled')
-            .eq('id', 1)
-            .maybeSingle();
-          if (error || !data) return false;
-          return Boolean((data as { navy_theme_enabled?: boolean }).navy_theme_enabled);
-        } catch {
-          return false;
-        }
+        return loadNavyThemeEnabled(env);
       };
 
       const applyNavyThemeToHtml = (rawHtml: string, enabled: boolean): string => {

@@ -48,7 +48,7 @@ export const STARTER_SHOWCASE_SIDE_BY_KEY: Record<string, string> = {
   'kd-sandstone-kaftan-06': '/src/assets/images/cutout_espresso_side.webp',
 };
 
-export const INTERNAL_SECTION_TYPES = new Set(['showcase_config', 'footer_brand', 'showcase_side_images', 'typography_config']);
+export const INTERNAL_SECTION_TYPES = new Set(['showcase_config', 'footer_brand', 'showcase_side_images', 'typography_config', 'navy_theme_config']);
 
 export interface FooterBrandMeta {
   footer_logo_url: string;
@@ -330,6 +330,53 @@ export async function saveTypographyConfig(env: Env, updates: unknown): Promise<
   };
   const next = normalizeTypography(merged);
   await saveInternalConfigRow(env, 'typography_config', 'Storefront Typography Config', next, 996);
+  return next;
+}
+
+export async function loadNavyThemeEnabled(env: Env): Promise<boolean> {
+  if (!isSupabaseConfigured(env)) return false;
+  try {
+    const fromSection = await loadInternalConfigRow<{ enabled?: unknown }>(env, 'navy_theme_config');
+    if (fromSection && typeof fromSection.enabled === 'boolean') {
+      return fromSection.enabled;
+    }
+    const { data, error } = await getSupabaseAdmin(env)
+      .from('site_settings')
+      .select('navy_theme_enabled')
+      .eq('id', 1)
+      .maybeSingle();
+    if (!error && data) {
+      return Boolean((data as { navy_theme_enabled?: boolean }).navy_theme_enabled);
+    }
+  } catch {
+    // Non-fatal fallback to default OFF
+  }
+  return false;
+}
+
+export async function saveNavyThemeEnabled(env: Env, enabled: boolean): Promise<boolean> {
+  const next = Boolean(enabled);
+  // Always persist in existing homepage_sections internal config (same pattern as typography_config & footer_brand,
+  // zero schema migration required, covered by public_read & admin_all RLS policies).
+  await saveInternalConfigRow(env, 'navy_theme_config', 'Navy Premium Theme Config', { enabled: next }, 995);
+
+  // Best-effort sync to site_settings.navy_theme_enabled if that column has been added via SQL migration.
+  if (isSupabaseConfigured(env)) {
+    try {
+      await getSupabaseAdmin(env)
+        .from('site_settings')
+        .upsert(
+          {
+            id: 1,
+            navy_theme_enabled: next,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+    } catch {
+      // Ignore missing-column errors safely since homepage_sections already saved the value
+    }
+  }
   return next;
 }
 
@@ -630,7 +677,7 @@ export async function getAllSettings(env: Env): Promise<Record<string, any>> {
   try {
     const [{ data, error }, internalRows] = await Promise.all([
       getSupabaseAdmin(env).from('site_settings').select('*').eq('id', 1).maybeSingle(),
-      loadInternalConfigRows(env, ['footer_brand', 'typography_config']),
+      loadInternalConfigRows(env, ['footer_brand', 'typography_config', 'navy_theme_config']),
     ]);
     const rawFooter = internalRows.footer_brand;
     const footerMeta: FooterBrandMeta = {
@@ -638,6 +685,8 @@ export async function getAllSettings(env: Env): Promise<Record<string, any>> {
       footer_logo_text: typeof rawFooter?.footer_logo_text === 'string' ? rawFooter.footer_logo_text : '',
     };
     const rawTypo = internalRows.typography_config;
+    const rawNavy = internalRows.navy_theme_config;
+    const hasNavyConfig = rawNavy && typeof rawNavy.enabled === 'boolean';
     const typography = rawTypo
       ? normalizeTypography(rawTypo)
       : {
@@ -650,6 +699,7 @@ export async function getAllSettings(env: Env): Promise<Record<string, any>> {
       return {
         footer_logo_url: footerMeta.footer_logo_url,
         footer_logo_text: footerMeta.footer_logo_text,
+        navy_theme_enabled: hasNavyConfig ? Boolean(rawNavy.enabled) : false,
         typography,
       };
     }
@@ -671,7 +721,7 @@ export async function getAllSettings(env: Env): Promise<Record<string, any>> {
         card: false,
       }),
       bank_details: safeJsonParse<Record<string, any>>(row.bank_details, {}),
-      navy_theme_enabled: Boolean(row.navy_theme_enabled),
+      navy_theme_enabled: hasNavyConfig ? Boolean(rawNavy.enabled) : Boolean(row.navy_theme_enabled),
       footer_logo_url: footerMeta.footer_logo_url,
       footer_logo_text: footerMeta.footer_logo_text,
       typography,

@@ -177,7 +177,8 @@ function sanitizeHomepageSections(rawList: unknown): HomepageSection[] {
         s.type !== 'showcase_config' &&
         s.type !== 'footer_brand' &&
         s.type !== 'showcase_side_images' &&
-        s.type !== 'typography_config'
+        s.type !== 'typography_config' &&
+        s.type !== 'navy_theme_config'
     )
     .map((s: any) => {
       if (s.type !== 'hero' || !isPlainObject(s.content)) return s as HomepageSection;
