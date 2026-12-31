@@ -841,24 +841,24 @@
    ========================================================================== */
 
 html[data-theme="navy"] {
-  --espresso: #040812;
-  --ivory: #060B18;
-  --white: #0E1730;
-  --off-white: #0A1124;
-  --beige: #0A1124;
+  --espresso: #05070D;
+  --ivory: #05070D;
+  --white: #090D17;
+  --off-white: #070A12;
+  --beige: #070A12;
   --dark: #F5F3EE;
   --text: #F5F3EE;
   --text-muted: #AAB3C5;
-  --border: rgba(201, 169, 106, 0.18);
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
-  --shadow-hover: 0 16px 40px rgba(0, 0, 0, 0.56);
+  --border: rgba(255, 255, 255, 0.07);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  --shadow-hover: 0 18px 44px rgba(0, 0, 0, 0.68);
   --footer-heading: #F5F3EE;
   --footer-muted: #AAB3C5;
 
   /* Mapped aliases */
-  --bg: #060B18;
-  --surface: #0A1124;
-  --surface-2: #0E1730;
+  --bg: #05070D;
+  --surface: #070A12;
+  --surface-2: #090D17;
   --muted: #AAB3C5;
   --accent: #C9A96A;
   --success: #C9A96A;
@@ -872,19 +872,19 @@ html[data-theme="navy"] {
   --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif !important;
 
   color-scheme: dark;
-  background-color: #060B18;
+  background-color: #05070D;
   color: #F5F3EE;
 }
 
 html[data-theme="navy"] body {
-  background-color: #060B18;
+  background-color: #05070D;
   color: #F5F3EE;
   font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif !important;
 }
 
 html[data-theme="navy"] body ::selection {
   background-color: #C9A96A;
-  color: #060B18;
+  color: #05070D;
 }
 
 /* Typography strictly inside customer storefront */
@@ -899,53 +899,53 @@ html[data-theme="navy"] :is(h3, h4, h5, h6, .font-subheading, .font-primary, .fo
 
 /* Subtle custom scrollbars for Navy mode */
 html[data-theme="navy"] * {
-  scrollbar-color: rgba(201, 169, 106, 0.35) #060B18;
+  scrollbar-color: rgba(255, 255, 255, 0.14) #05070D;
 }
 
 html[data-theme="navy"] ::-webkit-scrollbar-track {
-  background: #060B18;
+  background: #05070D;
 }
 
 html[data-theme="navy"] ::-webkit-scrollbar-thumb {
-  background: rgba(201, 169, 106, 0.32);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 html[data-theme="navy"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(201, 169, 106, 0.55);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 /* Storefront wrapper & alternating section surfaces */
 html[data-theme="navy"] .storefront-scope {
-  background-color: #060B18;
+  background-color: #05070D;
   color: #F5F3EE;
 }
 
 html[data-theme="navy"] .storefront-scope section.bg-\[var\(--white\)\],
 html[data-theme="navy"] .storefront-scope main > div.bg-\[var\(--white\)\],
 html[data-theme="navy"] .storefront-scope .w-full.bg-\[var\(--white\)\] {
-  background-color: #0A1124;
+  background-color: #070A12;
 }
 
 html[data-theme="navy"] .storefront-scope section.bg-\[var\(--ivory\)\],
 html[data-theme="navy"] .storefront-scope .w-full.bg-\[var\(--ivory\)\] {
-  background-color: #060B18;
+  background-color: #05070D;
 }
 
 html[data-theme="navy"] .storefront-scope .w-full.bg-\[var\(--beige\)\] {
-  background-color: #0A1124;
-  border-color: rgba(201, 169, 106, 0.18);
+  background-color: #070A12;
+  border-color: rgba(255, 255, 255, 0.07);
 }
 
 /* Header & Announcement bar */
 html[data-theme="navy"] .navy-announcement-bar {
-  background-color: #040812 !important;
+  background-color: #05070D !important;
   color: #C9A96A !important;
-  border-bottom: 1px solid rgba(201, 169, 106, 0.18) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
 }
 
 html[data-theme="navy"] header {
-  background-color: rgba(10, 17, 36, 0.96) !important;
-  border-bottom-color: rgba(201, 169, 106, 0.18) !important;
+  background-color: rgba(7, 10, 18, 0.96) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
   color: #F5F3EE !important;
 }
 
@@ -955,20 +955,20 @@ html[data-theme="navy"] header :is(a, button):not(.bag-btn):hover {
 
 /* Hero Banner */
 html[data-theme="navy"] .hero-3d-stage {
-  background-color: #060B18 !important;
-  border-bottom-color: rgba(201, 169, 106, 0.18) !important;
+  background-color: #05070D !important;
+  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
 }
 
 html[data-theme="navy"] .hero-3d-stage .navy-hero-cta {
   background-color: #F5F3EE !important;
   border-color: #F5F3EE !important;
-  color: #060B18 !important;
+  color: #05070D !important;
 }
 
 html[data-theme="navy"] .hero-3d-stage .navy-hero-cta:hover {
   background-color: #C9A96A !important;
   border-color: #C9A96A !important;
-  color: #060B18 !important;
+  color: #05070D !important;
 }
 
 html[data-theme="navy"] .hero-3d-stage button[aria-label^="Go to slide"] {
@@ -979,42 +979,42 @@ html[data-theme="navy"] .hero-3d-stage button[aria-current="true"] {
   background-color: #C9A96A !important;
 }
 
-/* Cards & Gold Accent Hairlines */
+/* Cards & Subtle Hairline Borders */
 html[data-theme="navy"] .store-card {
-  background-color: #0E1730;
-  border-color: rgba(201, 169, 106, 0.18);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+  background-color: #090D17;
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
 }
 
 html[data-theme="navy"] .store-card:hover {
-  border-color: rgba(201, 169, 106, 0.38);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68);
 }
 
-/* Primary Buttons (#F5F3EE bg, #060B18 text) & Hover Overrides */
+/* Primary Buttons (#F5F3EE bg, #05070D text) & Hover Overrides */
 html[data-theme="navy"] :is(button, a).bg-\[var\(--dark\)\]:not(:is(.admin-theme *, .admin-theme-modal *)),
 html[data-theme="navy"] .bag-btn {
   background-color: #F5F3EE !important;
   border-color: #F5F3EE !important;
-  color: #060B18 !important;
+  color: #05070D !important;
 }
 
 html[data-theme="navy"] :is(button, a).bg-\[var\(--dark\)\]:not(:is(.admin-theme *, .admin-theme-modal *)):hover,
 html[data-theme="navy"] .bag-btn:hover {
   background-color: #C9A96A !important;
   border-color: #C9A96A !important;
-  color: #060B18 !important;
+  color: #05070D !important;
 }
 
 html[data-theme="navy"] .storefront-scope :is(button, a).hover\:bg-\[var\(--dark\)\]:hover {
   background-color: #F5F3EE !important;
-  color: #060B18 !important;
+  color: #05070D !important;
 }
 
 /* Inputs, Selects, Textareas & Modals/Drawers */
 html[data-theme="navy"] .storefront-scope :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
-  background-color: #0E1730;
-  border-color: rgba(201, 169, 106, 0.24);
+  background-color: #090D17;
+  border-color: rgba(255, 255, 255, 0.07);
   color: #F5F3EE;
 }
 
@@ -1023,25 +1023,25 @@ html[data-theme="navy"] .storefront-scope :is(input:not([type="checkbox"]):not([
 }
 
 html[data-theme="navy"] .storefront-scope :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea):focus {
-  border-color: #C9A96A;
+  border-color: rgba(201, 169, 106, 0.45);
   outline: none;
 }
 
 html[data-theme="navy"] [role="dialog"]:not(.admin-theme-modal) > div:not(.pointer-events-none) {
-  background-color: #0E1730;
-  border-color: rgba(201, 169, 106, 0.18);
+  background-color: #090D17;
+  border-color: rgba(255, 255, 255, 0.07);
   color: #F5F3EE;
 }
 
 html[data-theme="navy"] .bg-\[\#171717\]\/45:not(.admin-theme-modal) {
-  background-color: rgba(4, 8, 18, 0.72) !important;
+  background-color: rgba(5, 7, 13, 0.78) !important;
 }
 
 /* Hardcoded light UI badges / hints / fades inside storefront showcases */
 html[data-theme="navy"] .navy-zoom-hint {
-  background-color: rgba(14, 23, 48, 0.88) !important;
+  background-color: rgba(9, 13, 23, 0.9) !important;
   color: #F5F3EE !important;
-  border: 1px solid rgba(201, 169, 106, 0.24) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
 }
 
 html[data-theme="navy"] .navy-zoom-hint svg {
@@ -1051,66 +1051,66 @@ html[data-theme="navy"] .navy-zoom-hint svg {
 html[data-theme="navy"] .navy-edge-fade-l {
   background: linear-gradient(
     to right,
-    #060B18 0%,
-    rgba(6, 11, 24, 0.84) 30%,
-    rgba(6, 11, 24, 0.28) 68%,
-    rgba(6, 11, 24, 0) 100%
+    #05070D 0%,
+    rgba(5, 7, 13, 0.84) 30%,
+    rgba(5, 7, 13, 0.28) 68%,
+    rgba(5, 7, 13, 0) 100%
   ) !important;
 }
 
 html[data-theme="navy"] .navy-edge-fade-r {
   background: linear-gradient(
     to left,
-    #060B18 0%,
-    rgba(6, 11, 24, 0.84) 30%,
-    rgba(6, 11, 24, 0.28) 68%,
-    rgba(6, 11, 24, 0) 100%
+    #05070D 0%,
+    rgba(5, 7, 13, 0.84) 30%,
+    rgba(5, 7, 13, 0.28) 68%,
+    rgba(5, 7, 13, 0) 100%
   ) !important;
 }
 
 html[data-theme="navy"] .navy-shoe-veil {
   background: linear-gradient(
     to top,
-    #0A1124 0%,
-    rgba(10, 17, 36, 0.94) 30%,
-    rgba(10, 17, 36, 0.42) 62%,
-    rgba(10, 17, 36, 0) 100%
+    #070A12 0%,
+    rgba(7, 10, 18, 0.94) 30%,
+    rgba(7, 10, 18, 0.42) 62%,
+    rgba(7, 10, 18, 0) 100%
   ) !important;
 }
 
 /* Footer overrides (replacing espresso #2A201A and ivory/espresso inversions) */
 html[data-theme="navy"] footer {
-  background-color: #040812 !important;
+  background-color: #05070D !important;
   color: #F5F3EE !important;
-  border-top-color: rgba(201, 169, 106, 0.22) !important;
+  border-top-color: rgba(255, 255, 255, 0.07) !important;
 }
 
 html[data-theme="navy"] footer .border-\[rgba\(244\,239\,230\,0\.14\)\],
 html[data-theme="navy"] footer .border-\[rgba\(244\,239\,230\,0\.22\)\],
 html[data-theme="navy"] footer .border-\[rgba\(244\,239\,230\,0\.24\)\] {
-  border-color: rgba(201, 169, 106, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
 }
 
 html[data-theme="navy"] footer .bg-\[\#2A201A\] {
-  background-color: #0E1730 !important;
+  background-color: #090D17 !important;
   color: #F5F3EE !important;
 }
 
 html[data-theme="navy"] footer .bg-\[var\(--ivory\)\],
 html[data-theme="navy"] footer .\!bg-\[var\(--ivory\)\] {
   background-color: #F5F3EE !important;
-  color: #060B18 !important;
+  color: #05070D !important;
   border-color: #F5F3EE !important;
 }
 
 html[data-theme="navy"] footer .\!bg-\[var\(--ivory\)\]:hover {
   background-color: #C9A96A !important;
   border-color: #C9A96A !important;
-  color: #060B18 !important;
+  color: #05070D !important;
 }
 
 html[data-theme="navy"] footer a[aria-label]:hover {
-  border-color: #C9A96A !important;
+  border-color: rgba(201, 169, 106, 0.45) !important;
   color: #C9A96A !important;
 }
 
@@ -1127,89 +1127,71 @@ html[data-theme="navy"] footer button:hover {
 /* Accent color on subtle dividers / eyebrows */
 html[data-theme="navy"] .storefront-scope .h-\[1px\].w-\[40px\] {
   background-color: #C9A96A !important;
-  opacity: 0.65;
+  opacity: 0.55;
 }
 
 /* ==========================================================================
-   HIDDEN BACKLIGHT (.product-stage) — Navy Theme Showcase & Product Cards
+   REALISTIC STUDIO BACKLIGHT (.product-stage) — No rays, no hard edges
    ========================================================================== */
 
 html[data-theme="navy"] .product-stage {
   position: relative;
   isolation: isolate;
-  background-color: #0A1124;
+  background-color: #070A12;
 }
 
-html[data-theme="navy"] .product-stage::before,
+html[data-theme="navy"] .product-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 30% 36% at 50% 40%, rgba(196, 208, 232, 0.16), transparent 100%),
+    radial-gradient(ellipse 60% 65% at 50% 44%, rgba(84, 108, 160, 0.14), transparent 100%),
+    radial-gradient(ellipse 46% 7% at 50% 90%, rgba(150, 170, 210, 0.10), transparent 100%);
+  transition: opacity 280ms ease;
+}
+
 html[data-theme="navy"] .product-stage::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  transition: opacity 280ms ease;
-}
-
-html[data-theme="navy"] .product-stage::before {
-  background: radial-gradient(
-    ellipse 55% 60% at 50% 42%,
-    rgba(150, 180, 255, 0.38),
-    rgba(90, 120, 220, 0.14) 45%,
-    transparent 75%
-  );
-}
-
-html[data-theme="navy"] .product-stage::after {
-  background: repeating-conic-gradient(
-    at 50% 45%,
-    rgba(190, 210, 255, 0.07) 0deg 4deg,
-    transparent 4deg 16deg
-  );
-  -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 65%);
-  mask-image: radial-gradient(circle, #000 10%, transparent 65%);
+  -webkit-mask-image: none;
+  mask-image: none;
+  opacity: 0.035;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 html[data-theme="navy"] .product-stage img {
   mix-blend-mode: normal !important;
-  filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 30px 28px rgba(0, 0, 0, 0.7));
 }
 
-/* Ensure product-stage nested inside a dark showcase section keeps clean dark blend */
+/* Ensure product-stage nested inside a dark showcase section keeps true product colours */
 html[data-theme="navy"] .product-stage .mix-blend-multiply {
   mix-blend-mode: normal !important;
 }
 
-/* Slightly stronger glow on desktop hover */
+/* Very subtle glow shift on desktop hover */
 @media (hover: hover) and (pointer: fine) {
   html[data-theme="navy"] .store-card:hover .product-stage::before,
   html[data-theme="navy"] .product-stage:hover::before {
-    background: radial-gradient(
-      ellipse 60% 64% at 50% 42%,
-      rgba(165, 195, 255, 0.48),
-      rgba(95, 130, 235, 0.20) 48%,
-      transparent 78%
-    );
-  }
-
-  html[data-theme="navy"] .store-card:hover .product-stage::after,
-  html[data-theme="navy"] .product-stage:hover::after {
-    background: repeating-conic-gradient(
-      at 50% 45%,
-      rgba(205, 222, 255, 0.105) 0deg 4deg,
-      transparent 4deg 16deg
-    );
+    background:
+      radial-gradient(ellipse 30% 36% at 50% 40%, rgba(196, 208, 232, 0.19), transparent 100%),
+      radial-gradient(ellipse 60% 65% at 50% 44%, rgba(84, 108, 160, 0.17), transparent 100%),
+      radial-gradient(ellipse 46% 7% at 50% 90%, rgba(150, 170, 210, 0.12), transparent 100%);
   }
 }
 
-/* Lighter glow on mobile */
+/* Slightly softer studio glow on mobile */
 @media (max-width: 767px) {
   html[data-theme="navy"] .product-stage::before {
-    opacity: 0.72;
-  }
-
-  html[data-theme="navy"] .product-stage::after {
-    opacity: 0.55;
+    opacity: 0.85;
   }
 }
+
 
 
