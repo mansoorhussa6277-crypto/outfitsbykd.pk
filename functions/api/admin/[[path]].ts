@@ -18,6 +18,8 @@ import {
   loadShowcaseSideMap,
   loadTypographyConfig,
   resolveShowcaseSideImage,
+  safeShowcaseBatchInsert,
+  safeShowcaseBatchUpsert,
   safeShowcaseInsert,
   safeShowcaseUpdate,
   saveFooterBrandMeta,
@@ -26,6 +28,7 @@ import {
   saveTypographyConfig,
   selectShowcaseItems,
 } from '../../_lib/catalog';
+import { DEFAULT_TYPOGRAPHY, normalizeTypography } from '../../../src/utils/typography';
 import { buildClearCookie, buildSetCookie, corsHeaders, errorJson, json, readJsonBody, safeJsonParse, slugify, withErrorHandling } from '../../_lib/http';
 import {
   deleteStorageObject,
@@ -257,24 +260,32 @@ async function insertProductOptions(
   options: any[]
 ): Promise<void> {
   if (!Array.isArray(options) || options.length === 0) return;
+  const optRows = options.map((op, idx) => ({
+    product_id: productId,
+    name: String(op?.name || 'Size').trim() || 'Size',
+    position: idx,
+  }));
+  const createdOpts = await must<any[]>(
+    db.from('product_options').insert(optRows).select('id, position')
+  );
+  const idByPos = new Map<number, number>();
+  for (const row of createdOpts || []) {
+    idByPos.set(Number(row.position), Number(row.id));
+  }
+  const valueRows: Array<{ option_id: number; value: string }> = [];
   for (let idx = 0; idx < options.length; idx++) {
+    const oid = idByPos.get(idx);
+    if (!oid) continue;
     const op = options[idx];
-    const name = String(op?.name || 'Size').trim() || 'Size';
-    const created = await mustMaybe<any>(
-      db
-        .from('product_options')
-        .insert({ product_id: productId, name, position: idx })
-        .select('id')
-        .single()
-    );
     const values = Array.isArray(op?.values)
       ? op.values.map((v: unknown) => String(v || '').trim()).filter(Boolean)
       : [];
-    if (created?.id && values.length > 0) {
-      await mustExec(
-        db.from('product_option_values').insert(values.map((value: string) => ({ option_id: created.id, value })))
-      );
+    for (const value of values) {
+      valueRows.push({ option_id: oid, value });
     }
+  }
+  if (valueRows.length > 0) {
+    await mustExec(db.from('product_option_values').insert(valueRows));
   }
 }
 
@@ -815,76 +826,113 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       inserted.collections = data?.length || 0;
     }
 
-    if (!prodCount) {
-      for (const p of SEED_PRODUCTS) {
+    if (!prodCount && SEED_PRODUCTS.length > 0) {
+      const productRows = SEED_PRODUCTS.map((p) => {
         const primaryPrice = p.variants[0]?.compare_at_price || p.variants[0]?.price || 0;
         const salePrice = p.variants[0]?.compare_at_price ? p.variants[0]?.price : null;
-        const { data: created } = await db
-          .from('products')
-          .insert({
-            title: p.title,
-            name: p.title,
-            slug: p.slug,
-            description: p.description,
-            vendor: p.vendor,
-            product_type: p.product_type,
-            category: p.product_type,
-            tags: JSON.stringify(p.tags || []),
-            status: p.status,
-            is_featured: p.is_featured,
-            is_new: p.is_new,
-            fabric: p.fabric || '',
-            colors: JSON.stringify(p.colors || []),
-            price: primaryPrice,
-            sale_price: salePrice,
-            sizes: p.options[0]?.values || [],
-            stock: p.variants.reduce((acc, v) => acc + v.stock_quantity, 0),
-            front_image: p.images[0]?.url || '',
-            back_image: p.back_image || '',
-            show_in_showcase: p.show_in_showcase || 0,
-            sort_order: p.id,
-          })
-          .select('id')
-          .single();
-        if (!created?.id) continue;
-        inserted.products += 1;
+        return {
+          title: p.title,
+          name: p.title,
+          slug: p.slug,
+          description: p.description,
+          vendor: p.vendor,
+          product_type: p.product_type,
+          category: p.product_type,
+          tags: JSON.stringify(p.tags || []),
+          status: p.status,
+          is_featured: p.is_featured,
+          is_new: p.is_new,
+          fabric: p.fabric || '',
+          colors: JSON.stringify(p.colors || []),
+          price: primaryPrice,
+          sale_price: salePrice,
+          sizes: p.options[0]?.values || [],
+          stock: p.variants.reduce((acc, v) => acc + v.stock_quantity, 0),
+          front_image: p.images[0]?.url || '',
+          back_image: p.back_image || '',
+          show_in_showcase: p.show_in_showcase || 0,
+          sort_order: p.id,
+        };
+      });
+      const { data: createdProducts } = await db.from('products').insert(productRows).select('id, slug');
+      const prodIdBySlug = new Map<string, number>();
+      for (const cp of createdProducts || []) {
+        prodIdBySlug.set(String((cp as any).slug), Number((cp as any).id));
+      }
+      inserted.products = prodIdBySlug.size;
 
-        if (p.images.length) {
-          await db.from('product_images').insert(
-            p.images.map((img, idx) => ({
-              product_id: created.id,
-              url: img.url,
-              alt_text: img.alt_text || p.title,
-              position: idx,
-            }))
-          );
-        }
-        await insertProductOptions(db, created.id, p.options || []);
-        if (p.variants.length) {
-          await db.from('product_variants').insert(
-            p.variants.map((v) => ({
-              product_id: created.id,
-              sku: v.sku,
-              price: v.price,
-              compare_at_price: v.compare_at_price ?? null,
-              stock_quantity: v.stock_quantity,
-              weight: v.weight,
-              option1: v.option1 ?? null,
-              allow_backorder: v.allow_backorder,
-              track_inventory: v.track_inventory,
-            }))
-          );
-        }
+      const imgRows: any[] = [];
+      const optRows: Array<{ product_id: number; name: string; position: number }> = [];
+      const optMeta: Array<{ product_id: number; position: number; values: string[] }> = [];
+      const varRows: any[] = [];
+
+      for (const p of SEED_PRODUCTS) {
+        const pid = prodIdBySlug.get(p.slug);
+        if (!pid) continue;
+        p.images.forEach((img, idx) => {
+          imgRows.push({
+            product_id: pid,
+            url: img.url,
+            alt_text: img.alt_text || p.title,
+            position: idx,
+          });
+        });
+        (p.options || []).forEach((op: any, idx: number) => {
+          optRows.push({
+            product_id: pid,
+            name: String(op?.name || 'Size').trim() || 'Size',
+            position: idx,
+          });
+          optMeta.push({
+            product_id: pid,
+            position: idx,
+            values: Array.isArray(op?.values)
+              ? op.values.map((v: unknown) => String(v || '').trim()).filter(Boolean)
+              : [],
+          });
+        });
+        p.variants.forEach((v) => {
+          varRows.push({
+            product_id: pid,
+            sku: v.sku,
+            price: v.price,
+            compare_at_price: v.compare_at_price ?? null,
+            stock_quantity: v.stock_quantity,
+            weight: v.weight,
+            option1: v.option1 ?? null,
+            allow_backorder: v.allow_backorder,
+            track_inventory: v.track_inventory,
+          });
+        });
+      }
+
+      const [optRes] = await Promise.all([
+        optRows.length > 0 ? db.from('product_options').insert(optRows).select('id, product_id, position') : Promise.resolve({ data: [] as any[] }),
+        imgRows.length > 0 ? db.from('product_images').insert(imgRows) : Promise.resolve(),
+        varRows.length > 0 ? db.from('product_variants').insert(varRows) : Promise.resolve(),
+      ]);
+
+      const optIdByKey = new Map<string, number>();
+      for (const o of (optRes as any)?.data || []) {
+        optIdByKey.set(`${Number(o.product_id)}:${Number(o.position)}`, Number(o.id));
+      }
+      const optValRows: Array<{ option_id: number; value: string }> = [];
+      for (const meta of optMeta) {
+        const oid = optIdByKey.get(`${meta.product_id}:${meta.position}`);
+        if (!oid) continue;
+        for (const value of meta.values) optValRows.push({ option_id: oid, value });
+      }
+      if (optValRows.length > 0) {
+        await db.from('product_option_values').insert(optValRows);
       }
     }
 
-    if (!showCount) {
-      let seededCount = 0;
+    if (!showCount && SEED_SHOWCASE_DRESSES.length > 0) {
       const seedSides: Record<string, string> = {};
-      for (let idx = 0; idx < SEED_SHOWCASE_DRESSES.length; idx++) {
-        const d = SEED_SHOWCASE_DRESSES[idx];
+      const showcaseRows = SEED_SHOWCASE_DRESSES.map((d, idx) => {
         const sideUrl = d.sideImage || d.backImage || d.frontImage || '';
-        const ins = await safeShowcaseInsert(db, {
+        if (d.id && sideUrl) seedSides[d.id] = sideUrl;
+        return {
           key: d.id,
           title: d.name,
           front_image: d.frontImage,
@@ -898,11 +946,10 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
           is_active: 1,
           is_center: d.isDefaultCenter ? 1 : 0,
           sort_order: idx + 1,
-        });
-        if (!ins.error && ins.data) seededCount += 1;
-        if (d.id && sideUrl) seedSides[d.id] = sideUrl;
-      }
-      inserted.showcase_items = seededCount;
+        };
+      });
+      const ins = await safeShowcaseBatchInsert(db, showcaseRows);
+      inserted.showcase_items = ins.error ? 0 : ins.data.length;
       if (Object.keys(seedSides).length > 0) await saveShowcaseSideMap(ctx.env, seedSides);
     }
 
@@ -1112,12 +1159,14 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   if (sub === 'dashboard' && method === 'GET') {
     const url = new URL(ctx.request.url);
     const range = (url.searchParams.get('range') || 'today').toLowerCase();
-    const [rawOrders, products, variants, customers] = await Promise.all([
+    const [rawOrders, products, variants, customers, navyThemeRes] = await Promise.all([
       safeRows<any>(db.from('orders').select('*').order('id', { ascending: false }).limit(200)),
       safeRows<any>(db.from('products').select('id, title, status, deleted_at, price, front_image').is('deleted_at', null)),
       safeRows<any>(db.from('product_variants').select('id, product_id, stock_quantity').limit(1000)),
       safeRows<any>(db.from('customers').select('id, email, name').limit(500)),
+      db.from('site_settings').select('navy_theme_enabled').eq('id', 1).maybeSingle(),
     ]);
+    const navyThemeEnabled = !navyThemeRes.error && Boolean((navyThemeRes.data as any)?.navy_theme_enabled);
 
     const orderIds = rawOrders.map((o) => Number(o.id)).filter((id) => Number.isFinite(id) && id > 0);
     const itemsByOrder = new Map<number, any[]>();
@@ -1219,6 +1268,7 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         salesByDay,
         citySales,
         topProducts,
+        navy_theme_enabled: navyThemeEnabled,
       },
       200,
       {},
@@ -1254,15 +1304,18 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
 
   async function ensureUniqueProductSlug(rawBase: string, excludeId?: number): Promise<string> {
     const cleanBase = slugify(rawBase || 'product') || 'product';
-    let candidate = cleanBase;
-    for (let attempt = 1; attempt <= 50; attempt++) {
-      let query = db.from('products').select('id').eq('slug', candidate).limit(1);
-      if (excludeId !== undefined && Number.isFinite(excludeId)) {
-        query = query.neq('id', excludeId);
-      }
-      const existing = await must<any[]>(query);
-      if (!existing || existing.length === 0) return candidate;
-      candidate = `${cleanBase}-${attempt + 1}`;
+    let query = db.from('products').select('slug').ilike('slug', `${cleanBase}%`).limit(200);
+    if (excludeId !== undefined && Number.isFinite(excludeId)) {
+      query = query.neq('id', excludeId);
+    }
+    const existingRows = await must<Array<{ slug?: string }>>(query);
+    const taken = new Set<string>(
+      (existingRows || []).map((r) => String(r?.slug || '').trim().toLowerCase()).filter(Boolean)
+    );
+    if (!taken.has(cleanBase.toLowerCase())) return cleanBase;
+    for (let attempt = 2; attempt <= 200; attempt++) {
+      const candidate = `${cleanBase}-${attempt}`;
+      if (!taken.has(candidate.toLowerCase())) return candidate;
     }
     return `${cleanBase}-${Date.now().toString(36)}`;
   }
@@ -1592,9 +1645,12 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       const effectiveSide = String(patch.back_image ?? existingProduct.back_image ?? effectiveFront).trim() || effectiveFront;
 
       if (body.show_in_showcase !== undefined && !wantsShowcase && linkedItems.length > 0) {
+        const delIds = linkedItems.map((si) => Number(si.id)).filter((id) => id > 0);
+        if (delIds.length > 0) {
+          await db.from('showcase_items').delete().in('id', delIds);
+        }
         const sideClears: Record<string, string> = {};
         for (const si of linkedItems) {
-          await db.from('showcase_items').delete().eq('id', si.id);
           if (si.key) sideClears[String(si.key)] = '';
         }
         if (Object.keys(sideClears).length > 0) {
@@ -1633,29 +1689,39 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       } else if (linkedItems.length > 0 && (patch.front_image !== undefined || patch.back_image !== undefined || patch.title !== undefined || patch.price !== undefined || patch.sale_price !== undefined || patch.fabric !== undefined || patch.sizes !== undefined || patch.description !== undefined)) {
         const sideUpdates: Record<string, string> = {};
         const nowIso = new Date().toISOString();
-        for (const si of linkedItems) {
+        const upsertRows: Record<string, any>[] = linkedItems.map((si) => {
           const nextFront = patch.front_image !== undefined ? String(patch.front_image || '').trim() : String(si.front_image || '').trim();
           const nextSide =
             patch.back_image !== undefined
               ? String(patch.back_image || '').trim() || nextFront
               : String(si.side_image || si.back_image || nextFront).trim() || nextFront;
-          const updatePayload: Record<string, any> = {
-            front_image: nextFront,
-            side_image: nextSide,
-            back_image: nextSide,
-            updated_at: nowIso,
-          };
-          if (patch.title !== undefined) updatePayload.title = String(patch.title);
-          if (patch.price !== undefined) updatePayload.price = Number(patch.price);
-          if (patch.sale_price !== undefined) updatePayload.sale_price = patch.sale_price;
-          if (patch.fabric !== undefined) updatePayload.fabric = String(patch.fabric || '');
-          if (patch.sizes !== undefined) updatePayload.sizes = JSON.stringify(Array.isArray(patch.sizes) ? patch.sizes : ['S', 'M', 'L']);
-          if (patch.description !== undefined) updatePayload.description = String(patch.description || '');
-          await safeShowcaseUpdate(db, Number(si.id), updatePayload);
           if (si.key && nextSide) {
             sideUpdates[String(si.key)] = nextSide;
           }
-        }
+          return {
+            id: Number(si.id),
+            key: si.key,
+            product_id: si.product_id ?? pid,
+            title: patch.title !== undefined ? String(patch.title) : si.title,
+            front_image: nextFront,
+            side_image: nextSide,
+            back_image: nextSide,
+            price: patch.price !== undefined ? Number(patch.price) : si.price,
+            sale_price: patch.sale_price !== undefined ? patch.sale_price : si.sale_price ?? null,
+            fabric: patch.fabric !== undefined ? String(patch.fabric || '') : si.fabric || '',
+            sizes:
+              patch.sizes !== undefined
+                ? JSON.stringify(Array.isArray(patch.sizes) ? patch.sizes : ['S', 'M', 'L'])
+                : si.sizes,
+            description: patch.description !== undefined ? String(patch.description || '') : si.description || '',
+            is_active: si.is_active,
+            is_center: si.is_center,
+            sort_order: si.sort_order,
+            updated_at: nowIso,
+          };
+        });
+        const updRes = await safeShowcaseBatchUpsert(db, upsertRows);
+        if (updRes.error) return errorJson(updRes.error.message, 500, ctx.request);
         if (Object.keys(sideUpdates).length > 0) {
           await saveShowcaseSideMap(ctx.env, sideUpdates);
         }
@@ -1816,12 +1882,19 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   if (sub === 'showcase' && method === 'PUT') {
     const body = await readJsonBody<{ items?: any[]; config?: any }>(ctx.request);
     const items = Array.isArray(body.items) ? body.items : [];
-    const existingRows = await selectShowcaseItems(db, { onlyActive: false });
+    const [existingRows, existingSideMap, loadedConfig] = await Promise.all([
+      selectShowcaseItems(db, { onlyActive: false }),
+      loadShowcaseSideMap(ctx.env),
+      loadShowcaseConfig(ctx.env),
+    ]);
     const existingById = new Map<number, any>();
-    const existingSideMap = await loadShowcaseSideMap(ctx.env);
     for (const er of existingRows) existingById.set(Number(er.id), er);
     const sideUpdates: Record<string, string> = {};
     const usedKeys = new Set<string>(existingRows.map((r) => String(r.key || '')).filter(Boolean));
+    const updateRows: Record<string, any>[] = [];
+    const insertRows: Record<string, any>[] = [];
+    const nowIso = new Date().toISOString();
+
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const existingRow = it.id && Number(it.id) > 0 ? existingById.get(Number(it.id)) : null;
@@ -1864,31 +1937,55 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         sort_order: i,
         is_active: it.is_active ? 1 : 0,
         is_center: it.is_center ? 1 : 0,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       };
       if (existingRow) {
-        const upd = await safeShowcaseUpdate(db, Number(existingRow.id), payload);
-        if (upd.error) return errorJson(upd.error.message, 500, ctx.request);
+        updateRows.push({
+          ...payload,
+          id: Number(existingRow.id),
+          key: itemKey,
+          product_id: existingRow.product_id ?? (it.product_id ? Number(it.product_id) : null),
+        });
       } else {
-        const ins = await safeShowcaseInsert(db, {
+        insertRows.push({
           ...payload,
           key: itemKey,
           product_id: it.product_id ? Number(it.product_id) : null,
         });
-        if (ins.error) return errorJson(ins.error.message, 500, ctx.request);
       }
     }
-    if (Object.keys(sideUpdates).length > 0) await saveShowcaseSideMap(ctx.env, sideUpdates);
-    let config = await loadShowcaseConfig(ctx.env);
-    if (body.config && typeof body.config === 'object') {
-      config = await saveShowcaseConfig(ctx.env, body.config);
-    }
-    await recordAudit(ctx.env, staff, 'update_showcase', 'showcase', 'bulk');
-    const [updated, sideMap] = await Promise.all([
-      selectShowcaseItems(db, { onlyActive: false }),
-      loadShowcaseSideMap(ctx.env),
+
+    const [updRes, insRes] = await Promise.all([
+      safeShowcaseBatchUpsert(db, updateRows),
+      safeShowcaseBatchInsert(db, insertRows),
     ]);
-    const formattedUpdated = await formatAdminShowcaseRows(updated, sideMap);
+    if (updRes.error) return errorJson(updRes.error.message, 500, ctx.request);
+    if (insRes.error) return errorJson(insRes.error.message, 500, ctx.request);
+
+    const sideMapPromise =
+      Object.keys(sideUpdates).length > 0
+        ? saveShowcaseSideMap(ctx.env, sideUpdates, existingSideMap)
+        : Promise.resolve(existingSideMap);
+    const configPromise =
+      body.config && typeof body.config === 'object'
+        ? saveShowcaseConfig(ctx.env, body.config, loadedConfig)
+        : Promise.resolve(loadedConfig);
+
+    const [finalSideMap, config] = await Promise.all([
+      sideMapPromise,
+      configPromise,
+      recordAudit(ctx.env, staff, 'update_showcase', 'showcase', 'bulk'),
+    ]);
+
+    const updated = [...updRes.data, ...insRes.data];
+    const untouchedRows = existingRows.filter((r) => !updateRows.some((u) => Number(u.id) === Number(r.id)));
+    const combinedSorted = [...untouchedRows, ...updated].sort((a, b) => {
+      const sa = Number(a.sort_order ?? 0);
+      const sb = Number(b.sort_order ?? 0);
+      if (sa !== sb) return sa - sb;
+      return Number(a.id ?? 0) - Number(b.id ?? 0);
+    });
+    const formattedUpdated = await formatAdminShowcaseRows(combinedSorted, finalSideMap);
     return json({ ok: true, items: formattedUpdated, config }, 200, {}, ctx.request);
   }
 
@@ -2414,6 +2511,8 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     const existingPublic = existingRows.filter((r) => !INTERNAL_SECTION_TYPES.has(String(r.type || '')));
 
     const keptIds = new Set<number>();
+    const updateRows: Record<string, any>[] = [];
+    const insertRows: Record<string, any>[] = [];
     for (let i = 0; i < incoming.length; i++) {
       const s = incoming[i];
       if (!s || typeof s !== 'object') continue;
@@ -2442,42 +2541,51 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       }
 
       if (targetId !== null) {
-        const upd = await must<any[]>(
-          db.from('homepage_sections').update(payload).eq('id', targetId).select('id')
-        );
-        if (upd.length) {
-          keptIds.add(targetId);
-        } else {
-          const ins = await must<any[]>(db.from('homepage_sections').insert(payload).select('id'));
-          if (ins[0]?.id) keptIds.add(Number(ins[0].id));
-        }
+        keptIds.add(targetId);
+        updateRows.push({ id: targetId, ...payload });
       } else {
-        const ins = await must<any[]>(db.from('homepage_sections').insert(payload).select('id'));
-        if (ins[0]?.id) keptIds.add(Number(ins[0].id));
+        insertRows.push(payload);
       }
+    }
+
+    const [updatedRows, insertedRows] = await Promise.all([
+      updateRows.length > 0
+        ? must<any[]>(db.from('homepage_sections').upsert(updateRows, { onConflict: 'id' }).select('*'))
+        : Promise.resolve([]),
+      insertRows.length > 0
+        ? must<any[]>(db.from('homepage_sections').insert(insertRows).select('*'))
+        : Promise.resolve([]),
+    ]);
+
+    for (const r of insertedRows) {
+      if (r?.id) keptIds.add(Number(r.id));
     }
 
     // Remove obsolete duplicate public rows so old saved sections can never override new theme changes
-    if (keptIds.size > 0) {
-      const obsoleteIds = existingPublic
-        .map((r) => Number(r.id))
-        .filter((id) => Number.isFinite(id) && id > 0 && !keptIds.has(id));
-      if (obsoleteIds.length > 0) {
-        await db.from('homepage_sections').delete().in('id', obsoleteIds);
-      }
-    }
+    const obsoleteIds = keptIds.size > 0
+      ? existingPublic
+          .map((r) => Number(r.id))
+          .filter((id) => Number.isFinite(id) && id > 0 && !keptIds.has(id))
+      : [];
 
-    const freshRows = await safeRows<any>(
-      db.from('homepage_sections').select('*').order('position', { ascending: true }).order('id', { ascending: true })
-    );
-    const savedSections = freshRows
+    await Promise.all([
+      obsoleteIds.length > 0 ? db.from('homepage_sections').delete().in('id', obsoleteIds) : Promise.resolve(),
+      recordAudit(ctx.env, staff, 'update_homepage_sections', 'homepage', 'all'),
+    ]);
+
+    const savedSections = [...updatedRows, ...insertedRows]
       .filter((r: any) => !INTERNAL_SECTION_TYPES.has(String(r.type || '')))
+      .sort((a: any, b: any) => {
+        const pa = Number(a.position ?? 0);
+        const pb = Number(b.position ?? 0);
+        if (pa !== pb) return pa - pb;
+        return Number(a.id ?? 0) - Number(b.id ?? 0);
+      })
       .map((s: any) => ({
         ...s,
         content: safeJsonParse<Record<string, any>>(s.content, {}),
       }));
 
-    await recordAudit(ctx.env, staff, 'update_homepage_sections', 'homepage', 'all');
     return json({ ok: true, sections: savedSections }, 200, {}, ctx.request);
   }
 
@@ -2516,6 +2624,37 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     await upsertSiteSettings(db, allowed);
     await recordAudit(ctx.env, staff, 'update_theme_background', 'site_settings', '1');
     return json({ ok: true }, 200, {}, ctx.request);
+  }
+
+  if (sub === 'navy-theme' && (method === 'PUT' || method === 'PATCH')) {
+    const body = await readJsonBody<{ enabled?: unknown; navy_theme_enabled?: unknown }>(ctx.request);
+    const rawVal = body.enabled !== undefined ? body.enabled : body.navy_theme_enabled;
+    if (typeof rawVal !== 'boolean') {
+      return errorJson('Expected a boolean value for enabled.', 400, ctx.request);
+    }
+    const { error: upsertErr } = await db
+      .from('site_settings')
+      .upsert(
+        {
+          id: 1,
+          navy_theme_enabled: rawVal,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' }
+      );
+    if (upsertErr) {
+      const msg = String(upsertErr.message || '');
+      if (/navy_theme_enabled/i.test(msg) && /(column|schema cache|does not exist)/i.test(msg)) {
+        return errorJson(
+          'Database column navy_theme_enabled is missing. Run supabase_navy_theme_migration.sql in Supabase SQL Editor first.',
+          400,
+          ctx.request
+        );
+      }
+      return errorJson(msg || 'Failed to save Navy Premium Design setting.', 500, ctx.request);
+    }
+    await recordAudit(ctx.env, staff, 'update_navy_theme', 'site_settings', '1');
+    return json({ ok: true, navy_theme_enabled: rawVal }, 200, {}, ctx.request);
   }
 
   if (sub === 'typography' && method === 'GET') {
@@ -2560,14 +2699,42 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   }
 
   if (sub === 'content' && method === 'GET') {
-    let [sections, siteRow, blogPosts, menus, menuItems, pages] = await Promise.all([
+    let [sections, siteSettingRows, blogPosts, menus, menuItems, pages] = await Promise.all([
       safeRows<any>(db.from('homepage_sections').select('*').order('position', { ascending: true }).order('id', { ascending: true })),
-      getAllSettings(ctx.env),
+      safeRows<any>(db.from('site_settings').select('*').eq('id', 1).limit(1)),
       safeRows<any>(db.from('blog_posts').select('*').order('id', { ascending: false })),
       safeRows<any>(db.from('menus').select('*').order('id', { ascending: true })),
       safeRows<any>(db.from('menu_items').select('*').order('position', { ascending: true }).order('id', { ascending: true })),
       safeRows<any>(db.from('pages').select('*').order('id', { ascending: true })),
     ]);
+
+    const rawSite = siteSettingRows[0] || {};
+    let typoRaw: Record<string, any> | null = null;
+    let typoBestId = -1;
+    for (const row of sections) {
+      if (String(row?.type || '') !== 'typography_config') continue;
+      if (Number(row?.id || 0) > typoBestId) {
+        typoBestId = Number(row.id || 0);
+        typoRaw = safeJsonParse<Record<string, any>>(row.content, {});
+      }
+    }
+    const siteRow: Record<string, any> = {
+      ...rawSite,
+      announcement_messages: safeJsonParse<string[]>(rawSite.announcement_messages, []),
+      announcement_config: safeJsonParse<Record<string, any>>(rawSite.announcement_config, {
+        enabled: true,
+        bg_color: '#18181B',
+        text_color: '#FAF9F6',
+      }),
+      typography: typoRaw
+        ? normalizeTypography(typoRaw)
+        : {
+            ...DEFAULT_TYPOGRAPHY,
+            heading: { ...DEFAULT_TYPOGRAPHY.heading },
+            subheading: { ...DEFAULT_TYPOGRAPHY.subheading },
+            primary: { ...DEFAULT_TYPOGRAPHY.primary },
+          },
+    };
 
     // Ensure footer_shop and footer_help menus exist so Footer Links editor always saves to PostgreSQL
     const ensureMenu = async (

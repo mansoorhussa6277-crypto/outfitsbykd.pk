@@ -81,6 +81,32 @@ async function loadInternalConfigRow<T extends Record<string, any>>(
   }
 }
 
+export async function loadInternalConfigRows(
+  env: Env,
+  sectionTypes: string[]
+): Promise<Record<string, Partial<Record<string, any>> | null>> {
+  const out: Record<string, Partial<Record<string, any>> | null> = {};
+  for (const t of sectionTypes) out[t] = null;
+  if (!isSupabaseConfigured(env) || sectionTypes.length === 0) return out;
+  try {
+    const { data, error } = await getSupabaseAdmin(env)
+      .from('homepage_sections')
+      .select('id, type, content')
+      .in('type', sectionTypes)
+      .order('id', { ascending: false });
+    if (error || !Array.isArray(data)) return out;
+    for (const row of data) {
+      const t = String((row as any)?.type || '');
+      if (!t || out[t] !== null) continue;
+      const parsed = safeJsonParse<Record<string, any>>((row as any).content, {});
+      out[t] = parsed && typeof parsed === 'object' ? parsed : null;
+    }
+  } catch {
+    // Non-fatal fallback
+  }
+  return out;
+}
+
 export const SHOWCASE_MAX_ITEMS = 50;
 
 export function generateShowcaseKey(base: string, isShoe: boolean | 'rotate' = false): string {
@@ -136,6 +162,44 @@ export async function safeShowcaseUpdate(
     return { error: retry.error };
   }
   return { error: first.error };
+}
+
+export async function safeShowcaseBatchUpsert(
+  db: ReturnType<typeof getSupabaseAdmin>,
+  rows: Record<string, any>[]
+): Promise<{ data: any[]; error: { message: string } | null }> {
+  if (rows.length === 0) return { data: [], error: null };
+  const first = await db.from('showcase_items').upsert(rows, { onConflict: 'id' }).select('*');
+  if (!first.error) return { data: Array.isArray(first.data) ? first.data : [], error: null };
+  if (isMissingSideImageColumnError(first.error)) {
+    const fallbackRows = rows.map((r) => {
+      const copy = { ...r };
+      delete copy.side_image;
+      return copy;
+    });
+    const retry = await db.from('showcase_items').upsert(fallbackRows, { onConflict: 'id' }).select('*');
+    return { data: Array.isArray(retry.data) ? retry.data : [], error: retry.error };
+  }
+  return { data: [], error: first.error };
+}
+
+export async function safeShowcaseBatchInsert(
+  db: ReturnType<typeof getSupabaseAdmin>,
+  rows: Record<string, any>[]
+): Promise<{ data: any[]; error: { message: string } | null }> {
+  if (rows.length === 0) return { data: [], error: null };
+  const first = await db.from('showcase_items').insert(rows).select('*');
+  if (!first.error) return { data: Array.isArray(first.data) ? first.data : [], error: null };
+  if (isMissingSideImageColumnError(first.error)) {
+    const fallbackRows = rows.map((r) => {
+      const copy = { ...r };
+      delete copy.side_image;
+      return copy;
+    });
+    const retry = await db.from('showcase_items').insert(fallbackRows).select('*');
+    return { data: Array.isArray(retry.data) ? retry.data : [], error: retry.error };
+  }
+  return { data: [], error: first.error };
 }
 
 export async function selectShowcaseItems(
@@ -326,8 +390,12 @@ export async function loadShowcaseConfig(env: Env): Promise<ShowcaseConfig> {
   return { ...DEFAULT_SHOWCASE_CONFIG };
 }
 
-export async function saveShowcaseConfig(env: Env, updates: Partial<ShowcaseConfig>): Promise<ShowcaseConfig> {
-  const current = await loadShowcaseConfig(env);
+export async function saveShowcaseConfig(
+  env: Env,
+  updates: Partial<ShowcaseConfig>,
+  existingConfig?: ShowcaseConfig
+): Promise<ShowcaseConfig> {
+  const current = existingConfig ?? (await loadShowcaseConfig(env));
   const next: ShowcaseConfig = {
     dressEyebrow: typeof updates.dressEyebrow === 'string' ? updates.dressEyebrow.trim() : current.dressEyebrow,
     dressHeading: typeof updates.dressHeading === 'string' ? (updates.dressHeading.trim() || DEFAULT_SHOWCASE_CONFIG.dressHeading) : current.dressHeading,
@@ -375,9 +443,12 @@ export async function loadShowcaseSideMap(env: Env): Promise<Record<string, stri
   return { ...STARTER_SHOWCASE_SIDE_BY_KEY };
 }
 
-export async function saveShowcaseSideMap(env: Env, updates: Record<string, string>): Promise<void> {
-  if (!isSupabaseConfigured(env)) return;
-  const current = await loadInternalConfigRow<Record<string, string>>(env, 'showcase_side_images');
+export async function saveShowcaseSideMap(
+  env: Env,
+  updates: Record<string, string>,
+  existingMap?: Record<string, string>
+): Promise<Record<string, string>> {
+  const current = existingMap ?? (await loadInternalConfigRow<Record<string, string>>(env, 'showcase_side_images'));
   const next: Record<string, string> = {};
   if (current && typeof current === 'object') {
     for (const [k, v] of Object.entries(current)) {
@@ -391,7 +462,9 @@ export async function saveShowcaseSideMap(env: Env, updates: Record<string, stri
     if (cleanVal) next[cleanKey] = cleanVal;
     else delete next[cleanKey];
   }
+  if (!isSupabaseConfigured(env)) return { ...STARTER_SHOWCASE_SIDE_BY_KEY, ...next };
   await saveInternalConfigRow(env, 'showcase_side_images', 'Showcase Side Images', next, 997);
+  return { ...STARTER_SHOWCASE_SIDE_BY_KEY, ...next };
 }
 
 export function resolveShowcaseSideImage(
@@ -555,11 +628,24 @@ export async function loadLinkedShowcaseProducts(env: Env, rows: any[]): Promise
 export async function getAllSettings(env: Env): Promise<Record<string, any>> {
   if (!isSupabaseConfigured(env)) return {};
   try {
-    const [{ data, error }, footerMeta, typography] = await Promise.all([
+    const [{ data, error }, internalRows] = await Promise.all([
       getSupabaseAdmin(env).from('site_settings').select('*').eq('id', 1).maybeSingle(),
-      loadFooterBrandMeta(env),
-      loadTypographyConfig(env),
+      loadInternalConfigRows(env, ['footer_brand', 'typography_config']),
     ]);
+    const rawFooter = internalRows.footer_brand;
+    const footerMeta: FooterBrandMeta = {
+      footer_logo_url: typeof rawFooter?.footer_logo_url === 'string' ? rawFooter.footer_logo_url : '',
+      footer_logo_text: typeof rawFooter?.footer_logo_text === 'string' ? rawFooter.footer_logo_text : '',
+    };
+    const rawTypo = internalRows.typography_config;
+    const typography = rawTypo
+      ? normalizeTypography(rawTypo)
+      : {
+          ...DEFAULT_TYPOGRAPHY,
+          heading: { ...DEFAULT_TYPOGRAPHY.heading },
+          subheading: { ...DEFAULT_TYPOGRAPHY.subheading },
+          primary: { ...DEFAULT_TYPOGRAPHY.primary },
+        };
     if (error || !data) {
       return {
         footer_logo_url: footerMeta.footer_logo_url,
@@ -585,6 +671,7 @@ export async function getAllSettings(env: Env): Promise<Record<string, any>> {
         card: false,
       }),
       bank_details: safeJsonParse<Record<string, any>>(row.bank_details, {}),
+      navy_theme_enabled: Boolean(row.navy_theme_enabled),
       footer_logo_url: footerMeta.footer_logo_url,
       footer_logo_text: footerMeta.footer_logo_text,
       typography,

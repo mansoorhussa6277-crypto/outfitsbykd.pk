@@ -788,7 +788,7 @@ export function RotateCardsShowcase({
                 background:
                   'linear-gradient(to right, #F4EFE6 0%, rgba(244, 239, 230, 0.84) 30%, rgba(244, 239, 230, 0.28) 68%, rgba(244, 239, 230, 0) 100%)',
               }}
-              className="pointer-events-none absolute inset-y-0 left-0 z-[60]"
+              className="navy-edge-fade-l pointer-events-none absolute inset-y-0 left-0 z-[60]"
             />
             <div
               aria-hidden="true"
@@ -797,7 +797,7 @@ export function RotateCardsShowcase({
                 background:
                   'linear-gradient(to left, #F4EFE6 0%, rgba(244, 239, 230, 0.84) 30%, rgba(244, 239, 230, 0.28) 68%, rgba(244, 239, 230, 0) 100%)',
               }}
-              className="pointer-events-none absolute inset-y-0 right-0 z-[60]"
+              className="navy-edge-fade-r pointer-events-none absolute inset-y-0 right-0 z-[60]"
             />
           </>
         )}
@@ -814,7 +814,7 @@ export function RotateCardsShowcase({
                 perspective: useEffects ? '1150px' : 'none',
                 touchAction: 'pan-y',
               }}
-              className="relative w-full flex items-center justify-center cursor-grab active:cursor-grabbing"
+              className="product-stage relative w-full flex items-center justify-center cursor-grab active:cursor-grabbing"
             >
             {cards.map((card, idx) => {
               const delta = wrappedDelta(idx, activeIndex, total);

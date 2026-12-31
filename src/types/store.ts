@@ -199,6 +199,7 @@ export interface SiteSettings {
     card: boolean;
   };
   gateway_mode?: 'coming_soon' | 'sandbox' | 'live';
+  navy_theme_enabled?: boolean;
   gateway_status?: {
     jazzcashConfigured: boolean;
     easypaisaConfigured: boolean;

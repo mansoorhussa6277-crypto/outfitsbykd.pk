@@ -1,7 +1,8 @@
 import { attachCustomer } from '../_lib/auth';
-import { getAllSettings, INTERNAL_SECTION_TYPES } from '../_lib/catalog';
+import { INTERNAL_SECTION_TYPES } from '../_lib/catalog';
 import { json, safeJsonParse, withErrorHandling } from '../_lib/http';
 import { getSupabaseAdmin, isSupabaseConfigured } from '../_lib/supabase';
+import { DEFAULT_TYPOGRAPHY, normalizeTypography } from '../../src/utils/typography';
 import type { PagesContext } from '../_lib/types';
 import {
   SEED_COLLECTIONS,
@@ -93,7 +94,6 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
   try {
     const db = getSupabaseAdmin(ctx.env);
     const [
-      settingsKvRes,
       siteSettingsRes,
       sectionsRes,
       menusRes,
@@ -104,7 +104,6 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
       saleVariantsRes,
       customer,
     ] = await Promise.all([
-      getAllSettings(ctx.env).catch(() => ({} as Record<string, string>)),
       db.from('site_settings').select('*').eq('id', 1).maybeSingle(),
       db.from('homepage_sections').select('*').order('position', { ascending: true }).order('id', { ascending: true }),
       db.from('menus').select('*').order('id', { ascending: true }),
@@ -136,14 +135,36 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
         }
       }
     }
-    for (const [k, v] of Object.entries(settingsKvRes || {})) {
-      if (/secret|key|password|token|salt|passcode/i.test(k)) continue;
-      publicSettings[k] = v;
-    }
+    publicSettings.navy_theme_enabled = Boolean(siteRow?.navy_theme_enabled);
 
-    const sections = !sectionsRes.error && Array.isArray(sectionsRes.data)
-      ? sectionsRes.data.filter((s: any) => !INTERNAL_SECTION_TYPES.has(String(s.type || '')))
-      : [];
+    // Reuse already-fetched homepage_sections rows for footer_brand & typography_config (zero extra subrequests)
+    const allSectionsRaw = !sectionsRes.error && Array.isArray(sectionsRes.data) ? sectionsRes.data : [];
+    const latestInternal = (type: string): Record<string, any> | null => {
+      let best: any = null;
+      for (const row of allSectionsRaw) {
+        if (String(row?.type || '') !== type) continue;
+        if (!best || Number(row.id) > Number(best.id)) best = row;
+      }
+      if (!best) return null;
+      const parsed = safeJsonParse<Record<string, any>>(best.content, {});
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    };
+    const footerBrand = latestInternal('footer_brand');
+    if (footerBrand) {
+      if (typeof footerBrand.footer_logo_url === 'string') publicSettings.footer_logo_url = footerBrand.footer_logo_url;
+      if (typeof footerBrand.footer_logo_text === 'string') publicSettings.footer_logo_text = footerBrand.footer_logo_text;
+    }
+    const typoRaw = latestInternal('typography_config');
+    publicSettings.typography = typoRaw
+      ? normalizeTypography(typoRaw)
+      : {
+          ...DEFAULT_TYPOGRAPHY,
+          heading: { ...DEFAULT_TYPOGRAPHY.heading },
+          subheading: { ...DEFAULT_TYPOGRAPHY.subheading },
+          primary: { ...DEFAULT_TYPOGRAPHY.primary },
+        };
+
+    const sections = allSectionsRaw.filter((s: any) => !INTERNAL_SECTION_TYPES.has(String(s.type || '')));
     const formattedSections =
       sections.length > 0
         ? sections.map((s: any) => ({

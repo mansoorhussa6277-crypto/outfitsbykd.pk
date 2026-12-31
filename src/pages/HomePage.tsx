@@ -415,7 +415,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                       type="button"
                       tabIndex={isCurrent ? 0 : -1}
                       onClick={() => navigate(slide.buttonLink || '/shop')}
-                      className="inline-flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--ivory)] bg-[var(--ivory)] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--espresso)] hover:bg-[var(--white)] transition-colors duration-200 cursor-pointer"
+                      className="navy-hero-cta inline-flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--ivory)] bg-[var(--ivory)] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--espresso)] hover:bg-[var(--white)] transition-colors duration-200 cursor-pointer"
                     >
                       <span>{slide.buttonText}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -784,7 +784,7 @@ export function HomePage() {
                               onClick={() => navigate(`/collection/${encodeURIComponent(col.slug)}`)}
                               className="store-card group flex flex-col overflow-hidden text-left cursor-pointer"
                             >
-                              <div className="relative aspect-[3/4] w-full overflow-hidden bg-transparent">
+                              <div className="product-stage relative aspect-[3/4] w-full overflow-hidden bg-transparent">
                                 <ProductImage
                                   src={col.image}
                                   alt={col.title}

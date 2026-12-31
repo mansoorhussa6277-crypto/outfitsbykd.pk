@@ -287,9 +287,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [loadingBootstrap, setLoadingBootstrap] = useState(
     () => !(initialBootstrap?.homepageSections && initialBootstrap.homepageSections.length > 0)
   );
-  const [settings, setSettings] = useState<SiteSettings | null>(
-    () => initialBootstrap?.settings || SEED_SETTINGS
-  );
+  const initialServerNavy = useRef<boolean>(
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'navy'
+  ).current;
+  const bootstrapResolvedRef = useRef<boolean>(false);
+  const [settings, setSettings] = useState<SiteSettings | null>(() => {
+    const base = initialBootstrap?.settings || SEED_SETTINGS;
+    return initialServerNavy ? { ...base, navy_theme_enabled: true } : base;
+  });
   const [menus, setMenus] = useState<{ header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] }>(
     () => (initialBootstrap?.menus?.header?.length ? initialBootstrap.menus : SEED_MENUS)
   );
@@ -498,6 +503,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const nextZones = rawZones.length > 0 ? (rawZones as ShippingZone[]) : SEED_SHIPPING_ZONES;
           const nextSettings =
             Object.keys(data.settings).length > 0 ? ({ ...SEED_SETTINGS, ...data.settings } as SiteSettings) : SEED_SETTINGS;
+          bootstrapResolvedRef.current = true;
           setSettings(nextSettings);
           setMenus(nextMenus);
           if (rawSections.length > 0) {
@@ -570,6 +576,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     applyTypographyToDocument(settings?.typography || DEFAULT_TYPOGRAPHY);
   }, [settings?.typography]);
+
+  // Sync Navy Premium theme flag on <html> (never active on /admin routes, preserves server-rendered state until live bootstrap resolves)
+  useEffect(() => {
+    const cleanPath = (routePath.split('?')[0] || '/').trim();
+    const isAdminRoute = cleanPath === '/admin' || cleanPath.startsWith('/admin/');
+    if (isAdminRoute) {
+      document.documentElement.removeAttribute('data-theme');
+      return;
+    }
+    const wantNavy = bootstrapResolvedRef.current
+      ? Boolean(settings?.navy_theme_enabled)
+      : initialServerNavy || Boolean(settings?.navy_theme_enabled);
+    if (wantNavy) {
+      document.documentElement.setAttribute('data-theme', 'navy');
+      if (!document.getElementById('obkd-navy-fonts')) {
+        const link = document.createElement('link');
+        link.id = 'obkd-navy-fonts';
+        link.rel = 'stylesheet';
+        link.href =
+          'https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600;6..96,700&family=Manrope:wght@400;500;600;700&display=swap';
+        document.head.appendChild(link);
+      }
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  }, [routePath, settings?.navy_theme_enabled, initialServerNavy]);
 
   // Log one lightweight website visit per browser session after initial paint is idle
   useEffect(() => {

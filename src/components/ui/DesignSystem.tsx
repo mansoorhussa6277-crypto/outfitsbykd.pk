@@ -453,7 +453,7 @@ export const ProductCard = React.memo(function ProductCard({ product }: { produc
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[var(--radius)] bg-[var(--white)]">
+      <div className="product-stage relative aspect-[3/4] w-full overflow-hidden rounded-[var(--radius)] bg-[var(--white)]">
         <button
           type="button"
           onClick={() => setQuickViewProduct(product)}

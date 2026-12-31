@@ -1144,7 +1144,7 @@ export function ShoeShowcase3D({
         onPointerCancel={(e) => finishDrag(e, true)}
         onWheel={handleWheel}
         style={{ height: `${stageHeight}px`, touchAction: 'pan-y' }}
-        className="relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-transparent"
+        className="product-stage relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-transparent"
       >
         <div className="relative h-full w-full flex items-center justify-center">
         {shoes.map((shoe, idx) => {
@@ -1293,7 +1293,7 @@ export function ShoeShowcase3D({
               opacity: hasEntered ? 0 : 1,
               transition: hasEntered ? 'opacity 1.65s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
             }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-[60]"
+            className="navy-shoe-veil pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-[60]"
           />
         )}
       </div>

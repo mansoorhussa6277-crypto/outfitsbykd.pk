@@ -348,50 +348,85 @@ export const onRequestPost = withErrorHandling(async (ctx: PagesContext) => {
         : `Order ${orderNumber} placed via ${paymentMethod.toUpperCase()}.`,
     });
 
-    // Decrement variant stock & recompute parent product stock automatically
-    const touchedProductIds = new Set<number>();
-    for (const oi of orderItems) {
-      if (oi.variant_id > 0) {
-        try {
-          const { data: vr } = await db
-            .from('product_variants')
-            .select('id, product_id, stock_quantity')
-            .eq('id', oi.variant_id)
-            .maybeSingle();
-          if (vr?.id) {
-            const prevQty = Number(vr.stock_quantity || 0);
-            const nextQty = Math.max(0, prevQty - oi.quantity);
-            await db
-              .from('product_variants')
-              .update({ stock_quantity: nextQty, updated_at: new Date().toISOString() })
-              .eq('id', vr.id);
-            await db.from('stock_history').insert({
-              variant_id: vr.id,
-              product_id: vr.product_id,
-              delta: nextQty - prevQty,
-              previous_qty: prevQty,
-              new_qty: nextQty,
-              reason: `order_${orderNumber}`,
-            });
-            if (Number(vr.product_id) > 0) touchedProductIds.add(Number(vr.product_id));
-          }
-        } catch {
-          // Non-fatal stock decrement
-        }
-      }
-    }
-    for (const pid of touchedProductIds) {
+    // Decrement variant stock & recompute parent product stock using batched queries
+    const requestedVariantIds = [
+      ...new Set(orderItems.map((oi: any) => Number(oi.variant_id)).filter((id: number) => id > 0)),
+    ];
+    if (requestedVariantIds.length > 0) {
       try {
-        const { data: pVars } = await db
+        const nowIso = new Date().toISOString();
+        const { data: fetchedVars } = await db
           .from('product_variants')
-          .select('stock_quantity')
-          .eq('product_id', pid);
-        if (Array.isArray(pVars)) {
-          const totalStock = pVars.reduce((acc, v) => acc + Math.max(0, Number(v.stock_quantity || 0)), 0);
-          await db.from('products').update({ stock: totalStock, updated_at: new Date().toISOString() }).eq('id', pid);
+          .select('id, product_id, stock_quantity')
+          .in('id', requestedVariantIds);
+        const varById = new Map<number, { id: number; product_id: number; stock_quantity: number }>();
+        for (const v of fetchedVars || []) {
+          varById.set(Number(v.id), {
+            id: Number(v.id),
+            product_id: Number(v.product_id),
+            stock_quantity: Number(v.stock_quantity || 0),
+          });
+        }
+
+        const qtyDeltaByVar = new Map<number, number>();
+        for (const oi of orderItems) {
+          if (oi.variant_id > 0 && varById.has(oi.variant_id)) {
+            qtyDeltaByVar.set(oi.variant_id, (qtyDeltaByVar.get(oi.variant_id) || 0) + oi.quantity);
+          }
+        }
+
+        const historyRows: any[] = [];
+        const touchedProductIds = new Set<number>();
+        const updatePromises: PromiseLike<any>[] = [];
+
+        for (const [vid, decQty] of qtyDeltaByVar.entries()) {
+          const vr = varById.get(vid);
+          if (!vr) continue;
+          const prevQty = vr.stock_quantity;
+          const nextQty = Math.max(0, prevQty - decQty);
+          updatePromises.push(
+            db.from('product_variants').update({ stock_quantity: nextQty, updated_at: nowIso }).eq('id', vid)
+          );
+          historyRows.push({
+            variant_id: vid,
+            product_id: vr.product_id,
+            delta: nextQty - prevQty,
+            previous_qty: prevQty,
+            new_qty: nextQty,
+            reason: `order_${orderNumber}`,
+          });
+          if (vr.product_id > 0) touchedProductIds.add(vr.product_id);
+        }
+
+        if (updatePromises.length > 0) {
+          await Promise.all([
+            ...updatePromises,
+            historyRows.length > 0 ? db.from('stock_history').insert(historyRows) : Promise.resolve(),
+          ]);
+        }
+
+        if (touchedProductIds.size > 0) {
+          const pIds = Array.from(touchedProductIds);
+          const { data: siblingVars } = await db
+            .from('product_variants')
+            .select('product_id, stock_quantity')
+            .in('product_id', pIds);
+          if (Array.isArray(siblingVars)) {
+            const totalsByPid = new Map<number, number>();
+            for (const pid of pIds) totalsByPid.set(pid, 0);
+            for (const sv of siblingVars) {
+              const pid = Number(sv.product_id);
+              totalsByPid.set(pid, (totalsByPid.get(pid) || 0) + Math.max(0, Number(sv.stock_quantity || 0)));
+            }
+            await Promise.all(
+              pIds.map((pid) =>
+                db.from('products').update({ stock: totalsByPid.get(pid) || 0, updated_at: nowIso }).eq('id', pid)
+              )
+            );
+          }
         }
       } catch {
-        // Non-fatal
+        // Non-fatal stock decrement
       }
     }
   }

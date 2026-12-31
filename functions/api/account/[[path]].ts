@@ -147,10 +147,15 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
 
   if (subPath === 'wishlist/sync' && method === 'POST') {
     const body = await readJsonBody<{ productIds?: number[] }>(ctx.request);
-    const ids = Array.isArray(body.productIds) ? body.productIds.map(Number).filter((n) => n > 0) : [];
-    for (const pid of ids) {
+    const ids = Array.from(
+      new Set(Array.isArray(body.productIds) ? body.productIds.map(Number).filter((n) => n > 0) : [])
+    );
+    if (ids.length > 0) {
       try {
-        await db.from('wishlists').upsert({ customer_id: customer.id, product_id: pid }, { onConflict: 'customer_id,product_id' });
+        await db.from('wishlists').upsert(
+          ids.map((pid) => ({ customer_id: customer.id, product_id: pid })),
+          { onConflict: 'customer_id,product_id' }
+        );
       } catch {
         // ignore duplicates
       }

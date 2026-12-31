@@ -263,6 +263,8 @@ export function AdminPage() {
 
   // Module Data
   const [dashData, setDashData] = useState<any>(null);
+  const [savingNavyTheme, setSavingNavyTheme] = useState(false);
+  const [navyThemeNotice, setNavyThemeNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [showcaseItems, setShowcaseItems] = useState<AdminShowcaseItem[]>([]);
@@ -1202,6 +1204,74 @@ export function AdminPage() {
                   </p>
                 </AdminCard>
               </div>
+
+              {/* Navy Premium Design Switch */}
+              <AdminCard className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2.5">
+                    <h3 className="text-sm font-semibold text-[#1F2937]">Navy Premium Design</h3>
+                    <AdminBadge tone={dashData.navy_theme_enabled ? 'dark' : 'neutral'}>
+                      {dashData.navy_theme_enabled ? 'ON' : 'OFF'}
+                    </AdminBadge>
+                  </div>
+                  <p className="text-xs text-[#6B7280]">
+                    ON applies the midnight navy storefront theme for all customers. OFF keeps the current design.
+                  </p>
+                  {navyThemeNotice && (
+                    <p
+                      role="status"
+                      className={`text-xs font-medium ${
+                        navyThemeNotice.tone === 'success' ? 'text-[#15803D]' : 'text-[#DC2626]'
+                      }`}
+                    >
+                      {navyThemeNotice.text}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(dashData.navy_theme_enabled)}
+                  aria-label="Navy Premium Design"
+                  disabled={savingNavyTheme}
+                  onClick={async () => {
+                    const nextVal = !Boolean(dashData.navy_theme_enabled);
+                    setSavingNavyTheme(true);
+                    setNavyThemeNotice(null);
+                    try {
+                      await apiFetch('/api/admin/navy-theme', {
+                        method: 'PUT',
+                        authScope: 'admin',
+                        body: JSON.stringify({ enabled: nextVal }),
+                      });
+                      setDashData((prev: any) => (prev ? { ...prev, navy_theme_enabled: nextVal } : prev));
+                      const msg = nextVal
+                        ? 'Saved — Navy Premium Design is now ON for all customers.'
+                        : 'Saved — Navy Premium Design is now OFF.';
+                      setNavyThemeNotice({ tone: 'success', text: msg });
+                      showToast(msg, 'success');
+                      window.dispatchEvent(new Event('obkd:catalog-updated'));
+                    } catch (err: any) {
+                      const msg = err?.message || 'Could not save Navy Premium Design setting.';
+                      setNavyThemeNotice({ tone: 'error', text: msg });
+                      showToast(msg, 'error');
+                    } finally {
+                      setSavingNavyTheme(false);
+                    }
+                  }}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-60 ${
+                    dashData.navy_theme_enabled
+                      ? 'bg-[#0E1730] border-[#0E1730]'
+                      : 'bg-[#E5E7EB] border-[#D1D5DB]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                      dashData.navy_theme_enabled ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </AdminCard>
 
               {/* Latest 5 Orders Card */}
               <AdminCard className="overflow-hidden">
