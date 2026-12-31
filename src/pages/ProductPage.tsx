@@ -240,7 +240,7 @@ export function ProductPage({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="w-full bg-[var(--white)]">
+      <div className="w-full bg-[var(--ivory)]">
         <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 store-section space-y-6">
           <Skeleton className="h-4 w-48" />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
@@ -273,7 +273,7 @@ export function ProductPage({ slug }: { slug: string }) {
 
   if (!product) {
     return (
-      <div className="w-full bg-[var(--white)]">
+      <div className="w-full bg-[var(--ivory)]">
         <div className="mx-auto max-w-xl px-4 store-section text-center space-y-4">
           <h1 className="text-3xl font-semibold text-[var(--text)]">Piece Not Found</h1>
           <p className="text-sm text-[var(--text-muted)]">This garment may have been archived or moved.</p>
@@ -404,7 +404,7 @@ export function ProductPage({ slug }: { slug: string }) {
   };
 
   return (
-    <div className="w-full bg-[var(--white)] pb-20 lg:pb-0">
+    <div className="w-full bg-[var(--ivory)] pb-20 lg:pb-0">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 store-section space-y-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-[var(--text-muted)]" aria-label="Breadcrumb">
@@ -1075,7 +1075,7 @@ export function ProductPage({ slug }: { slug: string }) {
 
       {/* Related Products (off-white alternating section) */}
       {related.length > 0 && (
-        <section className="w-full bg-[var(--off-white)] border-t border-[var(--border)]">
+        <section className="w-full bg-[var(--ivory)] border-t border-[var(--border)]">
           <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 store-section space-y-6">
             <div className="space-y-1.5">
               <h2 className="text-2xl font-semibold text-[var(--text)]">You May Also Like</h2>

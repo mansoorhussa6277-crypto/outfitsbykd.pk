@@ -11,6 +11,8 @@
 }
 
 :root {
+  --espresso: #1E1713;
+  --ivory: #F4EFE6;
   --white: #FFFFFF;
   --off-white: #F7F5F2;
   --beige: #F1EDE7;
@@ -21,11 +23,11 @@
   --shadow: 0 4px 20px rgba(23, 23, 23, 0.05);
   --shadow-hover: 0 8px 28px rgba(23, 23, 23, 0.09);
   --radius: 12px;
-  --footer-heading: #F7F5F2;
+  --footer-heading: #F4EFE6;
   --footer-muted: #BDB6AD;
 
   /* Mapped legacy aliases for compatibility */
-  --bg: var(--white);
+  --bg: var(--ivory);
   --surface: var(--off-white);
   --surface-2: var(--white);
   --muted: var(--text-muted);
@@ -114,7 +116,7 @@
 
 /* Storefront consistent section rhythm & neutral palette helpers (never affects admin) */
 .storefront-scope {
-  background-color: var(--white);
+  background-color: var(--ivory);
   color: var(--text);
 }
 
@@ -188,7 +190,7 @@
 /* Light clean thin scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #CFC8BE #F7F5F2;
+  scrollbar-color: #CFC8BE #F4EFE6;
 }
 
 ::-webkit-scrollbar {
@@ -197,7 +199,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F7F5F2;
+  background: #F4EFE6;
 }
 
 ::-webkit-scrollbar-thumb {

@@ -121,7 +121,7 @@ const AdminPage = lazyWithRetry(() => import('./pages/AdminPage').then((m) => ({
 
 function RouteFallback() {
   return (
-    <div className="min-h-[75svh] bg-[var(--white)] mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-8" aria-hidden="true">
+    <div className="min-h-[75svh] bg-[var(--ivory)] mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-8" aria-hidden="true">
       <div className="space-y-3 border-b border-[var(--border)] pb-6">
         <Skeleton className="h-3 w-32" />
         <Skeleton className="h-9 w-64" />
@@ -310,7 +310,7 @@ function StoreRouter() {
   const themeBgImage = settings?.bg_image?.trim() || '';
 
   return (
-    <div className={`storefront-scope relative min-h-[100svh] flex flex-col overflow-x-clip text-[var(--text)] ${themeBgImage ? '' : 'bg-[var(--white)]'}`}>
+    <div className={`storefront-scope relative min-h-[100svh] flex flex-col overflow-x-clip text-[var(--text)] ${themeBgImage ? '' : 'bg-[var(--ivory)]'}`}>
       {themeBgImage && (
         <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
           <img src={themeBgImage} alt="" width={1440} height={900} loading="lazy" decoding="async" className="h-full w-full object-cover object-center" />
@@ -382,7 +382,7 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="storefront-scope min-h-screen bg-[var(--off-white)] text-[var(--text)] flex items-center justify-center px-4">
+        <div className="storefront-scope min-h-screen bg-[var(--ivory)] text-[var(--text)] flex items-center justify-center px-4">
           <div className="max-w-md w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] p-8 text-center space-y-4 shadow-[var(--shadow)]">
             <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[var(--text-muted)]">Outfits By KD</p>
             <h1 className="text-2xl font-semibold text-[var(--text)]">Something went wrong</h1>

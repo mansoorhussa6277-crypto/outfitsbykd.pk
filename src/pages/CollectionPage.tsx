@@ -597,7 +597,7 @@ export function CollectionPage({ slug, isSearch = false, isActive = true }: { sl
   };
 
   return (
-    <div className="w-full bg-[var(--off-white)] min-h-[70vh] border-b border-[var(--border)]">
+    <div className="w-full bg-[var(--ivory)] min-h-[70vh] border-b border-[var(--border)]">
       <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-8">
         {/* Collection Banner */}
         {loading && !collection ? (

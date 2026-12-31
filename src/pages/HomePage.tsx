@@ -245,7 +245,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           ['--hero-h-desktop' as any]: `${slider.heightDesktopVh}svh`,
         } as React.CSSProperties
       }
-      className="hero-3d-stage relative w-full overflow-hidden bg-[var(--off-white)] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[var(--border)]"
+      className="hero-3d-stage relative w-full overflow-hidden bg-[var(--espresso)] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[var(--border)]"
       onMouseMove={(e) => updateHeroTiltFromPoint(e.clientX, e.clientY)}
       onMouseLeave={resetHeroTilt}
       onTouchStart={(e) => {
@@ -343,11 +343,11 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 }
                 className={`hidden md:block absolute inset-0 h-full w-full ${
                   isCurrent ? 'hero-slow-zoom ' : ''
-                }${slide.fit === 'contain' ? 'object-contain bg-[var(--off-white)]' : 'object-cover'}`}
+                }${slide.fit === 'contain' ? 'object-contain bg-[var(--espresso)]' : 'object-cover'}`}
               />
             ) : (
               <div
-                className="hidden md:block absolute inset-0 h-full w-full bg-[var(--off-white)]"
+                className="hidden md:block absolute inset-0 h-full w-full bg-[var(--espresso)]"
                 aria-hidden="true"
               />
             )}
@@ -372,11 +372,11 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 }
                 className={`block md:hidden absolute inset-0 h-full w-full ${
                   isCurrent ? 'hero-slow-zoom ' : ''
-                }${slide.fit === 'contain' ? 'object-contain bg-[var(--off-white)]' : 'object-cover'}`}
+                }${slide.fit === 'contain' ? 'object-contain bg-[var(--espresso)]' : 'object-cover'}`}
               />
             ) : (
               <div
-                className="block md:hidden absolute inset-0 h-full w-full bg-[var(--off-white)]"
+                className="block md:hidden absolute inset-0 h-full w-full bg-[var(--espresso)]"
                 aria-hidden="true"
               />
             )}
@@ -415,7 +415,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                       type="button"
                       tabIndex={isCurrent ? 0 : -1}
                       onClick={() => navigate(slide.buttonLink || '/shop')}
-                      className="inline-flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--dark)] bg-[var(--dark)] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--white)] hover:opacity-90 transition-opacity duration-200 cursor-pointer"
+                      className="inline-flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--ivory)] bg-[var(--ivory)] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--espresso)] hover:bg-[var(--white)] transition-colors duration-200 cursor-pointer"
                     >
                       <span>{slide.buttonText}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -460,7 +460,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
               aria-label={`Go to slide ${idx + 1}`}
               onClick={() => goToSlide(idx, idx > slideIdx ? 'next' : 'prev')}
               className={`h-1 w-8 rounded-full origin-center transition-[transform,opacity,background-color] duration-200 cursor-pointer ${
-                idx === slideIdx ? 'scale-x-100 bg-[var(--dark)]' : 'scale-x-[0.375] bg-[var(--dark)]/25 hover:bg-[var(--dark)]/60'
+                idx === slideIdx ? 'scale-x-100 bg-[var(--ivory)]' : 'scale-x-[0.375] bg-[var(--ivory)]/40 hover:bg-[var(--ivory)]/75'
               }`}
             />
           ))}
@@ -636,7 +636,7 @@ export function HomePage() {
   if (loading || (loadingBootstrap && homepageSections.length === 0)) {
     return (
       <div className="space-y-[40px] md:space-y-[56px] lg:space-y-[80px] pb-16">
-        <Skeleton className="min-h-[70svh] lg:min-h-[86svh] w-full rounded-none bg-[var(--off-white)] border-b border-[var(--border)]" />
+        <Skeleton className="min-h-[70svh] lg:min-h-[86svh] w-full rounded-none bg-[var(--espresso)] border-b border-[var(--border)]" />
         <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
           <div className="flex flex-col items-center gap-3">
             <Skeleton className="h-3 w-36" />
@@ -681,9 +681,9 @@ export function HomePage() {
     );
   }
 
-  let sectionBandCursor = 0; // tracks alternation starting immediately after RotateCardsShowcase (white)
+  let sectionBandCursor = 0; // tracks alternation starting immediately after RotateCardsShowcase (ivory)
   const nextBandBg = () => {
-    const bg = sectionBandCursor % 2 === 0 ? 'bg-[var(--off-white)]' : 'bg-[var(--white)]';
+    const bg = sectionBandCursor % 2 === 0 ? 'bg-[var(--white)]' : 'bg-[var(--ivory)]';
     sectionBandCursor += 1;
     return bg;
   };
@@ -728,13 +728,13 @@ export function HomePage() {
                   </div>
                 </div>
                 <CollectionShowcase embedded />
-                <div className="w-full bg-[var(--off-white)] border-t border-[var(--border)]">
-                  <Suspense fallback={<div className="min-h-[360px] w-full bg-[var(--off-white)]" aria-hidden="true" />}>
-                    <LazyShoeShowcase3D background="var(--off-white)" />
+                <div className="w-full bg-[var(--white)] border-t border-[var(--border)]">
+                  <Suspense fallback={<div className="min-h-[360px] w-full bg-[var(--white)]" aria-hidden="true" />}>
+                    <LazyShoeShowcase3D background="var(--white)" />
                   </Suspense>
                 </div>
-                <div className="w-full bg-[var(--white)] border-t border-[var(--border)]">
-                  <Suspense fallback={<div className="min-h-[420px] w-full bg-[var(--white)]" aria-hidden="true" />}>
+                <div className="w-full bg-[var(--ivory)] border-t border-[var(--border)]">
+                  <Suspense fallback={<div className="min-h-[420px] w-full bg-[var(--ivory)]" aria-hidden="true" />}>
                     <LazyRotateCardsShowcase />
                   </Suspense>
                 </div>
@@ -1039,7 +1039,7 @@ export function HomePage() {
             sectionBandCursor = 0;
             return (
               <RevealSection key={section.id}>
-                <div className="w-full bg-[var(--off-white)] border-t border-[var(--border)] store-section">
+                <div className="w-full bg-[var(--ivory)] border-t border-[var(--border)] store-section">
                   <section className="mx-auto max-w-[1440px] px-4 md:px-[24px]">
                     <div className="store-card px-6 py-10 sm:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                       <div className="max-w-lg space-y-1.5">

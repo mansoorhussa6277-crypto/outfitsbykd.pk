@@ -76,10 +76,10 @@ export function StoreFooter() {
   };
 
   return (
-    <footer className="border-t border-[rgba(247,245,242,0.14)] bg-[var(--dark)] text-[var(--footer-heading)] no-print">
+    <footer className="border-t border-[rgba(244,239,230,0.14)] bg-[var(--espresso)] text-[var(--ivory)] no-print">
       <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] store-section space-y-14">
         {/* Top Brand & Dispatch Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-10 border-b border-[rgba(247,245,242,0.14)] pb-12">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-10 border-b border-[rgba(244,239,230,0.14)] pb-12">
           <div className="space-y-4 max-w-md">
             <div className="flex items-center gap-3">
               {footerLogoUrl && !footerLogoError ? (
@@ -95,7 +95,7 @@ export function StoreFooter() {
                   className="h-11 w-auto max-w-[148px] shrink-0 rounded-[var(--radius)] object-contain bg-[var(--white)] p-1.5"
                 />
               ) : (
-                <span className="keep-round flex h-10 w-10 shrink-0 items-center justify-center bg-[var(--footer-heading)] text-xs font-display font-medium tracking-[0.12em] text-[var(--dark)]">
+                <span className="keep-round flex h-10 w-10 shrink-0 items-center justify-center bg-[var(--ivory)] text-xs font-display font-medium tracking-[0.12em] text-[var(--espresso)]">
                   KD
                 </span>
               )}
@@ -107,12 +107,12 @@ export function StoreFooter() {
               Quality fabric, careful stitching, and a comfortable fit for every day. Delivery all over Pakistan.
             </p>
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] p-0.5 text-[11px] uppercase tracking-[0.12em]">
+              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(244,239,230,0.22)] bg-[#2A201A] p-0.5 text-[11px] uppercase tracking-[0.12em]">
                 <button
                   type="button"
                   onClick={() => setLang('en')}
                   className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-3.5 cursor-pointer transition-colors ${
-                    lang === 'en' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
+                    lang === 'en' ? 'bg-[var(--ivory)] text-[var(--espresso)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--ivory)]'
                   }`}
                 >
                   EN
@@ -121,18 +121,18 @@ export function StoreFooter() {
                   type="button"
                   onClick={() => setLang('ur')}
                   className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-3.5 cursor-pointer transition-colors ${
-                    lang === 'ur' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
+                    lang === 'ur' ? 'bg-[var(--ivory)] text-[var(--espresso)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--ivory)]'
                   }`}
                 >
                   اردو
                 </button>
               </div>
-              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] p-0.5 text-[11px] uppercase tracking-[0.12em]">
+              <div className="inline-flex rounded-[var(--radius)] border border-[rgba(244,239,230,0.22)] bg-[#2A201A] p-0.5 text-[11px] uppercase tracking-[0.12em]">
                 <button
                   type="button"
                   onClick={() => setCurrency('PKR')}
                   className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-3.5 cursor-pointer transition-colors ${
-                    currency === 'PKR' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
+                    currency === 'PKR' ? 'bg-[var(--ivory)] text-[var(--espresso)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--ivory)]'
                   }`}
                 >
                   PKR
@@ -141,7 +141,7 @@ export function StoreFooter() {
                   type="button"
                   onClick={() => setCurrency('USD')}
                   className={`min-h-[44px] rounded-[calc(var(--radius)-4px)] px-3.5 cursor-pointer transition-colors ${
-                    currency === 'USD' ? 'bg-[var(--footer-heading)] text-[var(--dark)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--footer-heading)]'
+                    currency === 'USD' ? 'bg-[var(--ivory)] text-[var(--espresso)] font-semibold' : 'text-[var(--footer-muted)] hover:text-[var(--ivory)]'
                   }`}
                 >
                   USD
@@ -159,13 +159,13 @@ export function StoreFooter() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email for private releases"
-                className="flex-1 min-h-[52px] rounded-[var(--radius)] border border-[rgba(247,245,242,0.24)] bg-[#222222] px-4 text-sm text-[var(--footer-heading)] placeholder:text-[var(--footer-muted)] focus:border-[var(--footer-heading)] focus:outline-none"
+                className="flex-1 min-h-[52px] rounded-[var(--radius)] border border-[rgba(244,239,230,0.24)] bg-[#2A201A] px-4 text-sm text-[var(--ivory)] placeholder:text-[var(--footer-muted)] focus:border-[var(--ivory)] focus:outline-none"
               />
               <Button
                 type="submit"
                 size="md"
                 disabled={submitting}
-                className="w-full sm:w-auto min-h-[52px] !rounded-[var(--radius)] !bg-[var(--footer-heading)] !text-[var(--dark)] !border-[var(--footer-heading)] hover:!bg-[var(--beige)]"
+                className="w-full sm:w-auto min-h-[52px] !rounded-[var(--radius)] !bg-[var(--ivory)] !text-[var(--espresso)] !border-[var(--ivory)] hover:!bg-[var(--beige)]"
               >
                 {submitting ? 'Joining...' : 'Subscribe'}
               </Button>
@@ -261,7 +261,7 @@ export function StoreFooter() {
                 target="_blank"
                 rel="noreferrer"
                 aria-label="WhatsApp"
-                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(244,239,230,0.22)] bg-[#2A201A] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
               >
                 <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
               </a>
@@ -270,7 +270,7 @@ export function StoreFooter() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(244,239,230,0.22)] bg-[#2A201A] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
                   <rect x="3" y="3" width="18" height="18" rx="4" />
@@ -283,7 +283,7 @@ export function StoreFooter() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(244,239,230,0.22)] bg-[#2A201A] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
                   <path d="M15 3h-3a4 4 0 0 0-4 4v3H5v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
@@ -294,7 +294,7 @@ export function StoreFooter() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="TikTok"
-                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(247,245,242,0.22)] bg-[#222222] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-[rgba(244,239,230,0.22)] bg-[#2A201A] text-[var(--footer-muted)] hover:border-[var(--footer-heading)] hover:text-[var(--footer-heading)] transition-colors"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
@@ -304,7 +304,7 @@ export function StoreFooter() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[rgba(247,245,242,0.14)] pt-6 text-xs text-[var(--footer-muted)]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[rgba(244,239,230,0.14)] pt-6 text-xs text-[var(--footer-muted)]">
           <p>© {new Date().getFullYear()} {settings?.store_name || 'Outfits By KD'}. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-4">
             <span>JazzCash</span>

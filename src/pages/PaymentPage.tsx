@@ -334,7 +334,7 @@ export function PaymentPage({ orderNumberParam }: { orderNumberParam: string }) 
 
   if (loading) {
     return (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <div className="mx-auto max-w-3xl px-4 store-section space-y-6">
           <Skeleton className="h-10 w-64 border border-[var(--border)]" />
           <Skeleton className="h-56 w-full rounded-[var(--radius)] border border-[var(--border)]" />
@@ -346,7 +346,7 @@ export function PaymentPage({ orderNumberParam }: { orderNumberParam: string }) 
 
   if (authState === 'verify') {
     return (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <div className="mx-auto max-w-md px-4 store-section">
           <div className="store-card p-7 space-y-5">
             <div className="space-y-1.5">
@@ -387,7 +387,7 @@ export function PaymentPage({ orderNumberParam }: { orderNumberParam: string }) 
 
   if (authState === 'forbidden' || authState === 'not_found' || !data) {
     return (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <div className="mx-auto max-w-lg px-4 store-section">
           <div className="store-card text-center space-y-4 p-8">
             <AlertTriangle className="h-10 w-10 text-[var(--dark)] mx-auto" />
@@ -422,7 +422,7 @@ export function PaymentPage({ orderNumberParam }: { orderNumberParam: string }) 
   );
 
   return (
-    <div className="bg-[var(--white)]">
+    <div className="bg-[var(--ivory)]">
       <div className="mx-auto max-w-3xl px-4 store-section space-y-6">
         {/* Header Card */}
         <div className="store-card p-6 sm:p-8 space-y-5">

@@ -2208,7 +2208,7 @@ export function CollectionShowcase({
     return (
       <section
         aria-label="Collection Showcase loading"
-        className="w-full bg-[var(--white)] text-[var(--text)] border-b border-[var(--border)] py-10 md:py-12"
+        className="w-full bg-[var(--ivory)] text-[var(--text)] border-b border-[var(--border)] py-10 md:py-12"
       >
         <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] flex flex-col items-center gap-2 mb-6">
           <div className="h-3 w-36 rounded bg-[var(--off-white)] animate-pulse" />
@@ -2245,7 +2245,7 @@ export function CollectionShowcase({
   if (loadError || total === 0) {
     if (previewMode) {
       return (
-        <div className="py-12 text-center text-xs text-[var(--text-muted)] bg-[var(--white)]">
+        <div className="py-12 text-center text-xs text-[var(--text-muted)] bg-[var(--ivory)]">
           Enable at least one active dress to preview the showcase.
         </div>
       );
@@ -2254,8 +2254,8 @@ export function CollectionShowcase({
   }
 
   const outerSectionClass = embedded
-    ? 'relative w-full bg-[var(--white)] text-[var(--text)] border-b border-[var(--border)] select-none overflow-x-clip'
-    : 'relative w-full bg-[var(--white)] text-[var(--text)] border-b border-[var(--border)] select-none overflow-x-clip min-h-[calc(100svh-112px)] flex flex-col justify-between';
+    ? 'relative w-full bg-[var(--ivory)] text-[var(--text)] border-b border-[var(--border)] select-none overflow-x-clip'
+    : 'relative w-full bg-[var(--ivory)] text-[var(--text)] border-b border-[var(--border)] select-none overflow-x-clip min-h-[calc(100svh-112px)] flex flex-col justify-between';
 
   const bagDims = BAG_DIMS[viewportTier];
   const activeHasSale =
@@ -2274,7 +2274,7 @@ export function CollectionShowcase({
       data-reveal-cycle={rackEnterCycle}
       className={outerSectionClass}
       style={{
-        backgroundColor: 'var(--white)',
+        backgroundColor: 'var(--ivory)',
       }}
     >
 

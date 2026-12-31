@@ -786,7 +786,7 @@ export function RotateCardsShowcase({
               style={{
                 width: 'clamp(34px, 14%, 62px)',
                 background:
-                  'linear-gradient(to right, #FFFFFF 0%, rgba(255, 255, 255, 0.84) 30%, rgba(255, 255, 255, 0.28) 68%, rgba(255, 255, 255, 0) 100%)',
+                  'linear-gradient(to right, #F4EFE6 0%, rgba(244, 239, 230, 0.84) 30%, rgba(244, 239, 230, 0.28) 68%, rgba(244, 239, 230, 0) 100%)',
               }}
               className="pointer-events-none absolute inset-y-0 left-0 z-[60]"
             />
@@ -795,7 +795,7 @@ export function RotateCardsShowcase({
               style={{
                 width: 'clamp(34px, 14%, 62px)',
                 background:
-                  'linear-gradient(to left, #FFFFFF 0%, rgba(255, 255, 255, 0.84) 30%, rgba(255, 255, 255, 0.28) 68%, rgba(255, 255, 255, 0) 100%)',
+                  'linear-gradient(to left, #F4EFE6 0%, rgba(244, 239, 230, 0.84) 30%, rgba(244, 239, 230, 0.28) 68%, rgba(244, 239, 230, 0) 100%)',
               }}
               className="pointer-events-none absolute inset-y-0 right-0 z-[60]"
             />

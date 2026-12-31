@@ -229,7 +229,7 @@ export function AccountPage() {
 
   if (!customer) {
     return (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <div className="mx-auto max-w-md px-4 store-section">
           <div className="store-card p-7 sm:p-8 space-y-5">
             <div className="space-y-1">
@@ -378,7 +378,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="bg-[var(--white)]">
+    <div className="bg-[var(--ivory)]">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 store-section space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--off-white)] p-6">
           <div className="flex items-center gap-3.5">
@@ -636,7 +636,7 @@ export function TrackOrderPage() {
   const currentStageIdx = order ? Math.max(0, stages.indexOf(order.order_status)) : 0;
 
   return (
-    <div className="bg-[var(--white)]">
+    <div className="bg-[var(--ivory)]">
       <div className="mx-auto max-w-3xl px-4 store-section space-y-8">
         <div className="space-y-2">
           <h1 className="text-3xl font-semibold text-[var(--text)]">Track Order & Request Return</h1>
@@ -796,7 +796,7 @@ export function WishlistPage() {
   }, [wishlistIds]);
 
   return (
-    <div className="bg-[var(--white)]">
+    <div className="bg-[var(--ivory)]">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 store-section space-y-8">
         <div className="border-b border-[var(--border)] pb-4">
           <h1 className="text-3xl font-semibold text-[var(--text)]">Saved Wishlist ({products.length})</h1>
@@ -861,7 +861,7 @@ export function BlogListPage({ slug }: { slug?: string }) {
 
   if (loading) {
     return slug ? (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <div className="mx-auto max-w-3xl px-4 store-section space-y-6">
           <Skeleton className="h-4 w-36" />
           <Skeleton className="h-10 w-3/4" />
@@ -872,7 +872,7 @@ export function BlogListPage({ slug }: { slug?: string }) {
         </div>
       </div>
     ) : (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 store-section space-y-8">
           <div className="border-b border-[var(--border)] pb-4 space-y-2">
             <Skeleton className="h-9 w-56" />
@@ -897,7 +897,7 @@ export function BlogListPage({ slug }: { slug?: string }) {
 
   if (slug && single) {
     return (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <article className="mx-auto max-w-3xl px-4 store-section space-y-8">
           <button type="button" onClick={() => navigate('/blog')} className="text-xs font-medium text-[var(--text)] hover:underline cursor-pointer">
             ← Back to Atelier Journal
@@ -938,7 +938,7 @@ export function BlogListPage({ slug }: { slug?: string }) {
   }
 
   return (
-    <div className="bg-[var(--white)]">
+    <div className="bg-[var(--ivory)]">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 store-section space-y-8">
         <div className="border-b border-[var(--border)] pb-4">
           <h1 className="text-3xl font-semibold text-[var(--text)]">Atelier Journal</h1>
@@ -1136,7 +1136,7 @@ export function StaticContentPage({ slug }: { slug: string }) {
 
   if (!page) {
     return (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <div className="mx-auto max-w-3xl px-4 store-section space-y-6">
           <Skeleton className="h-9 w-64" />
           <Skeleton className="h-12 w-full" />
@@ -1165,7 +1165,7 @@ export function StaticContentPage({ slug }: { slug: string }) {
       };
     });
     return (
-      <div className="bg-[var(--white)]">
+      <div className="bg-[var(--ivory)]">
         <div className="mx-auto max-w-3xl px-4 store-section space-y-8">
           <h1 className="text-3xl font-semibold text-[var(--text)]">{page.title}</h1>
           <Accordion items={qa} />
@@ -1175,7 +1175,7 @@ export function StaticContentPage({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="bg-[var(--white)]">
+    <div className="bg-[var(--ivory)]">
       <div className="mx-auto max-w-3xl px-4 store-section space-y-6">
         <h1 className="text-3xl font-semibold text-[var(--text)] border-b border-[var(--border)] pb-4">{page.title}</h1>
         {showReturnBanner && (
@@ -1192,7 +1192,7 @@ export function StaticContentPage({ slug }: { slug: string }) {
 export function NotFoundPage() {
   const { navigate } = useStore();
   return (
-    <div className="bg-[var(--white)]">
+    <div className="bg-[var(--ivory)]">
       <div className="mx-auto max-w-xl px-4 store-section text-center space-y-4">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-[var(--text-muted)]">404</p>
         <h1 className="text-4xl font-semibold text-[var(--text)]">Page Not Found</h1>

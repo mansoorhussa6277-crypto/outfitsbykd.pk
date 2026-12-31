@@ -51,7 +51,7 @@ export function CartPage() {
 
   if (cart.length === 0) {
     return (
-      <div className="w-full bg-[var(--white)]">
+      <div className="w-full bg-[var(--ivory)]">
         <div className="mx-auto max-w-xl px-4 store-section text-center space-y-4">
           <ShoppingBag className="h-12 w-12 mx-auto text-[var(--text-muted)]" />
           <h1 className="text-3xl font-semibold text-[var(--text)]">Your Shopping Bag is Empty</h1>
@@ -63,7 +63,7 @@ export function CartPage() {
   }
 
   return (
-    <div className="w-full bg-[var(--white)]">
+    <div className="w-full bg-[var(--ivory)]">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 store-section space-y-8">
         <h1 className="text-3xl font-semibold text-[var(--text)]">Shopping Bag</h1>
 
@@ -674,7 +674,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
 
   if (cart.length === 0) {
     return (
-      <div className="w-full bg-[var(--white)]">
+      <div className="w-full bg-[var(--ivory)]">
         <div className="mx-auto max-w-md px-4 store-section text-center space-y-4">
           <h1 className="text-2xl font-semibold text-[var(--text)]">Nothing in Checkout</h1>
           <p className="text-sm text-[var(--text-muted)]">Add items to your shopping bag before proceeding to checkout.</p>
@@ -685,7 +685,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
   }
 
   return (
-    <div className="w-full bg-[var(--white)]">
+    <div className="w-full bg-[var(--ivory)]">
       <div className="mx-auto max-w-[600px] px-4 store-section">
         <div className="flex items-center justify-between border-b border-[var(--border)] pb-4 mb-6">
           <div>
@@ -958,7 +958,7 @@ export function ThankYouPage({ lastOrder }: { lastOrder: any }) {
   const { navigate, currency, settings } = useStore();
   if (!lastOrder) {
     return (
-      <div className="w-full bg-[var(--white)]">
+      <div className="w-full bg-[var(--ivory)]">
         <div className="mx-auto max-w-xl px-4 store-section text-center space-y-4">
           <CheckCircle2 className="h-12 w-12 mx-auto text-[var(--dark)]" />
           <h1 className="text-3xl font-semibold text-[var(--text)]">Thank You for Your Order</h1>
@@ -984,7 +984,7 @@ export function ThankYouPage({ lastOrder }: { lastOrder: any }) {
   );
 
   return (
-    <div className="w-full bg-[var(--white)]">
+    <div className="w-full bg-[var(--ivory)]">
       <div className="mx-auto max-w-2xl px-4 store-section space-y-8">
         <div className="store-card p-8 space-y-6">
           <div className="flex items-start gap-4">
