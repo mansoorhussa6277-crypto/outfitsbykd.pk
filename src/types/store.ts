@@ -75,6 +75,18 @@ export interface Product {
   sales_count?: number;
 }
 
+export interface HeroButton {
+  id: string;
+  text: string;
+  link: string;
+  style?: 'solid' | 'outline';
+  syncWithHeading?: boolean;
+  bgColor?: string;
+  textColor?: string;
+  borderColor?: string;
+  showArrow?: boolean;
+}
+
 export interface HeroSlide {
   id: string;
   visible: boolean;
@@ -94,6 +106,7 @@ export interface HeroSlide {
   subheading: string;
   buttonText: string;
   buttonLink: string;
+  buttons?: HeroButton[];
   secondaryText?: string;
   secondaryLink?: string;
   textAlign: 'left' | 'center' | 'right';

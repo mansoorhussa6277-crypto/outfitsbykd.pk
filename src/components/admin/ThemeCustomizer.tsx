@@ -23,12 +23,15 @@ import {
   createDefaultHeroSlide,
   DEFAULT_HERO_SLIDER,
   getHeroFocalPoint,
+  getHeroSlideButtons,
   hexToRgba,
   normalizeHeroConfig,
   resolveHeroBannerSources,
+  resolveHeroButtonColors,
+  resolveReadableContrast,
 } from '../../utils/themeDefaults';
 import { applyTypographyToDocument, normalizeTypography, type TypographySettings } from '../../utils/typography';
-import type { AnnouncementConfig, HeroSlide, HeroSliderSettings } from '../../types/store';
+import type { AnnouncementConfig, HeroButton, HeroSlide, HeroSliderSettings } from '../../types/store';
 import { AdminBadge, AdminButton, AdminCard, AdminConfirmDialog, AdminInput, AdminSectionHeader } from './AdminUI';
 import { TypographyPanel } from './TypographyPanel';
 
@@ -636,11 +639,27 @@ export function ThemeCustomizer({
                     >
                       {previewSlide.heading}
                     </p>
-                    {previewSlide.buttonText && (
-                      <span className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#1F2937] px-3.5 py-1.5 text-[10px] uppercase tracking-[0.12em] font-semibold text-white">
-                        {previewSlide.buttonText} <ArrowRight className="h-3 w-3" />
-                      </span>
-                    )}
+                    {(() => {
+                      const previewBtns = getHeroSlideButtons(previewSlide).filter((b) => String(b.text || '').trim().length > 0);
+                      if (previewBtns.length === 0) return null;
+                      return (
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          {previewBtns.map((btn) => {
+                            const colors = resolveHeroButtonColors(btn, normalizedText);
+                            return (
+                              <span
+                                key={btn.id}
+                                style={colors}
+                                className="inline-flex items-center gap-1 rounded-lg border px-3.5 py-1.5 text-[10px] uppercase tracking-[0.12em] font-semibold"
+                              >
+                                <span>{btn.text}</span>
+                                {btn.showArrow !== false && <ArrowRight className="h-3 w-3" />}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {sliderSettings.showArrows && previewSlides.length > 1 && (
@@ -1121,28 +1140,14 @@ export function ThemeCustomizer({
               </div>
             </AdminCard>
 
-            {/* Copy & Placement */}
+            {/* Copy, Placement & Buttons */}
             <AdminCard className="lg:col-span-6 p-5 space-y-4">
-              <h3 className="text-sm font-semibold text-[#1F2937]">Slide {activeSlideIdx + 1} Text & Button</h3>
+              <h3 className="text-sm font-semibold text-[#1F2937]">Slide {activeSlideIdx + 1} Text & Buttons</h3>
               <AdminInput
                 label="Heading"
                 value={currentSlide.heading}
                 onChange={(e) => updateSlide({ heading: e.target.value })}
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <AdminInput
-                  label="Button Text"
-                  value={currentSlide.buttonText}
-                  onChange={(e) => updateSlide({ buttonText: e.target.value })}
-                  placeholder="Shop Now"
-                />
-                <AdminInput
-                  label="Button Link"
-                  value={currentSlide.buttonLink}
-                  onChange={(e) => updateSlide({ buttonLink: e.target.value })}
-                  placeholder="/collections/all"
-                />
-              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <div>
@@ -1171,7 +1176,7 @@ export function ThemeCustomizer({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#374151] mb-1">Text Color</label>
+                  <label className="block text-[11px] font-medium text-[#374151] mb-1">Heading Color</label>
                   <input
                     type="color"
                     value={
@@ -1187,6 +1192,247 @@ export function ThemeCustomizer({
                   />
                 </div>
               </div>
+
+              {/* Dynamic Buttons Editor */}
+              {(() => {
+                const effectiveHeadingHex =
+                  !currentSlide.textColor ||
+                  ['#fff', '#ffffff', '#f2efe9', '#faf9f6', '#f7f7f8', '#1f2937'].includes(
+                    String(currentSlide.textColor).trim().toLowerCase()
+                  )
+                    ? '#EAE7E1'
+                    : currentSlide.textColor;
+                const slideButtons = getHeroSlideButtons(currentSlide);
+                const commitButtons = (nextButtons: HeroButton[]) => {
+                  updateSlide({
+                    buttons: nextButtons,
+                    buttonText: nextButtons[0]?.text ?? '',
+                    buttonLink: nextButtons[0]?.link ?? '/collections/all',
+                  });
+                };
+
+                return (
+                  <div className="space-y-3 border-t border-[#E8E8E8] pt-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[#1F2937]">Buttons ({slideButtons.length})</p>
+                        <p className="text-[11px] text-[#6B7280]">
+                          Buttons follow the heading color by default, or customize each button individually.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextBtn: HeroButton = {
+                            id: `btn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            text: slideButtons.length === 0 ? 'Shop Now' : 'View Collection',
+                            link: '/collections/all',
+                            style: slideButtons.length === 0 ? 'solid' : 'outline',
+                            syncWithHeading: true,
+                            showArrow: slideButtons.length === 0,
+                          };
+                          commitButtons([...slideButtons, nextBtn]);
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#1F2937] bg-[#1F2937] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#374151] cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Button</span>
+                      </button>
+                    </div>
+
+                    {slideButtons.length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-[#E8E8E8] bg-[#F7F7F8] px-3 py-4 text-center text-xs text-[#6B7280]">
+                        No buttons on this slide. Click <strong className="text-[#1F2937]">Add Button</strong> to add one.
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {slideButtons.map((btn, bi) => {
+                          const patchBtn = (patch: Partial<HeroButton>) => {
+                            commitButtons(slideButtons.map((b, idx) => (idx === bi ? { ...b, ...patch } : b)));
+                          };
+                          const followHeading = btn.syncWithHeading !== false;
+                          const resolvedPreview = resolveHeroButtonColors(btn, effectiveHeadingHex);
+
+                          return (
+                            <div
+                              key={btn.id}
+                              className="rounded-lg border border-[#E8E8E8] bg-[#F7F7F8] p-3 space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-[#1F2937]">
+                                  Button {bi + 1}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                  {bi > 0 && (
+                                    <button
+                                      type="button"
+                                      aria-label="Move button up"
+                                      onClick={() => {
+                                        const arr = [...slideButtons];
+                                        [arr[bi - 1], arr[bi]] = [arr[bi], arr[bi - 1]];
+                                        commitButtons(arr);
+                                      }}
+                                      className="rounded border border-[#E8E8E8] bg-white p-1 text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
+                                    >
+                                      <ArrowUp className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                  {bi < slideButtons.length - 1 && (
+                                    <button
+                                      type="button"
+                                      aria-label="Move button down"
+                                      onClick={() => {
+                                        const arr = [...slideButtons];
+                                        [arr[bi + 1], arr[bi]] = [arr[bi], arr[bi + 1]];
+                                        commitButtons(arr);
+                                      }}
+                                      className="rounded border border-[#E8E8E8] bg-white p-1 text-[#6B7280] hover:text-[#1F2937] cursor-pointer"
+                                    >
+                                      <ArrowDown className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    aria-label="Delete button"
+                                    onClick={() => commitButtons(slideButtons.filter((_, idx) => idx !== bi))}
+                                    className="rounded border border-[#FECACA] bg-white p-1 text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <AdminInput
+                                  label="Button Text"
+                                  value={btn.text}
+                                  onChange={(e) => patchBtn({ text: e.target.value })}
+                                  placeholder="Shop Now"
+                                />
+                                <AdminInput
+                                  label="Button Link"
+                                  value={btn.link}
+                                  onChange={(e) => patchBtn({ link: e.target.value })}
+                                  placeholder="/collections/all"
+                                />
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#374151]">
+                                <div className="inline-flex rounded-md border border-[#E8E8E8] bg-white p-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => patchBtn({ style: 'solid' })}
+                                    className={`rounded px-2 py-1 font-medium cursor-pointer ${
+                                      btn.style !== 'outline' ? 'bg-[#1F2937] text-white' : 'text-[#6B7280]'
+                                    }`}
+                                  >
+                                    Solid
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => patchBtn({ style: 'outline' })}
+                                    className={`rounded px-2 py-1 font-medium cursor-pointer ${
+                                      btn.style === 'outline' ? 'bg-[#1F2937] text-white' : 'text-[#6B7280]'
+                                    }`}
+                                  >
+                                    Outline
+                                  </button>
+                                </div>
+
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={btn.showArrow !== false}
+                                    onChange={(e) => patchBtn({ showArrow: e.target.checked })}
+                                    className="accent-[#1F2937]"
+                                  />
+                                  <span>Show arrow</span>
+                                </label>
+
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={followHeading}
+                                    onChange={(e) => {
+                                      if (e.target.checked) {
+                                        patchBtn({ syncWithHeading: true });
+                                      } else {
+                                        patchBtn({
+                                          syncWithHeading: false,
+                                          bgColor: btn.bgColor || effectiveHeadingHex,
+                                          textColor:
+                                            btn.textColor ||
+                                            (btn.style === 'outline'
+                                              ? effectiveHeadingHex
+                                              : resolveReadableContrast(effectiveHeadingHex)),
+                                          borderColor: btn.borderColor || effectiveHeadingHex,
+                                        });
+                                      }
+                                    }}
+                                    className="accent-[#1F2937]"
+                                  />
+                                  <span>Follow heading color</span>
+                                </label>
+                              </div>
+
+                              {!followHeading && (
+                                <div className="grid grid-cols-3 gap-2 pt-1">
+                                  <div>
+                                    <label className="block text-[10px] font-medium text-[#6B7280] mb-1">
+                                      Background
+                                    </label>
+                                    <input
+                                      type="color"
+                                      disabled={btn.style === 'outline'}
+                                      value={
+                                        btn.bgColor && btn.bgColor.startsWith('#')
+                                          ? btn.bgColor
+                                          : effectiveHeadingHex
+                                      }
+                                      onChange={(e) => patchBtn({ bgColor: e.target.value })}
+                                      className="h-[32px] w-full rounded border border-[#E8E8E8] bg-white cursor-pointer disabled:opacity-40"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10px] font-medium text-[#6B7280] mb-1">
+                                      Text
+                                    </label>
+                                    <input
+                                      type="color"
+                                      value={
+                                        btn.textColor && btn.textColor.startsWith('#')
+                                          ? btn.textColor
+                                          : resolvedPreview.color
+                                      }
+                                      onChange={(e) => patchBtn({ textColor: e.target.value })}
+                                      className="h-[32px] w-full rounded border border-[#E8E8E8] bg-white cursor-pointer"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10px] font-medium text-[#6B7280] mb-1">
+                                      Border
+                                    </label>
+                                    <input
+                                      type="color"
+                                      value={
+                                        btn.borderColor && btn.borderColor.startsWith('#')
+                                          ? btn.borderColor
+                                          : resolvedPreview.borderColor
+                                      }
+                                      onChange={(e) => patchBtn({ borderColor: e.target.value })}
+                                      className="h-[32px] w-full rounded border border-[#E8E8E8] bg-white cursor-pointer"
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </AdminCard>
           </div>
 

@@ -224,60 +224,20 @@
   animation: heroSlowZoom 8s ease-out forwards;
 }
 
-/* Step 1: Subtle GPU-only 3D tilt & layered depth for the Hero banner */
-.hero-3d-stage {
-  --hero-tx: 0;
-  --hero-ty: 0;
-  perspective: 1200px;
+/* Flat responsive Hero banner stage (matches real mobile image aspect ratio) */
+.hero-banner-stage {
+  min-height: clamp(280px, var(--hero-mob-h, min(var(--hero-h-mobile), 60svh)), 78svh);
 }
 
-.hero-3d-plane {
-  transform-style: preserve-3d;
-  transform: perspective(1200px) rotateX(calc(var(--hero-ty, 0) * -2deg)) rotateY(calc(var(--hero-tx, 0) * 2.5deg));
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.hero-3d-stage.is-tilting .hero-3d-plane,
-.hero-3d-stage.is-tilting .hero-3d-bg,
-.hero-3d-stage.is-tilting .hero-3d-content {
-  transition: transform 110ms ease-out;
-}
-
-.hero-3d-bg {
-  transform: translate3d(0px, 0px, 0px) scale(1);
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-.hero-3d-stage.is-tilting .hero-3d-bg {
-  transform: translate3d(calc(var(--hero-tx, 0) * -8px), calc(var(--hero-ty, 0) * -6px), 0) scale(1.028);
-}
-
-.hero-3d-content {
-  transform: translate3d(calc(var(--hero-tx, 0) * 9px), calc(var(--hero-ty, 0) * 6px), 0);
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-@media (max-width: 767px) {
-  .hero-3d-plane {
-    transform: perspective(900px) rotateX(calc(var(--hero-ty, 0) * -1.4deg)) rotateY(calc(var(--hero-tx, 0) * 1.8deg));
-  }
-  .hero-3d-stage.is-tilting .hero-3d-bg {
-    transform: translate3d(calc(var(--hero-tx, 0) * -5px), calc(var(--hero-ty, 0) * -4px), 0) scale(1.022);
-  }
-  .hero-3d-content {
-    transform: translate3d(calc(var(--hero-tx, 0) * 6px), calc(var(--hero-ty, 0) * 4px), 0);
+@media (min-width: 768px) {
+  .hero-banner-stage {
+    min-height: var(--hero-h-tablet);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero-3d-plane,
-  .hero-3d-bg,
-  .hero-3d-content {
-    transform: none !important;
-    transition: none !important;
-    will-change: auto !important;
+@media (min-width: 1024px) {
+  .hero-banner-stage {
+    min-height: var(--hero-h-desktop);
   }
 }
 

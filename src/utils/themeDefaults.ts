@@ -1,4 +1,4 @@
-import type { HeroSlide, HeroSliderSettings, HomepageSection } from '../types/store';
+import type { HeroButton, HeroSlide, HeroSliderSettings, HomepageSection } from '../types/store';
 
 export const DEFAULT_HERO_SLIDER: HeroSliderSettings = {
   autoplay: true,
@@ -168,6 +168,19 @@ export function normalizeHeroConfig(section?: Partial<HomepageSection> | null): 
             : content.ctaUrl !== undefined && content.ctaUrl !== null
             ? String(content.ctaUrl)
             : '/collections/all',
+        buttons: Array.isArray(s.buttons)
+          ? s.buttons.map((b: any, bi: number): HeroButton => ({
+              id: String(b?.id || `btn-${i + 1}-${bi + 1}`),
+              text: String(b?.text ?? ''),
+              link: String(b?.link ?? '/collections/all'),
+              style: b?.style === 'outline' ? 'outline' : 'solid',
+              syncWithHeading: b?.syncWithHeading !== false,
+              bgColor: typeof b?.bgColor === 'string' && b.bgColor.trim() ? b.bgColor.trim() : undefined,
+              textColor: typeof b?.textColor === 'string' && b.textColor.trim() ? b.textColor.trim() : undefined,
+              borderColor: typeof b?.borderColor === 'string' && b.borderColor.trim() ? b.borderColor.trim() : undefined,
+              showArrow: b?.showArrow !== false,
+            }))
+          : undefined,
         secondaryText: '',
         secondaryLink: '',
         textAlign: 'left',
@@ -211,6 +224,84 @@ function clampNum(val: unknown, min: number, max: number, fallback: number): num
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
+}
+
+export function resolveReadableContrast(hex: string): string {
+  const clean = String(hex || '').trim().replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean.length >= 6
+      ? clean.slice(0, 6)
+      : '';
+  if (!/^[0-9a-f]{6}$/i.test(full)) return '#171717';
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  return lum > 0.56 ? '#171717' : '#FFFFFF';
+}
+
+export function getHeroSlideButtons(slide?: Partial<HeroSlide> | null): HeroButton[] {
+  if (!slide) return [];
+  if (Array.isArray(slide.buttons)) {
+    return slide.buttons;
+  }
+  const out: HeroButton[] = [];
+  if (slide.buttonText) {
+    out.push({
+      id: `${slide.id || 'slide'}-btn-1`,
+      text: String(slide.buttonText),
+      link: String(slide.buttonLink || '/collections/all'),
+      style: 'solid',
+      syncWithHeading: true,
+      showArrow: true,
+    });
+  }
+  if (slide.secondaryText) {
+    out.push({
+      id: `${slide.id || 'slide'}-btn-2`,
+      text: String(slide.secondaryText),
+      link: String(slide.secondaryLink || '/collections/all'),
+      style: 'outline',
+      syncWithHeading: true,
+      showArrow: false,
+    });
+  }
+  return out;
+}
+
+export function resolveHeroButtonColors(
+  btn: HeroButton,
+  headingColor: string
+): { backgroundColor: string; borderColor: string; color: string } {
+  const safeHeading = headingColor || '#EAE7E1';
+  const isOutline = btn.style === 'outline';
+  if (btn.syncWithHeading !== false) {
+    if (isOutline) {
+      return {
+        backgroundColor: 'transparent',
+        borderColor: safeHeading,
+        color: safeHeading,
+      };
+    }
+    return {
+      backgroundColor: safeHeading,
+      borderColor: safeHeading,
+      color: resolveReadableContrast(safeHeading),
+    };
+  }
+  const bg = isOutline ? 'transparent' : btn.bgColor || safeHeading;
+  const border = btn.borderColor || (isOutline ? btn.textColor || safeHeading : bg);
+  const text = btn.textColor || (isOutline ? border : resolveReadableContrast(bg));
+  return {
+    backgroundColor: bg,
+    borderColor: border,
+    color: text,
+  };
 }
 
 export function getHeroFocalPoint(

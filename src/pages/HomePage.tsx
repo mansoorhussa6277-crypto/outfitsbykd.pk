@@ -2,7 +2,13 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { ArrowRight, ChevronLeft, ChevronRight, MessageCircle, RotateCcw, Truck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { apiFetch } from '../utils/api';
-import { getHeroFocalPoint, normalizeHeroConfig, resolveHeroBannerSources } from '../utils/themeDefaults';
+import {
+  getHeroFocalPoint,
+  getHeroSlideButtons,
+  normalizeHeroConfig,
+  resolveHeroBannerSources,
+  resolveHeroButtonColors,
+} from '../utils/themeDefaults';
 import { getReturnDays } from '../utils/returnPolicy';
 import { buildImageSrcSet, optimizeImageUrl } from '../utils/imageOptimize';
 import { Button, ProductCard, ProductCardSkeleton, ProductImage, RatingStars, Skeleton, Tabs, isBagKeyword, isFootwearImageUrl, isFootwearKeyword, resolveCleanProductImageUrl } from '../components/ui/DesignSystem';
@@ -97,47 +103,34 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
   }>({ currentIdx: 0, prevIdx: null, direction: 'next', animKey: 0 });
   const [preloadOthers, setPreloadOthers] = useState(false);
   const [heroInView, setHeroInView] = useState(true);
+  const [mobileAspectById, setMobileAspectById] = useState<Record<string, number>>({});
   const heroRef = useRef<HTMLElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const tiltRafRef = useRef<number | null>(null);
 
-  const setHeroTilt = useCallback((nx: number, ny: number, active: boolean) => {
-    const el = heroRef.current;
-    if (!el) return;
-    if (tiltRafRef.current) cancelAnimationFrame(tiltRafRef.current);
-    tiltRafRef.current = requestAnimationFrame(() => {
-      el.style.setProperty('--hero-tx', nx.toFixed(4));
-      el.style.setProperty('--hero-ty', ny.toFixed(4));
-      el.classList.toggle('is-tilting', active);
-    });
+  const recordMobileAspect = useCallback((slideId: string, img: HTMLImageElement | null) => {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    const rawRatio = img.naturalWidth / img.naturalHeight;
+    if (!Number.isFinite(rawRatio) || rawRatio <= 0) return;
+    const clampedRatio = Math.max(0.56, Math.min(1.8, rawRatio));
+    setMobileAspectById((prev) =>
+      prev[slideId] && Math.abs(prev[slideId] - clampedRatio) < 0.01
+        ? prev
+        : { ...prev, [slideId]: clampedRatio }
+    );
   }, []);
-
-  const updateHeroTiltFromPoint = useCallback(
-    (clientX: number, clientY: number) => {
-      const el = heroRef.current;
-      if (!el) return;
-      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-        return;
-      }
-      const rect = el.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width - 0.5) * 2));
-      const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height - 0.5) * 2));
-      setHeroTilt(nx, ny, true);
-    },
-    [setHeroTilt]
-  );
-
-  const resetHeroTilt = useCallback(() => {
-    setHeroTilt(0, 0, false);
-  }, [setHeroTilt]);
 
   useEffect(() => {
-    return () => {
-      if (tiltRafRef.current) cancelAnimationFrame(tiltRafRef.current);
-    };
-  }, []);
+    const el = heroRef.current;
+    if (!el) return;
+    const imgs = el.querySelectorAll<HTMLImageElement>('img[data-mobile-slide-id]');
+    imgs.forEach((img) => {
+      if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        const sid = img.getAttribute('data-mobile-slide-id');
+        if (sid) recordMobileAspect(sid, img);
+      }
+    });
+  }, [activeSlides.length, recordMobileAspect]);
 
   useEffect(() => {
     const el = heroRef.current;
@@ -235,6 +228,12 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
 
   if (activeSlides.length === 0) return null;
 
+  const currentSlideForRatio = activeSlides[slideIdx];
+  const currentMobileRatio = currentSlideForRatio ? mobileAspectById[currentSlideForRatio.id] : undefined;
+  const mobileHeightCss = currentMobileRatio
+    ? `${Math.round((100 / currentMobileRatio) * 10) / 10}vw`
+    : undefined;
+
   return (
     <section
       ref={heroRef}
@@ -243,23 +242,15 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           ['--hero-h-mobile' as any]: `${slider.heightMobileVh}svh`,
           ['--hero-h-tablet' as any]: `${slider.heightTabletVh}svh`,
           ['--hero-h-desktop' as any]: `${slider.heightDesktopVh}svh`,
+          ...(mobileHeightCss ? { ['--hero-mob-h' as any]: mobileHeightCss } : {}),
         } as React.CSSProperties
       }
-      className="hero-3d-stage relative w-full overflow-hidden bg-[var(--off-white)] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[var(--border)]"
-      onMouseMove={(e) => updateHeroTiltFromPoint(e.clientX, e.clientY)}
-      onMouseLeave={resetHeroTilt}
+      className="hero-banner-stage relative w-full overflow-hidden bg-[var(--off-white)] select-none border-b border-[var(--border)]"
       onTouchStart={(e) => {
         const t = e.touches[0];
         touchStartX.current = t?.clientX ?? null;
-        if (t) updateHeroTiltFromPoint(t.clientX, t.clientY);
       }}
-      onTouchMove={(e) => {
-        const t = e.touches[0];
-        if (t) updateHeroTiltFromPoint(t.clientX, t.clientY);
-      }}
-      onTouchCancel={resetHeroTilt}
       onTouchEnd={(e) => {
-        resetHeroTilt();
         if (touchStartX.current === null || activeSlides.length <= 1) return;
         const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
         const delta = endX - touchStartX.current;
@@ -321,8 +312,8 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
             aria-hidden={!isCurrent}
             className={`absolute inset-0 flex ${verticalClass} overflow-hidden ${slideMotionClass}`}
           >
-            {/* Background image depth plane */}
-            <div className="hero-3d-bg absolute inset-0 overflow-hidden">
+            {/* Background image layer */}
+            <div className="absolute inset-0 overflow-hidden">
             {/* Desktop / PC hero image ONLY with independent PC focal point */}
             {displayDesktop ? (
               <img
@@ -352,7 +343,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
               />
             )}
 
-            {/* Mobile hero image ONLY with independent Mobile focal point */}
+            {/* Mobile hero image ONLY — fills cleanly at its real aspect ratio with independent Mobile focal point */}
             {displayMobile ? (
               <img
                 src={optimizeImageUrl(displayMobile, 768)}
@@ -365,14 +356,10 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 decoding={idx === 0 ? 'sync' : 'async'}
                 fetchPriority={idx === 0 ? 'high' : 'auto'}
                 referrerPolicy="no-referrer"
-                style={
-                  slide.fit === 'cover'
-                    ? { objectPosition: `${mobileFocal.x}% ${mobileFocal.y}%` }
-                    : undefined
-                }
-                className={`block md:hidden absolute inset-0 h-full w-full ${
-                  isCurrent ? 'hero-slow-zoom ' : ''
-                }${slide.fit === 'contain' ? 'object-contain bg-[var(--off-white)]' : 'object-cover'}`}
+                data-mobile-slide-id={slide.id}
+                onLoad={(e) => recordMobileAspect(slide.id, e.currentTarget)}
+                style={{ objectPosition: `${mobileFocal.x}% ${mobileFocal.y}%` }}
+                className="block md:hidden absolute inset-0 h-full w-full object-cover"
               />
             ) : (
               <div
@@ -382,10 +369,10 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
             )}
             </div>
 
-            {/* Slide Content (floating depth plane) */}
-            <div className="hero-3d-plane relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
+            {/* Slide Content */}
+            <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 md:px-[24px] lg:px-12">
               <div
-                className="hero-3d-content flex flex-col items-start text-left gap-4 sm:gap-5 max-w-2xl mr-auto ml-0"
+                className="flex flex-col items-start text-left gap-4 sm:gap-5 max-w-2xl mr-auto ml-0"
                 style={{ color: effectiveTextColor }}
               >
                 {idx === 0 ? (
@@ -409,19 +396,30 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                     {slide.heading}
                   </h2>
                 )}
-                {slide.buttonText && (
-                  <div className="flex flex-wrap items-center justify-start pt-1">
-                    <button
-                      type="button"
-                      tabIndex={isCurrent ? 0 : -1}
-                      onClick={() => navigate(slide.buttonLink || '/shop')}
-                      className="inline-flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--ivory)] bg-[var(--ivory)] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--espresso)] hover:bg-[var(--white)] transition-colors duration-200 cursor-pointer"
-                    >
-                      <span>{slide.buttonText}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                )}
+                {(() => {
+                  const slideButtons = getHeroSlideButtons(slide).filter((b) => String(b.text || '').trim().length > 0);
+                  if (slideButtons.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center justify-start gap-3 pt-1">
+                      {slideButtons.map((btn) => {
+                        const btnColors = resolveHeroButtonColors(btn, effectiveTextColor);
+                        return (
+                          <button
+                            key={btn.id}
+                            type="button"
+                            tabIndex={isCurrent ? 0 : -1}
+                            onClick={() => navigate(btn.link || '/shop')}
+                            style={btnColors}
+                            className="inline-flex items-center gap-2.5 rounded-[var(--radius)] border px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] hover:opacity-90 transition-opacity duration-200 cursor-pointer"
+                          >
+                            <span>{btn.text}</span>
+                            {btn.showArrow !== false && <ArrowRight className="h-4 w-4" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
