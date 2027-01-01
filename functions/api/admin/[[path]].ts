@@ -1,10 +1,3 @@
-import {
-  handleAiCancel,
-  handleAiChat,
-  handleAiConfirm,
-  handleAiRollback,
-  isAiConfigured,
-} from '../../_lib/aiEditor';
 import { hashPassword, recordAudit, requireStaff, signToken, verifyPassword, verifySecretEqual } from '../../_lib/auth';
 import {
   extractProductColors,
@@ -3167,79 +3160,6 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
       reason: String(body.reason || 'manual_adjustment'),
     });
     return json({ ok: true, id: vid, stock_quantity: nextQty, product_stock: productStock }, 200, {}, ctx.request);
-  }
-
-  // --- AI Website Editor Live Routes ---
-  if (sub === 'ai/status' && method === 'GET') {
-    const configured = isAiConfigured(ctx.env);
-    return json(
-      {
-        ok: true,
-        aiConfigured: configured,
-        admin: { name: staff.name, email: staff.email, role: staff.role },
-        message: configured
-          ? 'AI Website Editor is active and ready.'
-          : 'Add MY_GEMINI_KEY in Settings > Secrets (or Cloudflare Worker Variables & Secrets) to enable AI Website Editor.',
-      },
-      200,
-      {},
-      ctx.request
-    );
-  }
-  if (sub === 'ai/usage' && method === 'GET') {
-    const monthKey = new Date().toISOString().slice(0, 7);
-    const [aiSettings, logs] = await Promise.all([
-      safeRows<any>(db.from('ai_settings').select('*').eq('id', 1).limit(1)),
-      safeRows<any>(db.from('ai_usage_logs').select('*').eq('month_key', monthKey)),
-    ]);
-    const monthlyBudgetUsd = Number(aiSettings[0]?.monthly_budget_usd ?? 5.0);
-    const inputTokens = logs.reduce((s, l) => s + Number(l.input_tokens || 0), 0);
-    const outputTokens = logs.reduce((s, l) => s + Number(l.output_tokens || 0), 0);
-    const spentUsd = logs.reduce((s, l) => s + Number(l.estimated_cost_usd || 0), 0);
-    return json(
-      {
-        month: monthKey,
-        requestsCount: logs.length,
-        inputTokens,
-        outputTokens,
-        spentUsd,
-        monthlyBudgetUsd,
-      },
-      200,
-      {},
-      ctx.request
-    );
-  }
-  if (sub === 'ai/usage/budget' && method === 'POST') {
-    if (staff.role !== 'owner' && staff.role !== 'manager') {
-      return errorJson('Only owners or managers can update the AI budget.', 403, ctx.request);
-    }
-    const body = await readJsonBody<{ monthlyBudgetUsd?: number }>(ctx.request);
-    const budget = Math.max(0.5, Number(body.monthlyBudgetUsd || 5.0));
-    await mustExec(
-      db.from('ai_settings').upsert({ id: 1, monthly_budget_usd: budget, updated_by: staff.email, updated_at: new Date().toISOString() }, { onConflict: 'id' })
-    );
-    return json({ ok: true, monthlyBudgetUsd: budget }, 200, {}, ctx.request);
-  }
-  if (sub === 'ai/chat' && method === 'POST') {
-    const body = await readJsonBody<{ message?: string; recentTurns?: Array<{ role: string; content: string }> }>(ctx.request);
-    const result = await handleAiChat(ctx.env, db, staff, body);
-    return json(result, 200, {}, ctx.request);
-  }
-  if (sub === 'ai/confirm' && method === 'POST') {
-    const body = await readJsonBody<{ proposalToken?: string; commandText?: string; language?: string; confirmDangerous?: boolean }>(ctx.request);
-    const result = await handleAiConfirm(ctx.env, db, staff, body);
-    return json(result, 200, {}, ctx.request);
-  }
-  if (sub === 'ai/cancel' && method === 'POST') {
-    const body = await readJsonBody<{ proposalToken?: string; language?: string }>(ctx.request);
-    const result = await handleAiCancel(ctx.env, staff, body);
-    return json(result, 200, {}, ctx.request);
-  }
-  if ((sub === 'ai/undo' || (parts[0] === 'ai' && parts[1] === 'rollback')) && method === 'POST') {
-    const body = await readJsonBody<{ rollbackToken?: string; language?: string }>(ctx.request);
-    const result = await handleAiRollback(ctx.env, db, staff, body);
-    return json(result, 200, {}, ctx.request);
   }
 
   return errorJson(`Admin route not found: ${method} /api/admin/${sub}`, 404, ctx.request);

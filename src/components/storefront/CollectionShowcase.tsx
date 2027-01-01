@@ -75,11 +75,11 @@ const BAG_DIMS = {
   desktop: { boxWidth: 196, boxHeight: 134, sideWidth: 28, mouthHeight: 16 },
 } as const;
 
-const CARD_WIDTH: Record<ViewportTier, number> = { mobile: 158, tablet: 192, desktop: 224 };
+const CARD_WIDTH: Record<ViewportTier, number> = { mobile: 184, tablet: 228, desktop: 272 };
 const SIDE_SCALE_X: Record<ViewportTier, number> = { mobile: 0.44, tablet: 0.48, desktop: 0.50 };
 const OPEN_SCALE: Record<ViewportTier, number> = { mobile: 1.09, tablet: 1.14, desktop: 1.19 };
-const MAX_STEP_X: Record<ViewportTier, number> = { mobile: 36, tablet: 46, desktop: 54 };
-const MIN_STEP_X: Record<ViewportTier, number> = { mobile: 22, tablet: 28, desktop: 34 };
+const MAX_STEP_X: Record<ViewportTier, number> = { mobile: 40, tablet: 54, desktop: 64 };
+const MIN_STEP_X: Record<ViewportTier, number> = { mobile: 24, tablet: 32, desktop: 40 };
 const CLEAR_GAP_PX: Record<ViewportTier, number> = { mobile: 10, tablet: 14, desktop: 18 };
 
 const ROD_Y = 26;
@@ -544,7 +544,7 @@ export function CollectionShowcase({
   const cardWidth = CARD_WIDTH[viewportTier];
   const cardHeight = Math.round((cardWidth * 4) / 3);
   const hookOffsetY = Math.round(cardHeight * HOOK_TOP_RATIO);
-  const stageHeight = cardHeight + 100;
+  const stageHeight = Math.round(cardHeight * OPEN_SCALE[viewportTier]) + 72;
 
   // Dynamic tight boutique rack geometry (fixed, zero sliding, guaranteed no clipping or overlap)
   const rackLayout = useMemo(() => {

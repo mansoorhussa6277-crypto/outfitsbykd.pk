@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  BarChart3,
   Check,
   Clock,
   Copy,
@@ -67,7 +66,6 @@ import { AdminShowcaseManager } from '../components/admin/AdminShowcaseManager';
 import { AdminCategoriesManager } from '../components/admin/AdminCategoriesManager';
 import { AdminOrdersManager } from '../components/admin/AdminOrdersManager';
 import { ThemeCustomizer } from '../components/admin/ThemeCustomizer';
-import { AiWebsiteEditor } from '../components/admin/AiWebsiteEditor';
 
 class AdminTabErrorBoundary extends React.Component<
   { tabKey: string; onReset?: () => void; children: React.ReactNode },
@@ -131,8 +129,7 @@ type AdminTab =
   | 'reviews'
   | 'marketing'
   | 'typography'
-  | 'theme'
-  | 'ai-editor';
+  | 'theme';
 
 const ADMIN_TAB_SET = new Set<AdminTab>([
   'dashboard',
@@ -151,7 +148,6 @@ const ADMIN_TAB_SET = new Set<AdminTab>([
   'marketing',
   'typography',
   'theme',
-  'ai-editor',
 ]);
 
 function parseAdminTabFromPath(rawPath: string): AdminTab {
@@ -736,14 +732,10 @@ export function AdminPage() {
     { id: 'marketing', label: 'Marketing', icon: Mail },
     { id: 'typography', label: 'Typography', icon: Type },
     { id: 'theme', label: 'Theme & Sections', icon: Palette },
-    ...(staff.role === 'owner' || staff.role === 'manager'
-      ? [{ id: 'ai-editor' as AdminTab, label: 'AI Website Editor', icon: BarChart3 }]
-      : []),
   ];
 
   const allNav = [...primaryNav, ...secondaryNav];
   const currentTitle = allNav.find((n) => n.id === tab)?.label || 'Admin';
-  const isAiEditorTab = tab === 'ai-editor';
 
   const selectTab = (next: AdminTab) => {
     setTab(next);
@@ -1060,18 +1052,10 @@ export function AdminPage() {
         {/* Independent Scrollable Detail Board */}
         <div
           ref={mainScrollRef}
-          className={`flex-1 min-h-0 flex flex-col print:overflow-visible ${
-            isAiEditorTab ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain pb-20 lg:pb-8'
-          }`}
+          className="flex-1 min-h-0 flex flex-col print:overflow-visible overflow-y-auto overscroll-contain pb-20 lg:pb-8"
         >
         {/* Page Container */}
-        <div
-          className={
-            isAiEditorTab
-              ? 'flex-1 min-h-0 flex flex-col w-full max-w-[1440px] mx-auto px-2 sm:px-6 pt-3 pb-2'
-              : 'p-4 sm:p-6 lg:p-8 max-w-[1340px] w-full mx-auto space-y-6'
-          }
-        >
+        <div className="p-4 sm:p-6 lg:p-8 max-w-[1340px] w-full mx-auto space-y-6">
           {tabError && (
             <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
@@ -3887,28 +3871,16 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 15. AI WEBSITE EDITOR */}
-          {tab === 'ai-editor' && (staff.role === 'owner' || staff.role === 'manager') && (
-            <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-[#E8E8E8] bg-white text-[#1F2937] overflow-hidden p-2 sm:p-4">
-              <AiWebsiteEditor
-                staffRole={staff.role}
-                onOpenSettings={() => selectTab('settings')}
-                onStoreMutated={refreshBootstrap}
-                showToast={showToast}
-              />
-            </div>
-          )}
           </AdminTabErrorBoundary>
         </div>
         </div>
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      {!isAiEditorTab && (
-        <nav
-          aria-label="Mobile admin navigation"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#E8E8E8] bg-white px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 no-print"
-        >
+      <nav
+        aria-label="Mobile admin navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#E8E8E8] bg-white px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 no-print"
+      >
           {[
             { id: 'dashboard' as AdminTab, label: 'Home', icon: LayoutGrid },
             { id: 'products' as AdminTab, label: 'Products', icon: Package },
@@ -3945,7 +3917,6 @@ export function AdminPage() {
             <span>More</span>
           </button>
         </nav>
-      )}
 
       {/* COLLECTION EDITOR MODAL */}
       <AdminModal

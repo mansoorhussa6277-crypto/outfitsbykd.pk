@@ -9,11 +9,6 @@ export interface Env {
   SESSION_SECRET?: string;
   ADMIN_PASSCODE?: string;
   APP_URL?: string;
-  GEMINI_API_KEY?: string;
-  MY_GEMINI_KEY?: string;
-  GOOGLE_API_KEY?: string;
-  GOOGLE_GENAI_API_KEY?: string;
-  AI_MONTHLY_BUDGET_USD?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   EMAIL_REPLY_TO?: string;
