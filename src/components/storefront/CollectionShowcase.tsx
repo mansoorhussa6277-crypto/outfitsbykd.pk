@@ -2307,7 +2307,7 @@ export function CollectionShowcase({
         onPointerLeave={handleStageLeave}
         onClick={handleStageClick}
         style={{ height: `${stageHeight}px` }}
-        className="product-stage relative z-10 w-full cursor-pointer overflow-hidden touch-pan-y select-none"
+        className="relative z-10 w-full cursor-pointer overflow-hidden touch-pan-y select-none"
       >
         {/* Soft left-cast depth shadow behind the packed garment row (matches reference image) */}
         <div

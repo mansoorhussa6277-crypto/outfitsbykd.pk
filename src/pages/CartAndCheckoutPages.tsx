@@ -263,7 +263,12 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
   );
 
   useEffect(() => {
-    if (selectedZone && selectedZone.province !== 'All Provinces') {
+    if (
+      selectedZone &&
+      selectedZone.province &&
+      selectedZone.province !== 'All Provinces' &&
+      selectedZone.province !== 'Pakistan'
+    ) {
       setProvince(selectedZone.province);
     }
   }, [selectedZone]);
@@ -772,6 +777,7 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
               placeholder="House 14, Street 6, DHA Phase 5"
             />
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <Input label="Province" required value={province} onChange={(e) => setProvince(e.target.value)} />
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-[var(--text)]">City</label>
                 <select
@@ -786,7 +792,6 @@ export function CheckoutPage({ onOrderComplete }: { onOrderComplete: (order: any
                   ))}
                 </select>
               </div>
-              <Input label="Province" required value={province} onChange={(e) => setProvince(e.target.value)} />
               <div className="col-span-2 sm:col-span-1">
                 <Input label="Postal Code" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="54000" />
               </div>

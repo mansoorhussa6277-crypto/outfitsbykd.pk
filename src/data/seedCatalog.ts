@@ -72,7 +72,6 @@ export const SEED_SETTINGS: SiteSettings = {
     instructions: 'Transfer the total amount and enter your Transaction ID or upload screenshot to confirm.',
   },
   gateway_mode: 'coming_soon',
-  navy_theme_enabled: false,
 };
 
 export const SEED_MENUS: { header: MenuItem[]; footerShop: MenuItem[]; footerHelp: MenuItem[] } = {

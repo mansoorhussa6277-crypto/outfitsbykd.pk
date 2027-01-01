@@ -245,7 +245,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
           ['--hero-h-desktop' as any]: `${slider.heightDesktopVh}svh`,
         } as React.CSSProperties
       }
-      className="hero-3d-stage relative w-full overflow-hidden bg-[var(--espresso)] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[var(--border)]"
+      className="hero-3d-stage relative w-full overflow-hidden bg-[var(--off-white)] min-h-[var(--hero-h-mobile)] md:min-h-[var(--hero-h-tablet)] lg:min-h-[var(--hero-h-desktop)] select-none border-b border-[var(--border)]"
       onMouseMove={(e) => updateHeroTiltFromPoint(e.clientX, e.clientY)}
       onMouseLeave={resetHeroTilt}
       onTouchStart={(e) => {
@@ -343,11 +343,11 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 }
                 className={`hidden md:block absolute inset-0 h-full w-full ${
                   isCurrent ? 'hero-slow-zoom ' : ''
-                }${slide.fit === 'contain' ? 'object-contain bg-[var(--espresso)]' : 'object-cover'}`}
+                }${slide.fit === 'contain' ? 'object-contain bg-[var(--off-white)]' : 'object-cover'}`}
               />
             ) : (
               <div
-                className="hidden md:block absolute inset-0 h-full w-full bg-[var(--espresso)]"
+                className="hidden md:block absolute inset-0 h-full w-full bg-[var(--off-white)]"
                 aria-hidden="true"
               />
             )}
@@ -372,11 +372,11 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                 }
                 className={`block md:hidden absolute inset-0 h-full w-full ${
                   isCurrent ? 'hero-slow-zoom ' : ''
-                }${slide.fit === 'contain' ? 'object-contain bg-[var(--espresso)]' : 'object-cover'}`}
+                }${slide.fit === 'contain' ? 'object-contain bg-[var(--off-white)]' : 'object-cover'}`}
               />
             ) : (
               <div
-                className="block md:hidden absolute inset-0 h-full w-full bg-[var(--espresso)]"
+                className="block md:hidden absolute inset-0 h-full w-full bg-[var(--off-white)]"
                 aria-hidden="true"
               />
             )}
@@ -415,7 +415,7 @@ function HeroBannerSlider({ section, navigate }: { section: HomepageSection; nav
                       type="button"
                       tabIndex={isCurrent ? 0 : -1}
                       onClick={() => navigate(slide.buttonLink || '/shop')}
-                      className="navy-hero-cta inline-flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--ivory)] bg-[var(--ivory)] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--espresso)] hover:bg-[var(--white)] transition-colors duration-200 cursor-pointer"
+                      className="inline-flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--ivory)] bg-[var(--ivory)] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--espresso)] hover:bg-[var(--white)] transition-colors duration-200 cursor-pointer"
                     >
                       <span>{slide.buttonText}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -636,7 +636,7 @@ export function HomePage() {
   if (loading || (loadingBootstrap && homepageSections.length === 0)) {
     return (
       <div className="space-y-[40px] md:space-y-[56px] lg:space-y-[80px] pb-16">
-        <Skeleton className="min-h-[70svh] lg:min-h-[86svh] w-full rounded-none bg-[var(--espresso)] border-b border-[var(--border)]" />
+        <Skeleton className="min-h-[70svh] lg:min-h-[86svh] w-full rounded-none bg-[var(--off-white)] border-b border-[var(--border)]" />
         <div className="mx-auto max-w-[1440px] px-4 md:px-[24px] space-y-6">
           <div className="flex flex-col items-center gap-3">
             <Skeleton className="h-3 w-36" />
@@ -784,7 +784,7 @@ export function HomePage() {
                               onClick={() => navigate(`/collection/${encodeURIComponent(col.slug)}`)}
                               className="store-card group flex flex-col overflow-hidden text-left cursor-pointer"
                             >
-                              <div className="product-stage relative aspect-[3/4] w-full overflow-hidden bg-transparent">
+                              <div className="relative aspect-[3/4] w-full overflow-hidden bg-transparent">
                                 <ProductImage
                                   src={col.image}
                                   alt={col.title}

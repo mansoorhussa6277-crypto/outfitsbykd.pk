@@ -239,7 +239,7 @@ export function ZoomableFrontImage({
       onPointerCancel={handlePointerCancel}
       onDoubleClick={handleDoubleClick}
       style={{ touchAction: touchZoomed ? 'none' : 'pan-y' }}
-      className={`product-stage relative isolate mx-auto w-full select-none overflow-hidden rounded-xl ${paddingClassName} ${surfaceClassName} ${containerClassName} ${
+      className={`relative isolate mx-auto w-full select-none overflow-hidden rounded-xl ${paddingClassName} ${surfaceClassName} ${containerClassName} ${
         touchZoomed ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
       }`}
     >
@@ -270,7 +270,7 @@ export function ZoomableFrontImage({
       {!failed && src && (
         <div
           aria-hidden="true"
-          className={`navy-zoom-hint pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-medium text-[#4B5563] shadow-sm ring-1 ring-black/5 transition-opacity duration-200 ${
+          className={`pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-medium text-[#4B5563] shadow-sm ring-1 ring-black/5 transition-opacity duration-200 ${
             hoverZoom ? 'opacity-0' : 'opacity-100'
           }`}
         >

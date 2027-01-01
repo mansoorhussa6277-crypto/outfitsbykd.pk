@@ -443,7 +443,6 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   payment_methods TEXT NOT NULL DEFAULT '{"cod":false,"jazzcash":true,"easypaisa":true,"bank_transfer":true,"card":false}',
   bank_details TEXT NOT NULL DEFAULT '{}',
   gateway_mode TEXT NOT NULL DEFAULT 'coming_soon',
-  navy_theme_enabled BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

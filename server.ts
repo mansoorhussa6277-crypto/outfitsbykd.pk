@@ -171,7 +171,6 @@ async function startServer() {
     const distDir = path.resolve(ROOT_DIR, 'dist');
     app.use(
       express.static(distDir, {
-        index: false,
         maxAge: 0,
         setHeaders(res, filePath) {
           if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('version.json')) {
@@ -194,9 +193,7 @@ async function startServer() {
         return res.status(404).send('Production build not found. Run npm run build first.');
       }
 
-      const isAdminPath = req.path === '/admin' || req.path.startsWith('/admin/');
-      const hasFileExt = /\.[a-z0-9]{1,8}$/i.test(req.path) && req.path !== '/index.html';
-      if (!isAdminPath && !hasFileExt) {
+      if (/^\/(?:product|products)\/[^/]+\/?$/.test(req.path)) {
         try {
           const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
           const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || `localhost:${port}`)
@@ -216,7 +213,7 @@ async function startServer() {
           };
           const executionCtx = {
             waitUntil: (promise: Promise<unknown>) => {
-              promise.catch((err) => console.warn('[ssr:waitUntil]', err));
+              promise.catch((err) => console.warn('[og:waitUntil]', err));
             },
             passThroughOnException: () => {},
           };
@@ -230,7 +227,7 @@ async function startServer() {
           Readable.fromWeb(webRes.body as any).pipe(res);
           return;
         } catch (err) {
-          console.warn('[ssr:fallback]', err);
+          console.warn('[og:fallback]', err);
         }
       }
 

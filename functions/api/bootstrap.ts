@@ -135,7 +135,6 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
         }
       }
     }
-    publicSettings.navy_theme_enabled = Boolean(siteRow?.navy_theme_enabled);
 
     // Reuse already-fetched homepage_sections rows for footer_brand & typography_config (zero extra subrequests)
     const allSectionsRaw = !sectionsRes.error && Array.isArray(sectionsRes.data) ? sectionsRes.data : [];
@@ -163,12 +162,6 @@ export const onRequestGet = withErrorHandling(async (ctx: PagesContext) => {
           subheading: { ...DEFAULT_TYPOGRAPHY.subheading },
           primary: { ...DEFAULT_TYPOGRAPHY.primary },
         };
-    const navyRaw = latestInternal('navy_theme_config');
-    if (navyRaw && typeof navyRaw.enabled === 'boolean') {
-      publicSettings.navy_theme_enabled = navyRaw.enabled;
-    } else {
-      publicSettings.navy_theme_enabled = Boolean(siteRow?.navy_theme_enabled);
-    }
 
     const sections = allSectionsRaw.filter((s: any) => !INTERNAL_SECTION_TYPES.has(String(s.type || '')));
     const formattedSections =

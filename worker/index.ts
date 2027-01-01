@@ -1,4 +1,4 @@
-import { hydrateProducts, loadNavyThemeEnabled } from '../functions/_lib/catalog';
+import { hydrateProducts } from '../functions/_lib/catalog';
 import { corsPreflight, errorJson } from '../functions/_lib/http';
 import { SEED_COLLECTIONS, SEED_PRODUCTS } from '../functions/_lib/seed';
 import { getSupabaseAdmin, isSupabaseConfigured, mustMaybe } from '../functions/_lib/supabase';
@@ -502,26 +502,6 @@ export default {
           headers,
         });
       }
-      const isAdminPath = url.pathname === '/admin' || url.pathname.startsWith('/admin/');
-      const NAVY_FONTS_LINK =
-        '<link id="obkd-navy-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600;6..96,700&family=Manrope:wght@400;500;600;700&display=swap" />';
-
-      const fetchNavyThemeEnabled = async (): Promise<boolean> => {
-        if (isAdminPath || !isSupabaseConfigured(env)) return false;
-        return loadNavyThemeEnabled(env);
-      };
-
-      const applyNavyThemeToHtml = (rawHtml: string, enabled: boolean): string => {
-        let out = rawHtml.replace(/<html([^>]*?)\s+data-theme=(["'])navy\2([^>]*)>/i, '<html$1$3>');
-        if (enabled && !isAdminPath) {
-          out = out.replace(/<html(\b[^>]*)>/i, '<html$1 data-theme="navy">');
-          if (!out.includes('id="obkd-navy-fonts"')) {
-            out = out.replace(/<\/head>/i, `    ${NAVY_FONTS_LINK}\n  </head>`);
-          }
-        }
-        return out;
-      };
-
       const productPageMatch =
         (method === 'GET' || method === 'HEAD')
           ? url.pathname.match(/^\/(?:product|products)\/([^/]+)\/?$/)
@@ -539,19 +519,15 @@ export default {
           method: 'GET',
           headers: { Accept: 'text/html' },
         });
-        const [assetRes, ogMeta, navyEnabled] = await Promise.all([
-          env.ASSETS.fetch(indexReq),
-          lookupProductForOg(decodedSlug, request, env),
-          fetchNavyThemeEnabled(),
-        ]);
+        const assetRes = await env.ASSETS.fetch(indexReq);
         const ct = assetRes.headers.get('content-type') || '';
 
         if (assetRes.ok && ct.includes('text/html')) {
           let html = await assetRes.text();
+          const ogMeta = await lookupProductForOg(decodedSlug, request, env);
           if (ogMeta) {
             html = injectProductOgTags(html, ogMeta);
           }
-          html = applyNavyThemeToHtml(html, navyEnabled);
           const headers = new Headers(assetRes.headers);
           headers.set('Content-Type', 'text/html; charset=utf-8');
           applyNoStoreHeaders(headers);
@@ -588,22 +564,6 @@ export default {
           applyNoStoreHeaders(errHeaders);
           applyHttpsSecurityHeaders(errHeaders, isLocal);
           return new Response('Asset not found', { status: 404, headers: errHeaders });
-        }
-
-        if (ct.includes('text/html') && !isAdminPath && (method === 'GET' || method === 'HEAD') && assetRes.ok) {
-          const navyEnabled = await fetchNavyThemeEnabled();
-          const rawHtml = await assetRes.text();
-          const html = applyNavyThemeToHtml(rawHtml, navyEnabled);
-          const headers = new Headers(assetRes.headers);
-          headers.set('Content-Type', 'text/html; charset=utf-8');
-          applyNoStoreHeaders(headers);
-          headers.delete('content-length');
-          applyHttpsSecurityHeaders(headers, isLocal);
-          return new Response(method === 'HEAD' ? null : html, {
-            status: assetRes.status,
-            statusText: assetRes.statusText,
-            headers,
-          });
         }
 
         const headers = new Headers(assetRes.headers);

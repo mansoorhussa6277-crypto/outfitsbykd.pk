@@ -14,7 +14,6 @@ import {
   hydrateProducts,
   INTERNAL_SECTION_TYPES,
   loadLinkedShowcaseProducts,
-  loadNavyThemeEnabled,
   loadShowcaseConfig,
   loadShowcaseSideMap,
   loadTypographyConfig,
@@ -24,7 +23,6 @@ import {
   safeShowcaseInsert,
   safeShowcaseUpdate,
   saveFooterBrandMeta,
-  saveNavyThemeEnabled,
   saveShowcaseConfig,
   saveShowcaseSideMap,
   saveTypographyConfig,
@@ -1161,12 +1159,11 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
   if (sub === 'dashboard' && method === 'GET') {
     const url = new URL(ctx.request.url);
     const range = (url.searchParams.get('range') || 'today').toLowerCase();
-    const [rawOrders, products, variants, customers, navyThemeEnabled] = await Promise.all([
+    const [rawOrders, products, variants, customers] = await Promise.all([
       safeRows<any>(db.from('orders').select('*').order('id', { ascending: false }).limit(200)),
       safeRows<any>(db.from('products').select('id, title, status, deleted_at, price, front_image').is('deleted_at', null)),
       safeRows<any>(db.from('product_variants').select('id, product_id, stock_quantity').limit(1000)),
       safeRows<any>(db.from('customers').select('id, email, name').limit(500)),
-      loadNavyThemeEnabled(ctx.env),
     ]);
 
     const orderIds = rawOrders.map((o) => Number(o.id)).filter((id) => Number.isFinite(id) && id > 0);
@@ -1269,7 +1266,6 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
         salesByDay,
         citySales,
         topProducts,
-        navy_theme_enabled: navyThemeEnabled,
       },
       200,
       {},
@@ -2625,21 +2621,6 @@ export const onRequest = withErrorHandling(async (ctx: PagesContext<{ path?: str
     await upsertSiteSettings(db, allowed);
     await recordAudit(ctx.env, staff, 'update_theme_background', 'site_settings', '1');
     return json({ ok: true }, 200, {}, ctx.request);
-  }
-
-  if (sub === 'navy-theme' && (method === 'PUT' || method === 'PATCH')) {
-    const body = await readJsonBody<{ enabled?: unknown; navy_theme_enabled?: unknown }>(ctx.request);
-    const rawVal = body.enabled !== undefined ? body.enabled : body.navy_theme_enabled;
-    if (typeof rawVal !== 'boolean') {
-      return errorJson('Expected a boolean value for enabled.', 400, ctx.request);
-    }
-    try {
-      const saved = await saveNavyThemeEnabled(ctx.env, rawVal);
-      await recordAudit(ctx.env, staff, 'update_navy_theme', 'homepage_sections', 'navy_theme_config');
-      return json({ ok: true, navy_theme_enabled: saved }, 200, {}, ctx.request);
-    } catch (err: any) {
-      return errorJson(err?.message || 'Failed to save Navy Premium Design setting.', 500, ctx.request);
-    }
   }
 
   if (sub === 'typography' && method === 'GET') {

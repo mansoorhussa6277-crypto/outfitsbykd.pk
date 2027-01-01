@@ -219,7 +219,12 @@ export function ShopifyCheckoutModal({
   }, [city, shippingZones]);
 
   useEffect(() => {
-    if (selectedZone && selectedZone.province && selectedZone.province !== 'All Provinces') {
+    if (
+      selectedZone &&
+      selectedZone.province &&
+      selectedZone.province !== 'All Provinces' &&
+      selectedZone.province !== 'Pakistan'
+    ) {
       setProvince(selectedZone.province);
     }
   }, [selectedZone]);
@@ -921,6 +926,15 @@ export function ShopifyCheckoutModal({
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <label className="block space-y-1">
+                <span className="text-[11px] font-medium text-[var(--text)]">Province</span>
+                <input
+                  type="text"
+                  value={province}
+                  onChange={(e) => setProvince(e.target.value)}
+                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1">
                 <span className="text-[11px] font-medium text-[var(--text)]">City *</span>
                 <select
                   value={city}
@@ -933,15 +947,6 @@ export function ShopifyCheckoutModal({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[var(--text)]">Province</span>
-                <input
-                  type="text"
-                  value={province}
-                  onChange={(e) => setProvince(e.target.value)}
-                  className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--white)] px-2.5 py-2 text-sm text-[var(--text)] focus:border-[var(--dark)] focus:outline-none"
-                />
               </label>
               <label className="block space-y-1 col-span-2 sm:col-span-1">
                 <span className="text-[11px] font-medium text-[var(--text)]">Postal Code</span>

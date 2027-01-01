@@ -45,7 +45,7 @@ const RotatingAnnouncementBar = React.memo(function RotatingAnnouncementBar({
 
   return (
     <div
-      className="navy-announcement-bar relative flex min-h-[36px] items-center justify-center border-b border-[var(--border)] px-11 text-[11px] font-medium uppercase tracking-[0.12em] overflow-hidden"
+      className="relative flex min-h-[36px] items-center justify-center border-b border-[var(--border)] px-11 text-[11px] font-medium uppercase tracking-[0.12em] overflow-hidden"
       style={{ backgroundColor: bgColor, color: textColor }}
       onMouseEnter={() => setBarPaused(true)}
       onMouseLeave={() => setBarPaused(false)}

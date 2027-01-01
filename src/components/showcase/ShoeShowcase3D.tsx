@@ -58,9 +58,9 @@ export interface ShoeShowcase3DProps {
 const DEFAULT_STUDIO_BG = '#FFFFFF';
 
 const BASE_SHOE_SIZE: Record<ViewportTier, { w: number; h: number; spacing: number }> = {
-  mobile: { w: 292, h: 218, spacing: 265 },
-  tablet: { w: 344, h: 256, spacing: 280 },
-  desktop: { w: 400, h: 298, spacing: 325 },
+  mobile: { w: 340, h: 296, spacing: 300 },
+  tablet: { w: 420, h: 356, spacing: 325 },
+  desktop: { w: 500, h: 420, spacing: 375 },
 };
 
 function getViewportTier(width: number): ViewportTier {
@@ -485,14 +485,14 @@ export function ShoeShowcase3D({
       };
     }
     const maxVisibleSide = W >= 900 ? 2 : 1;
-    const outerScale = maxVisibleSide === 2 ? 0.68 : 0.84;
-    const sidePad = 28;
-    const maxAllowedW = Math.floor((W - sidePad * 2) / (outerScale + (maxVisibleSide === 2 ? 1.5 : 1.0)));
-    const w = Math.min(base.w, Math.max(220, maxAllowedW));
+    const outerScale = maxVisibleSide === 2 ? 0.56 : 0.72;
+    const sidePad = 24;
+    const maxAllowedW = Math.floor((W - sidePad * 2) / (outerScale + (maxVisibleSide === 2 ? 1.35 : 0.95)));
+    const w = Math.min(base.w, Math.max(260, maxAllowedW));
     const h = Math.round(w * aspect);
     const outerHalf = (w * outerScale) / 2;
     const maxSafeSpacing = (W / 2 - sidePad - outerHalf) / maxVisibleSide;
-    const spacing = Math.min(base.spacing, Math.max(100, maxSafeSpacing));
+    const spacing = Math.min(base.spacing, Math.max(120, maxSafeSpacing));
     return {
       shoeW: w,
       shoeH: h,
@@ -513,14 +513,15 @@ export function ShoeShowcase3D({
 
       if (modeRef.current === 'inertia') {
         positionRef.current += velocityRef.current * dt;
-        velocityRef.current *= Math.exp(-3.4 * dt);
-        if (Math.abs(velocityRef.current) < 0.14) {
+        velocityRef.current *= Math.exp(-5.8 * dt);
+        if (Math.abs(velocityRef.current) < 0.18) {
           targetRef.current = Math.round(positionRef.current);
           modeRef.current = 'settle';
         }
       } else if (modeRef.current === 'settle') {
         const diff = targetRef.current - positionRef.current;
-        positionRef.current += diff * (prefersReducedMotion ? 1 : 0.11);
+        const step = prefersReducedMotion ? 1 : 1 - Math.exp(-5.5 * dt);
+        positionRef.current += diff * step;
         if (Math.abs(diff) < 0.002) {
           positionRef.current = targetRef.current;
           modeRef.current = 'idle';
@@ -556,8 +557,8 @@ export function ShoeShowcase3D({
         const targetArcY = Math.pow(Math.min(absRel, 2.5), 1.38) * (tier === 'mobile' ? 14 : 22);
         const targetScale =
           tier === 'mobile'
-            ? Math.max(0.76, 1 - absRel * 0.2)
-            : Math.max(0.64, 1 - absRel * 0.16);
+            ? Math.max(0.72, 1 - absRel * 0.24)
+            : Math.max(0.56, 1 - absRel * 0.22);
         const targetOpacity =
           maxVisibleSide === 0
             ? absRel <= 0.15
@@ -570,14 +571,14 @@ export function ShoeShowcase3D({
               : absRel <= 2
                 ? 1 - absRel * 0.16
                 : Math.max(0, 0.68 * (1 - (absRel - 2) / 0.38));
-        const targetRotY = Math.max(-28, Math.min(28, -rel * 13));
+        const targetRotY = Math.max(-24, Math.min(24, -rel * 11));
 
         const nextVis = targetOpacity <= 0.01 ? 'hidden' : 'visible';
         const nextZ = String(Math.round(50 - absRel * 12));
         const nextPe = targetOpacity > 0.25 ? 'auto' : 'none';
-        const isFrontSharp = absRel < 0.08;
-        const blurPx = isFrontSharp || tier === 'mobile' ? 0 : Math.min(0.42, absRel * 0.18);
-        const satPct = isFrontSharp ? 1 : Math.max(0.93, 1 - absRel * 0.035);
+        const isFrontSharp = absRel < 0.22;
+        const blurPx = isFrontSharp || tier === 'mobile' ? 0 : Math.min(0.32, Math.max(0, absRel - 0.22) * 0.18);
+        const satPct = isFrontSharp ? 1 : Math.max(0.94, 1 - absRel * 0.03);
         const nextFilter =
           isFrontSharp || tier === 'mobile'
             ? 'none'
@@ -612,7 +613,7 @@ export function ShoeShowcase3D({
         const bob =
           bobRamp === 0
             ? 0
-            : Math.sin(tSec * 1.9 + i * 1.35) * (absRel < 0.5 ? 6.5 : 4) * bobRamp;
+            : Math.sin(tSec * 1.05 + i * 1.35) * (absRel < 0.5 ? 4 : 2.5) * bobRamp;
         const floatEl = floatRefs.current[i];
         if (floatEl) {
           floatEl.style.transform = bob === 0 ? 'none' : `translate3d(0, ${bob.toFixed(2)}px, 0)`;
@@ -751,11 +752,11 @@ export function ShoeShowcase3D({
       }
     }
 
-    const dragDivisor = tier === 'mobile' ? Math.max(160, Math.round(layout.shoeW * 0.8)) : Math.max(120, layout.spacing);
+    const dragDivisor = tier === 'mobile' ? Math.max(220, Math.round(layout.shoeW * 0.95)) : Math.max(200, Math.round(layout.spacing * 1.1));
     const now = performance.now();
     const dt = Math.max(0.004, (now - drag.lastTime) / 1000);
     const stepDelta = -(e.clientX - drag.lastX) / dragDivisor;
-    velocityRef.current = Math.max(-9, Math.min(9, stepDelta / dt));
+    velocityRef.current = Math.max(-3.6, Math.min(3.6, stepDelta / dt));
     drag.lastX = e.clientX;
     drag.lastTime = now;
     positionRef.current = drag.startPos - dx / dragDivisor;
@@ -792,7 +793,7 @@ export function ShoeShowcase3D({
   const handleWheel = (e: React.WheelEvent) => {
     if (total <= 1) return;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 4) {
-      positionRef.current += e.deltaX / Math.max(200, BASE_SHOE_SIZE[tier].spacing);
+      positionRef.current += e.deltaX / Math.max(320, Math.round(BASE_SHOE_SIZE[tier].spacing * 1.2));
       targetRef.current = Math.round(positionRef.current);
       modeRef.current = 'settle';
       wakeRafRef.current();
@@ -1058,7 +1059,7 @@ export function ShoeShowcase3D({
   }, [activeShoe, activeVariantLabel, activeEffectivePrice, currency, whatsappNumber]);
 
   const { shoeW, shoeH } = layout;
-  const stageHeight = tier === 'mobile' ? Math.max(270, shoeH + 74) : tier === 'tablet' ? Math.max(330, shoeH + 92) : Math.max(390, shoeH + 104);
+  const stageHeight = tier === 'mobile' ? Math.max(336, shoeH + 74) : tier === 'tablet' ? Math.max(410, shoeH + 92) : Math.max(496, shoeH + 104);
   const accentColor = activeShoe?.accentColor || 'var(--dark)';
 
   if (!loaded) return null;
@@ -1144,7 +1145,7 @@ export function ShoeShowcase3D({
         onPointerCancel={(e) => finishDrag(e, true)}
         onWheel={handleWheel}
         style={{ height: `${stageHeight}px`, touchAction: 'pan-y' }}
-        className="product-stage relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-transparent"
+        className="relative z-10 w-full cursor-grab active:cursor-grabbing overflow-hidden bg-transparent"
       >
         <div className="relative h-full w-full flex items-center justify-center">
         {shoes.map((shoe, idx) => {
@@ -1241,13 +1242,13 @@ export function ShoeShowcase3D({
                       <img
                         src={shoe.image}
                         srcSet={buildImageSrcSet(shoe.image)}
-                        sizes="(max-width: 639px) 292px, (max-width: 1023px) 344px, 400px"
+                        sizes="(max-width: 639px) 360px, (max-width: 1023px) 440px, 560px"
                         alt={shoe.name}
                         width={shoeW}
                         height={shoeH}
                         draggable={false}
                         loading={isCenter || isNearby ? 'eager' : 'lazy'}
-                        decoding="async"
+                        decoding={isCenter ? 'sync' : 'async'}
                         fetchPriority={isCenter ? 'high' : 'auto'}
                         referrerPolicy="no-referrer"
                         onError={() =>
@@ -1293,7 +1294,7 @@ export function ShoeShowcase3D({
               opacity: hasEntered ? 0 : 1,
               transition: hasEntered ? 'opacity 1.65s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
             }}
-            className="navy-shoe-veil pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-[60]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-[60]"
           />
         )}
       </div>
